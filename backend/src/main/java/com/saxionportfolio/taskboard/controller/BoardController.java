@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.saxionportfolio.taskboard.dto.BoardResponse;
 import com.saxionportfolio.taskboard.dto.CreateBoardRequest;
 import com.saxionportfolio.taskboard.model.Board;
 import com.saxionportfolio.taskboard.service.BoardService;
@@ -33,24 +34,29 @@ public class BoardController {
     /**
      * Handles GET /api/boards.
      *
-     * @return all boards stored in the database
+     * @return all boards stored in the database, converted into response DTOs
      */
     @GetMapping
-    public List<Board> getAllBoards() {
-        return boardService.getAllBoards();
+    public List<BoardResponse> getAllBoards() {
+        return boardService.getAllBoards()
+                .stream()
+                .map(BoardResponse::fromEntity)
+                .toList();
     }
 
     /**
      * Handles POST /api/boards.
      *
      * @param request JSON request body containing board name and description
-     * @return the newly created board
+     * @return the newly created board, converted into a response DTO
      */
     @PostMapping
-    public Board createBoard(@Valid @RequestBody CreateBoardRequest request) {
-        return boardService.createBoard(
+    public BoardResponse createBoard(@Valid @RequestBody CreateBoardRequest request) {
+        Board createdBoard = boardService.createBoard(
                 request.getName(),
                 request.getDescription()
         );
+
+        return BoardResponse.fromEntity(createdBoard);
     }
 }
