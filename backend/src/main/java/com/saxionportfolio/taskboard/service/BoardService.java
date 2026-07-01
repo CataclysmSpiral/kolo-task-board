@@ -1,6 +1,7 @@
 package com.saxionportfolio.taskboard.service;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -31,6 +32,18 @@ public class BoardService {
      */
     public List<Board> getAllBoards() {
         return boardRepository.findAll();
+    }
+
+    /**
+     * Finds one board by its database ID.
+     *
+     * Optional is used because a board with the requested ID may not exist.
+     *
+     * @param id the board ID
+     * @return an Optional containing the board if found, or empty if not found
+     */
+    public Optional<Board> getBoardById(Long id) {
+        return boardRepository.findById(id);
     }
 
     /**
