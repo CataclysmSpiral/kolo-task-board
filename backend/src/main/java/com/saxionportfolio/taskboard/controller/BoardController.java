@@ -2,7 +2,9 @@ package com.saxionportfolio.taskboard.controller;
 
 import java.util.List;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,6 +44,25 @@ public class BoardController {
                 .stream()
                 .map(BoardResponse::fromEntity)
                 .toList();
+    }
+
+    /**
+     * Handles GET /api/boards/{id}.
+     *
+     * If a board with the requested ID exists, the API returns HTTP 200
+     * with the board data.
+     *
+     * If no board exists with that ID, the API returns HTTP 404.
+     *
+     * @param id the board ID from the URL
+     * @return the board response if found, or 404 if not found
+     */
+    @GetMapping("/{id}")
+    public ResponseEntity<BoardResponse> getBoardById(@PathVariable Long id) {
+        return boardService.getBoardById(id)
+                .map(BoardResponse::fromEntity)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     /**
