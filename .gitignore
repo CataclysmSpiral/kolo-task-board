@@ -8,24 +8,24 @@
 target/
 *.class
 
-# Node / React dependencie* and builds
+# Node / React dependencies and builds
 node_modules/
 dist/
-bu*ld/
+build/
 
 # Environment files
 .env
-.env*local
+.env.local
 .env.development
-.env.produc*ion
+.env.production
 
 # Logs
 *.log
 
-# Database/loca* temporary files
+# Database/local temporary files
 *.db
 *.sqlite
 
-# *ntelliJ files, in case we ever ope* the project with IntelliJ
+# IntelliJ files, in case we ever open the project with IntelliJ
 .idea/
 *.iml
