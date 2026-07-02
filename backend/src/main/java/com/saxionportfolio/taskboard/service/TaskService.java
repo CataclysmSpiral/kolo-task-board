@@ -83,4 +83,47 @@ public class TaskService {
 
         return Optional.of(savedTask);
     }
+
+    /**
+     * Moves an existing task to a target column and position.
+     *
+     * This method also records a TASK_MOVED activity event. This event history
+     * will later support real-time WebSocket updates and activity feeds.
+     *
+     * Optional.empty() is returned if either the task or target column does not exist.
+     *
+     * @param taskId the ID of the task being moved
+     * @param targetColumnId the ID of the column where the task should move
+     * @param newPosition the new position of the task inside the target column
+     * @return the moved task if both task and column exist, otherwise Optional.empty()
+     */
+    public Optional<Task> moveTask(Long taskId, Long targetColumnId, Integer newPosition) {
+        Optional<Task> taskOptional = taskRepository.findById(taskId);
+        Optional<BoardColumn> targetColumnOptional = boardColumnRepository.findById(targetColumnId);
+
+        if (taskOptional.isEmpty() || targetColumnOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Task task = taskOptional.get();
+        BoardColumn originalColumn = task.getColumn();
+        BoardColumn targetColumn = targetColumnOptional.get();
+
+        task.setColumn(targetColumn);
+        task.setPosition(newPosition);
+
+        Task movedTask = taskRepository.save(task);
+
+        activityEventService.recordEvent(
+                "TASK_MOVED",
+                "Task \"" + movedTask.getTitle() + "\" was moved from column \""
+                        + originalColumn.getName() + "\" to column \""
+                        + targetColumn.getName() + "\".",
+                targetColumn.getBoard().getId(),
+                targetColumn.getId(),
+                movedTask.getId()
+        );
+
+        return Optional.of(movedTask);
+    }
 }
