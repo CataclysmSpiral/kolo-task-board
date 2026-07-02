@@ -21,13 +21,16 @@ public class BoardColumnService {
 
     private final BoardColumnRepository boardColumnRepository;
     private final BoardRepository boardRepository;
+    private final ActivityEventService activityEventService;
 
     public BoardColumnService(
             BoardColumnRepository boardColumnRepository,
-            BoardRepository boardRepository
+            BoardRepository boardRepository,
+            ActivityEventService activityEventService
     ) {
         this.boardColumnRepository = boardColumnRepository;
         this.boardRepository = boardRepository;
+        this.activityEventService = activityEventService;
     }
 
     /**
@@ -42,6 +45,9 @@ public class BoardColumnService {
 
     /**
      * Creates a new column inside an existing board.
+     *
+     * This method also records an activity event so the system keeps a history
+     * of meaningful board changes.
      *
      * Optional is used because the board may not exist.
      *
@@ -60,6 +66,14 @@ public class BoardColumnService {
         Board board = boardOptional.get();
         BoardColumn column = new BoardColumn(board, name, position);
         BoardColumn savedColumn = boardColumnRepository.save(column);
+
+        activityEventService.recordEvent(
+                "COLUMN_CREATED",
+                "Column \"" + savedColumn.getName() + "\" was created in board \"" + board.getName() + "\".",
+                board.getId(),
+                savedColumn.getId(),
+                null
+        );
 
         return Optional.of(savedColumn);
     }
