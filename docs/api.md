@@ -1,0 +1,410 @@
+# API Documentation
+
+## Overview
+
+This document describes the REST API for the Real-Time Collaborative Task Board backend.
+
+The backend currently supports:
+
+- Health checking
+- Board management
+- Board column management
+- Task management
+- Task movement between columns
+- Activity history
+
+The API is implemented using Java Spring Boot and stores data in PostgreSQL.
+
+---
+
+## Base URL
+
+For local development:
+
+    http://localhost:8080
+
+---
+
+# Health API
+
+## GET /api/health
+
+Checks whether the backend is running.
+
+Example request:
+
+    curl -i http://localhost:8080/api/health
+
+Example response:
+
+    {
+      "status": "UP",
+      "service": "taskboard-backend"
+    }
+
+---
+
+# Board API
+
+## GET /api/boards
+
+Returns all boards.
+
+Example request:
+
+    curl -i http://localhost:8080/api/boards
+
+Example response:
+
+    [
+      {
+        "id": 1,
+        "name": "Saxion Portfolio Plan",
+        "description": "Tasks for building my admissions portfolio",
+        "createdAt": "2026-07-01T17:14:33.397992Z",
+        "updatedAt": "2026-07-01T17:14:33.397992Z"
+      }
+    ]
+
+---
+
+## GET /api/boards/{id}
+
+Returns one board by ID.
+
+Example request:
+
+    curl -i http://localhost:8080/api/boards/1
+
+Successful response:
+
+    {
+      "id": 1,
+      "name": "Saxion Portfolio Plan",
+      "description": "Tasks for building my admissions portfolio",
+      "createdAt": "2026-07-01T17:14:33.397992Z",
+      "updatedAt": "2026-07-01T17:14:33.397992Z"
+    }
+
+If the board does not exist, the API returns:
+
+    HTTP/1.1 404
+
+---
+
+## POST /api/boards
+
+Creates a new board.
+
+Example request:
+
+    curl -i -X POST http://localhost:8080/api/boards \
+      -H "Content-Type: application/json" \
+      -d '{"name":"Engineering Workflow Demo","description":"A board created to test activity event history"}'
+
+Request body:
+
+    {
+      "name": "Engineering Workflow Demo",
+      "description": "A board created to test activity event history"
+    }
+
+Example response:
+
+    {
+      "id": 3,
+      "name": "Engineering Workflow Demo",
+      "description": "A board created to test activity event history",
+      "createdAt": "2026-07-02T16:33:17.854844Z",
+      "updatedAt": "2026-07-02T16:33:17.854844Z"
+    }
+
+Creating a board records this activity event:
+
+    BOARD_CREATED
+
+---
+
+# Board Column API
+
+## GET /api/boards/{boardId}/columns
+
+Returns all columns for a board, ordered by position.
+
+Example request:
+
+    curl -i http://localhost:8080/api/boards/1/columns
+
+Example response:
+
+    [
+      {
+        "id": 1,
+        "boardId": 1,
+        "name": "To Do",
+        "position": 0,
+        "createdAt": "2026-07-02T14:05:22.831411Z",
+        "updatedAt": "2026-07-02T14:05:22.831411Z"
+      },
+      {
+        "id": 2,
+        "boardId": 1,
+        "name": "In Progress",
+        "position": 1,
+        "createdAt": "2026-07-02T14:07:37.247790Z",
+        "updatedAt": "2026-07-02T14:07:37.247790Z"
+      }
+    ]
+
+---
+
+## POST /api/boards/{boardId}/columns
+
+Creates a new column inside a board.
+
+Example request:
+
+    curl -i -X POST http://localhost:8080/api/boards/1/columns \
+      -H "Content-Type: application/json" \
+      -d '{"name":"To Do","position":0}'
+
+Request body:
+
+    {
+      "name": "To Do",
+      "position": 0
+    }
+
+Example response:
+
+    {
+      "id": 1,
+      "boardId": 1,
+      "name": "To Do",
+      "position": 0,
+      "createdAt": "2026-07-02T14:05:22.831411Z",
+      "updatedAt": "2026-07-02T14:05:22.831411Z"
+    }
+
+Creating a column records this activity event:
+
+    COLUMN_CREATED
+
+---
+
+# Task API
+
+## GET /api/columns/{columnId}/tasks
+
+Returns all tasks inside a column, ordered by position.
+
+Example request:
+
+    curl -i http://localhost:8080/api/columns/1/tasks
+
+Example response:
+
+    [
+      {
+        "id": 1,
+        "columnId": 1,
+        "title": "Create backend API",
+        "description": "Build REST endpoints for boards, columns, and tasks",
+        "position": 0,
+        "createdAt": "2026-07-02T15:34:27.541911Z",
+        "updatedAt": "2026-07-02T15:34:27.541911Z"
+      }
+    ]
+
+---
+
+## POST /api/columns/{columnId}/tasks
+
+Creates a new task inside a column.
+
+Example request:
+
+    curl -i -X POST http://localhost:8080/api/columns/1/tasks \
+      -H "Content-Type: application/json" \
+      -d '{"title":"Create backend API","description":"Build REST endpoints for boards, columns, and tasks","position":0}'
+
+Request body:
+
+    {
+      "title": "Create backend API",
+      "description": "Build REST endpoints for boards, columns, and tasks",
+      "position": 0
+    }
+
+Example response:
+
+    {
+      "id": 1,
+      "columnId": 1,
+      "title": "Create backend API",
+      "description": "Build REST endpoints for boards, columns, and tasks",
+      "position": 0,
+      "createdAt": "2026-07-02T15:34:27.541911Z",
+      "updatedAt": "2026-07-02T15:34:27.541911Z"
+    }
+
+Creating a task records this activity event:
+
+    TASK_CREATED
+
+---
+
+## PATCH /api/tasks/{taskId}/move
+
+Moves a task to another column and updates its position.
+
+Example request:
+
+    curl -i -X PATCH http://localhost:8080/api/tasks/1/move \
+      -H "Content-Type: application/json" \
+      -d '{"targetColumnId":2,"newPosition":0}'
+
+Request body:
+
+    {
+      "targetColumnId": 2,
+      "newPosition": 0
+    }
+
+Example response:
+
+    {
+      "id": 1,
+      "columnId": 2,
+      "title": "Create backend API",
+      "description": "Build REST endpoints for boards, columns, and tasks",
+      "position": 0,
+      "createdAt": "2026-07-02T15:34:27.541911Z",
+      "updatedAt": "2026-07-02T16:55:44.245758Z"
+    }
+
+Moving a task records this activity event:
+
+    TASK_MOVED
+
+---
+
+# Activity API
+
+## GET /api/activity
+
+Returns all activity events in the system, ordered from newest to oldest.
+
+Example request:
+
+    curl -i http://localhost:8080/api/activity
+
+Example response:
+
+    [
+      {
+        "id": 4,
+        "eventType": "TASK_MOVED",
+        "message": "Task \"Create backend API\" was moved from column \"To Do\" to column \"In Progress\".",
+        "boardId": 1,
+        "columnId": 2,
+        "taskId": 1,
+        "createdAt": "2026-07-02T16:55:44.280036Z"
+      }
+    ]
+
+---
+
+## GET /api/boards/{boardId}/activity
+
+Returns activity events for one board, ordered from newest to oldest.
+
+Example request:
+
+    curl -i http://localhost:8080/api/boards/3/activity
+
+Example response:
+
+    [
+      {
+        "id": 3,
+        "eventType": "TASK_CREATED",
+        "message": "Task \"Compare WebSockets and polling\" was created in column \"Research Backlog\".",
+        "boardId": 3,
+        "columnId": 4,
+        "taskId": 3,
+        "createdAt": "2026-07-02T16:34:42.427947Z"
+      },
+      {
+        "id": 2,
+        "eventType": "COLUMN_CREATED",
+        "message": "Column \"Research Backlog\" was created in board \"Engineering Workflow Demo\".",
+        "boardId": 3,
+        "columnId": 4,
+        "taskId": null,
+        "createdAt": "2026-07-02T16:34:09.055482Z"
+      },
+      {
+        "id": 1,
+        "eventType": "BOARD_CREATED",
+        "message": "Board \"Engineering Workflow Demo\" was created.",
+        "boardId": 3,
+        "columnId": null,
+        "taskId": null,
+        "createdAt": "2026-07-02T16:33:17.926073Z"
+      }
+    ]
+
+---
+
+# Current Activity Event Types
+
+The backend currently records these event types:
+
+- BOARD_CREATED
+- COLUMN_CREATED
+- TASK_CREATED
+- TASK_MOVED
+
+These events are part of the event-driven foundation of the system.
+
+Later, these activity events can support:
+
+- real-time WebSocket broadcasts
+- activity feed in the frontend
+- audit/history trail
+- research comparison of WebSocket synchronization vs HTTP polling
+
+---
+
+# Current API Design Notes
+
+The backend uses DTOs instead of exposing database entities directly.
+
+Current DTO examples:
+
+- CreateBoardRequest
+- BoardResponse
+- CreateBoardColumnRequest
+- BoardColumnResponse
+- CreateTaskRequest
+- MoveTaskRequest
+- TaskResponse
+- ActivityEventResponse
+
+This keeps the database model separate from the public API structure.
+
+---
+
+# Planned Future API Improvements
+
+Planned improvements include:
+
+- authentication and authorization
+- user-specific boards
+- task editing
+- task deletion
+- column reordering
+- stronger error response bodies
+- WebSocket real-time update endpoints
+- OpenAPI or Swagger documentation
