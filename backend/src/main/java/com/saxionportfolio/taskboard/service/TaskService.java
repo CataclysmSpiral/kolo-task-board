@@ -21,13 +21,16 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
     private final BoardColumnRepository boardColumnRepository;
+    private final ActivityEventService activityEventService;
 
     public TaskService(
             TaskRepository taskRepository,
-            BoardColumnRepository boardColumnRepository
+            BoardColumnRepository boardColumnRepository,
+            ActivityEventService activityEventService
     ) {
         this.taskRepository = taskRepository;
         this.boardColumnRepository = boardColumnRepository;
+        this.activityEventService = activityEventService;
     }
 
     /**
@@ -42,6 +45,9 @@ public class TaskService {
 
     /**
      * Creates a new task inside an existing column.
+     *
+     * This method also records an activity event so the system keeps a history
+     * of meaningful task changes.
      *
      * Optional is used because the column may not exist.
      *
@@ -66,6 +72,14 @@ public class TaskService {
         BoardColumn column = columnOptional.get();
         Task task = new Task(column, title, description, position);
         Task savedTask = taskRepository.save(task);
+
+        activityEventService.recordEvent(
+                "TASK_CREATED",
+                "Task \"" + savedTask.getTitle() + "\" was created in column \"" + column.getName() + "\".",
+                column.getBoard().getId(),
+                column.getId(),
+                savedTask.getId()
+        );
 
         return Optional.of(savedTask);
     }
