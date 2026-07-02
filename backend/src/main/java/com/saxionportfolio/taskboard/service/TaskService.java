@@ -1,0 +1,72 @@
+package com.saxionportfolio.taskboard.service;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+
+import com.saxionportfolio.taskboard.model.BoardColumn;
+import com.saxionportfolio.taskboard.model.Task;
+import com.saxionportfolio.taskboard.repository.BoardColumnRepository;
+import com.saxionportfolio.taskboard.repository.TaskRepository;
+
+/**
+ * TaskService contains business logic related to tasks.
+ *
+ * A task belongs to one board column and has a position so tasks can be
+ * displayed from top to bottom inside that column.
+ */
+@Service
+public class TaskService {
+
+    private final TaskRepository taskRepository;
+    private final BoardColumnRepository boardColumnRepository;
+
+    public TaskService(
+            TaskRepository taskRepository,
+            BoardColumnRepository boardColumnRepository
+    ) {
+        this.taskRepository = taskRepository;
+        this.boardColumnRepository = boardColumnRepository;
+    }
+
+    /**
+     * Returns all tasks belonging to a column, ordered by position.
+     *
+     * @param columnId the ID of the column
+     * @return a list of tasks sorted by position
+     */
+    public List<Task> getTasksForColumn(Long columnId) {
+        return taskRepository.findByColumnIdOrderByPositionAsc(columnId);
+    }
+
+    /**
+     * Creates a new task inside an existing column.
+     *
+     * Optional is used because the column may not exist.
+     *
+     * @param columnId the ID of the column where the task should be created
+     * @param title the task title
+     * @param description optional task description
+     * @param position the display position of the task inside the column
+     * @return the created task if the column exists, otherwise Optional.empty()
+     */
+    public Optional<Task> createTask(
+            Long columnId,
+            String title,
+            String description,
+            Integer position
+    ) {
+        Optional<BoardColumn> columnOptional = boardColumnRepository.findById(columnId);
+
+        if (columnOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        BoardColumn column = columnOptional.get();
+        Task task = new Task(column, title, description, position);
+        Task savedTask = taskRepository.save(task);
+
+        return Optional.of(savedTask);
+    }
+}
