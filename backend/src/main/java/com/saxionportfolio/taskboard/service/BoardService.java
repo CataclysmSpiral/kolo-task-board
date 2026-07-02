@@ -20,9 +20,14 @@ import com.saxionportfolio.taskboard.repository.BoardRepository;
 public class BoardService {
 
     private final BoardRepository boardRepository;
+    private final ActivityEventService activityEventService;
 
-    public BoardService(BoardRepository boardRepository) {
+    public BoardService(
+            BoardRepository boardRepository,
+            ActivityEventService activityEventService
+    ) {
         this.boardRepository = boardRepository;
+        this.activityEventService = activityEventService;
     }
 
     /**
@@ -49,12 +54,25 @@ public class BoardService {
     /**
      * Creates and saves a new board.
      *
+     * This method also records an activity event so the system keeps a history
+     * of meaningful actions.
+     *
      * @param name the board name
      * @param description optional board description
      * @return the saved board
      */
     public Board createBoard(String name, String description) {
         Board board = new Board(name, description);
-        return boardRepository.save(board);
+        Board savedBoard = boardRepository.save(board);
+
+        activityEventService.recordEvent(
+                "BOARD_CREATED",
+                "Board \"" + savedBoard.getName() + "\" was created.",
+                savedBoard.getId(),
+                null,
+                null
+        );
+
+        return savedBoard;
     }
 }
