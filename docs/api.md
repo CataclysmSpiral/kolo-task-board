@@ -76,6 +76,27 @@ The error response fields are:
 - path: request path that caused the error
 - timestamp: time when the error response was created
 
+Validation errors also use the structured error response format.
+
+Example HTTP 400 validation response:
+
+    {
+      "status": 400,
+      "error": "Bad Request",
+      "message": "Validation failed",
+      "path": "/api/boards",
+      "timestamp": "2026-07-03T17:18:33.072925Z",
+      "fieldErrors": {
+        "name": "Board name is required"
+      }
+    }
+
+Validation error responses include a fieldErrors object.
+
+Each key is the invalid field name.
+
+Each value is the validation message for that field.
+
 # Health API
 
 ## GET /api/health
