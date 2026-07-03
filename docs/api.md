@@ -45,6 +45,37 @@ The CORS configuration is implemented in:
 
     backend/src/main/java/io/github/cataclysmspiral/engineeringboard/config/CorsConfig.java
 
+---
+
+## Error Response Format
+
+The API returns structured JSON error responses for not-found resources.
+
+Example HTTP 404 response:
+
+    {
+      "status": 404,
+      "error": "Not Found",
+      "message": "Board not found with ID: 999",
+      "path": "/api/boards/999",
+      "timestamp": "2026-07-03T12:30:57.813144Z"
+    }
+
+Current structured not-found responses are used by:
+
+- GET /api/boards/{id}
+- POST /api/boards/{boardId}/columns
+- POST /api/columns/{columnId}/tasks
+- PATCH /api/tasks/{taskId}/move
+
+The error response fields are:
+
+- status: HTTP status code
+- error: HTTP reason phrase
+- message: human-readable explanation
+- path: request path that caused the error
+- timestamp: time when the error response was created
+
 # Health API
 
 ## GET /api/health
