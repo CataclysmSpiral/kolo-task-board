@@ -1,9 +1,12 @@
 package io.github.cataclysmspiral.engineeringboard.error;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -12,23 +15,13 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * GlobalExceptionHandler converts application exceptions into structured JSON API errors.
  *
- * This gives frontend clients useful error information instead of empty responses.
+ * This gives frontend clients useful error information instead of empty or inconsistent responses.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     /**
      * Handles ResourceNotFoundException and returns a structured HTTP 404 response.
-     *
-     * Example response:
-     *
-     * {
-     *   "status": 404,
-     *   "error": "Not Found",
-     *   "message": "Board not found",
-     *   "path": "/api/boards/999",
-     *   "timestamp": "2026-07-03T12:00:00Z"
-     * }
      *
      * @param exception the not-found exception
      * @param request the current HTTP request
@@ -48,5 +41,47 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    /**
+     * Handles validation errors from @Valid request bodies.
+     *
+     * Example:
+     * If a client sends an empty board name, the response will include:
+     *
+     * {
+     *   "fieldErrors": {
+     *     "name": "Board name is required"
+     *   }
+     * }
+     *
+     * @param exception validation exception raised by Spring
+     * @param request the current HTTP request
+     * @return structured 400 JSON response with field-level validation errors
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> handleValidationErrors(
+            MethodArgumentNotValidException exception,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+
+        exception.getBindingResult()
+                .getFieldErrors()
+                .forEach(error -> fieldErrors.put(
+                        error.getField(),
+                        error.getDefaultMessage()
+                ));
+
+        ApiErrorResponse response = new ApiErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                "Validation failed",
+                request.getRequestURI(),
+                Instant.now(),
+                fieldErrors
+        );
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 }
