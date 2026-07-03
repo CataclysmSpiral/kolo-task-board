@@ -2,7 +2,6 @@ package io.github.cataclysmspiral.engineeringboard.controller;
 
 import java.util.List;
 
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.cataclysmspiral.engineeringboard.dto.BoardColumnResponse;
 import io.github.cataclysmspiral.engineeringboard.dto.CreateBoardColumnRequest;
-import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.error.ResourceNotFoundException;
 import io.github.cataclysmspiral.engineeringboard.service.BoardColumnService;
 
 import jakarta.validation.Valid;
@@ -53,14 +52,17 @@ public class BoardColumnController {
      * Handles POST /api/boards/{boardId}/columns.
      *
      * If the board exists, this creates a new column inside it.
-     * If the board does not exist, this returns HTTP 404.
+     *
+     * If the board does not exist, this throws ResourceNotFoundException.
+     * GlobalExceptionHandler converts that exception into a structured HTTP 404
+     * JSON response.
      *
      * @param boardId the ID of the board where the column should be created
      * @param request JSON request body containing column name and position
-     * @return created column response, or 404 if the board does not exist
+     * @return created column response
      */
     @PostMapping
-    public ResponseEntity<BoardColumnResponse> createColumn(
+    public BoardColumnResponse createColumn(
             @PathVariable Long boardId,
             @Valid @RequestBody CreateBoardColumnRequest request
     ) {
@@ -70,7 +72,8 @@ public class BoardColumnController {
                         request.getPosition()
                 )
                 .map(BoardColumnResponse::fromEntity)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Board not found with ID: " + boardId
+                ));
     }
 }
