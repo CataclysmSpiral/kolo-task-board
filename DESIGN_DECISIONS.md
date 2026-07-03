@@ -1,41 +1,100 @@
 # Design Decisions
 
-This document records the major engineering decisions made during the development of the Real-Time Collaborative Task Board.
+This document records the major engineering decisions made during the development of the Real-Time Collaborative Engineering Board.
 
 The purpose of this document is to show not only what was built, but why specific technical choices were made.
 
 ## Decision 1: Full-Stack Browser-Based Application
 
-A browser-based interface was chosen because it makes the project immediately understandable and accessible to reviewers.
+A browser-based interface was chosen because it makes the system immediately understandable and easy to interact with.
 
-Instead of requiring users to run a command-line tool, reviewers can interact with the system visually.
+Instead of requiring users to run a command-line tool, users can interact with the system visually through the browser.
 
 ## Decision 2: Java Spring Boot Backend
 
-Java and Spring Boot were chosen for the backend because they support strong object-oriented design, layered architecture, REST APIs, database integration, and testing.
+Java and Spring Boot were chosen for the backend because they support strong object-oriented design, layered architecture, REST APIs, database integration, validation, and testing.
 
-This fits the software engineering focus of the portfolio.
+This fits the software engineering focus of the project.
 
 ## Decision 3: React TypeScript Frontend
 
-React with TypeScript was chosen for the frontend because it provides a structured way to build interactive user interfaces.
+React with TypeScript is planned for the frontend because it provides a structured way to build interactive user interfaces.
 
 TypeScript adds static typing, which helps reduce mistakes as the frontend grows.
 
 ## Decision 4: PostgreSQL Database
 
-PostgreSQL was chosen because the project needs reliable persistent storage for boards, columns, tasks, users, and activity history.
+PostgreSQL was chosen because the project needs reliable persistent storage for boards, columns, tasks, and activity history.
 
-A relational database also allows the project to demonstrate database schema design and relationships.
+A relational database also allows the project to demonstrate schema design, relationships, ordering strategies, and query behavior.
 
-## Decision 5: WebSockets for Real-Time Collaboration
+## Decision 5: DTO-Based API Design
+
+The backend uses request and response DTOs instead of exposing database entities directly through the API.
+
+This keeps the internal database model separate from the public API contract.
+
+Examples include:
+
+- CreateBoardRequest
+- BoardResponse
+- CreateBoardColumnRequest
+- BoardColumnResponse
+- CreateTaskRequest
+- MoveTaskRequest
+- TaskResponse
+- ActivityEventResponse
+
+## Decision 6: Activity Event History
+
+The system records important actions as activity events.
+
+Current event types include:
+
+- BOARD_CREATED
+- COLUMN_CREATED
+- TASK_CREATED
+- TASK_MOVED
+
+This makes the project more than a basic CRUD task board.
+
+Activity events provide a foundation for:
+
+- activity feeds
+- audit/history views
+- real-time WebSocket broadcasting
+- synchronization research
+
+## Decision 7: WebSockets for Real-Time Collaboration
 
 WebSockets are planned for real-time board updates because they allow the server to push changes to connected clients.
 
-This is more suitable for collaboration than making the frontend repeatedly ask the backend for updates.
+This is more suitable for collaboration than making the frontend repeatedly ask the backend for updates through polling.
 
-## Decision 6: Step-by-Step Incremental Development
+## Decision 8: Layered Backend Architecture
 
-The project will be built in small phases.
+The backend is organized into clear layers:
 
-This reduces complexity and makes it easier to test each part before adding the next feature.
+- Controller layer
+- DTO layer
+- Service layer
+- Repository layer
+- Model/entity layer
+
+This separation keeps the code easier to understand, test, and extend.
+
+## Decision 9: Automated Testing
+
+The backend includes automated controller and service tests.
+
+Controller tests verify API behavior.
+
+Service tests verify business logic, including activity-event recording and task movement.
+
+## Decision 10: Step-by-Step Incremental Development
+
+The project is built in small, meaningful increments.
+
+Each major step is tested and committed separately.
+
+This creates a clear development history and reduces the risk of large untested changes.
