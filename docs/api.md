@@ -25,6 +25,26 @@ For local development:
 
 ---
 
+## CORS Note
+
+The backend includes CORS configuration for local frontend development.
+
+During development, the planned React frontend will run at:
+
+    http://localhost:5173
+
+The Spring Boot backend runs at:
+
+    http://localhost:8080
+
+The backend currently allows the local frontend origin to call API routes matching:
+
+    /api/**
+
+The CORS configuration is implemented in:
+
+    backend/src/main/java/com/saxionportfolio/taskboard/config/CorsConfig.java
+
 # Health API
 
 ## GET /api/health
