@@ -19,7 +19,7 @@ import io.github.cataclysmspiral.engineeringboard.service.BoardService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,7 +39,7 @@ class BoardControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private BoardService boardService;
 
     /**
@@ -59,17 +59,22 @@ class BoardControllerTest {
     }
 
     /**
-     * Verifies that GET /api/boards/{id} returns HTTP 404
+     * Verifies that GET /api/boards/{id} returns a structured HTTP 404 JSON response
      * when the requested board does not exist.
      *
      * @throws Exception if the MockMvc request fails
      */
     @Test
-    void getBoardByIdShouldReturnNotFoundWhenBoardDoesNotExist() throws Exception {
+    void getBoardByIdShouldReturnStructuredNotFoundResponseWhenBoardDoesNotExist() throws Exception {
         when(boardService.getBoardById(999L)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/boards/999"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Board not found with ID: 999"))
+                .andExpect(jsonPath("$.path").value("/api/boards/999"))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     /**
