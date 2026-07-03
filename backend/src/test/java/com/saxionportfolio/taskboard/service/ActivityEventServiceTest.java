@@ -1,6 +1,7 @@
 package com.saxionportfolio.taskboard.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -30,14 +31,17 @@ class ActivityEventServiceTest {
     @Mock
     private ActivityEventRepository activityEventRepository;
 
+    @Mock
+    private ActivityEventBroadcaster activityEventBroadcaster;
+
     @InjectMocks
     private ActivityEventService activityEventService;
 
     /**
-     * Verifies that recordEvent creates and saves an ActivityEvent.
+     * Verifies that recordEvent saves an ActivityEvent and broadcasts it.
      */
     @Test
-    void recordEventShouldSaveActivityEvent() {
+    void recordEventShouldSaveAndBroadcastActivityEvent() {
         ActivityEvent savedEvent = new ActivityEvent(
                 "TASK_CREATED",
                 "Task \"Create backend API\" was created in column \"To Do\".",
@@ -66,6 +70,8 @@ class ActivityEventServiceTest {
         assertThat(result.getBoardId()).isEqualTo(1L);
         assertThat(result.getColumnId()).isEqualTo(10L);
         assertThat(result.getTaskId()).isEqualTo(100L);
+
+        verify(activityEventBroadcaster).broadcast(savedEvent);
     }
 
     /**

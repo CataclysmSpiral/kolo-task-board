@@ -12,20 +12,27 @@ import com.saxionportfolio.taskboard.repository.ActivityEventRepository;
  * important events that happen inside the task board system.
  *
  * This service is part of the event-driven foundation of the project.
- * Later, these events can also be broadcast through WebSockets so connected
- * clients receive real-time updates.
+ * Events are saved to the database and then broadcast to connected WebSocket clients.
  */
 @Service
 public class ActivityEventService {
 
     private final ActivityEventRepository activityEventRepository;
+    private final ActivityEventBroadcaster activityEventBroadcaster;
 
-    public ActivityEventService(ActivityEventRepository activityEventRepository) {
+    public ActivityEventService(
+            ActivityEventRepository activityEventRepository,
+            ActivityEventBroadcaster activityEventBroadcaster
+    ) {
         this.activityEventRepository = activityEventRepository;
+        this.activityEventBroadcaster = activityEventBroadcaster;
     }
 
     /**
      * Records a new activity event.
+     *
+     * The event is first saved to the database.
+     * After saving, the event is broadcast to connected WebSocket clients.
      *
      * @param eventType the type of event, such as BOARD_CREATED or TASK_CREATED
      * @param message a human-readable description of what happened
@@ -49,7 +56,11 @@ public class ActivityEventService {
                 taskId
         );
 
-        return activityEventRepository.save(event);
+        ActivityEvent savedEvent = activityEventRepository.save(event);
+
+        activityEventBroadcaster.broadcast(savedEvent);
+
+        return savedEvent;
     }
 
     /**
