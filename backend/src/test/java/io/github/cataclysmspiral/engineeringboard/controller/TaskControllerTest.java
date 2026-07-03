@@ -22,7 +22,7 @@ import io.github.cataclysmspiral.engineeringboard.service.TaskService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,7 +42,7 @@ class TaskControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private TaskService taskService;
 
     /**
@@ -108,6 +108,38 @@ class TaskControllerTest {
     }
 
     /**
+     * Verifies that POST /api/columns/{columnId}/tasks returns a structured
+     * HTTP 404 JSON response when the target column does not exist.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void createTaskShouldReturnStructuredNotFoundResponseWhenColumnDoesNotExist() throws Exception {
+        when(taskService.createTask(
+                eq(999L),
+                eq("Create backend API"),
+                eq("Build REST endpoints for boards, columns, and tasks"),
+                eq(0)
+        )).thenReturn(Optional.empty());
+
+        Map<String, Object> requestBody = Map.of(
+                "title", "Create backend API",
+                "description", "Build REST endpoints for boards, columns, and tasks",
+                "position", 0
+        );
+
+        mockMvc.perform(post("/api/columns/999/tasks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Column not found with ID: 999"))
+                .andExpect(jsonPath("$.path").value("/api/columns/999/tasks"))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    /**
      * Verifies that PATCH /api/tasks/{taskId}/move returns HTTP 200
      * and the moved task data when the task and target column exist.
      *
@@ -148,6 +180,36 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$.columnId").value(20))
                 .andExpect(jsonPath("$.title").value("Create backend API"))
                 .andExpect(jsonPath("$.position").value(0));
+    }
+
+    /**
+     * Verifies that PATCH /api/tasks/{taskId}/move returns a structured
+     * HTTP 404 JSON response when the task or target column does not exist.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void moveTaskShouldReturnStructuredNotFoundResponseWhenTaskOrTargetColumnDoesNotExist() throws Exception {
+        when(taskService.moveTask(
+                eq(999L),
+                eq(20L),
+                eq(0)
+        )).thenReturn(Optional.empty());
+
+        Map<String, Object> requestBody = Map.of(
+                "targetColumnId", 20,
+                "newPosition", 0
+        );
+
+        mockMvc.perform(patch("/api/tasks/999/move")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Task or target column not found for task ID: 999"))
+                .andExpect(jsonPath("$.path").value("/api/tasks/999/move"))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     private Board createBoard() {
