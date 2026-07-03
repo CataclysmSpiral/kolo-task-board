@@ -1,6 +1,7 @@
 package io.github.cataclysmspiral.engineeringboard.error;
 
 import java.time.Instant;
+import java.util.Map;
 
 /**
  * ApiErrorResponse represents a structured JSON error response returned by the API.
@@ -15,6 +16,7 @@ public class ApiErrorResponse {
     private final String message;
     private final String path;
     private final Instant timestamp;
+    private final Map<String, String> fieldErrors;
 
     public ApiErrorResponse(
             int status,
@@ -23,11 +25,23 @@ public class ApiErrorResponse {
             String path,
             Instant timestamp
     ) {
+        this(status, error, message, path, timestamp, null);
+    }
+
+    public ApiErrorResponse(
+            int status,
+            String error,
+            String message,
+            String path,
+            Instant timestamp,
+            Map<String, String> fieldErrors
+    ) {
         this.status = status;
         this.error = error;
         this.message = message;
         this.path = path;
         this.timestamp = timestamp;
+        this.fieldErrors = fieldErrors;
     }
 
     public int getStatus() {
@@ -48,5 +62,9 @@ public class ApiErrorResponse {
 
     public Instant getTimestamp() {
         return timestamp;
+    }
+
+    public Map<String, String> getFieldErrors() {
+        return fieldErrors;
     }
 }
