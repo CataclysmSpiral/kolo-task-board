@@ -59,8 +59,8 @@ Example response:
     [
       {
         "id": 1,
-        "name": "Saxion Portfolio Plan",
-        "description": "Tasks for building my admissions portfolio",
+        "name": "Engineering Workflow Board",
+        "description": "Tasks for managing a software engineering project",
         "createdAt": "2026-07-01T17:14:33.397992Z",
         "updatedAt": "2026-07-01T17:14:33.397992Z"
       }
@@ -80,8 +80,8 @@ Successful response:
 
     {
       "id": 1,
-      "name": "Saxion Portfolio Plan",
-      "description": "Tasks for building my admissions portfolio",
+      "name": "Engineering Workflow Board",
+      "description": "Tasks for managing a software engineering project",
       "createdAt": "2026-07-01T17:14:33.397992Z",
       "updatedAt": "2026-07-01T17:14:33.397992Z"
     }

@@ -52,7 +52,7 @@ The boards table stores top-level task boards.
 
 Example boards:
 
-- Saxion Portfolio Plan
+- Engineering Workflow Board
 - Engineering Workflow Demo
 - Frontend Development
 
@@ -78,7 +78,7 @@ The name field is required because every board must be identifiable to the user.
 
 The description field is optional so users can add context without being forced to write extra information.
 
-The createdAt and updatedAt fields support auditability and help reviewers understand when records were created or modified.
+The createdAt and updatedAt fields support auditability and make it clear when records were created or modified.
 
 ---
 
@@ -426,7 +426,7 @@ Planned database improvements include:
 
 ---
 
-# Why This Schema Supports Saxion Requirements
+# Why This Schema Demonstrates Software Engineering Concepts
 
 This database schema demonstrates:
 
