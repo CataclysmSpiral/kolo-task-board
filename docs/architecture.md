@@ -2,68 +2,452 @@
 
 ## Overview
 
-The Real-Time Collaborative Task Board will use a full-stack architecture.
+The Real-Time Collaborative Engineering Board uses a full-stack architecture.
 
-The system will have three main parts:
+The current implementation focuses on a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, and activity event history.
+
+The planned full system will have three main parts:
 
 1. React TypeScript frontend
 2. Java Spring Boot backend
 3. PostgreSQL database
 
-## Planned High-Level Architecture
+Later, WebSocket communication will be added for real-time collaboration between multiple browser clients.
 
-```text
-Browser Client
-     |
-     | HTTP REST requests
-     | WebSocket connection
-     |
-Spring Boot Backend
-     |
-     | SQL queries through application services/repositories
-     |
-PostgreSQL Database
-```
+---
 
-## Frontend Responsibilities
+# High-Level Architecture
 
-The frontend will be responsible for:
+Current and planned architecture:
 
-- Showing boards, columns, and tasks
-- Sending user actions to the backend
-- Receiving real-time updates
-- Updating the user interface
+    Browser Client
+         |
+         | HTTP REST requests
+         | Future WebSocket connection
+         |
+    Spring Boot Backend
+         |
+         | Service layer business logic
+         |
+         | Repository layer database access
+         |
+    PostgreSQL Database
 
-## Backend Responsibilities
+---
 
-The backend will be responsible for:
+# Backend Architecture
 
-- Handling REST API requests
-- Managing business rules
-- Persisting data in PostgreSQL
-- Broadcasting real-time updates through WebSockets
-- Validating data
-- Running tests
+The backend follows a layered architecture.
 
-## Database Responsibilities
+Current backend layers:
 
-The database will store:
+- Controller layer
+- DTO layer
+- Service layer
+- Repository layer
+- Model/entity layer
 
-- Boards
-- Columns
-- Tasks
-- Task positions
-- Activity history
+## Controller Layer
 
-## Development Approach
+The controller layer receives HTTP requests and returns API responses.
 
-The project will be developed incrementally:
+Current controllers:
 
-1. Create backend foundation
-2. Connect backend to PostgreSQL
-3. Build REST API
-4. Build frontend interface
-5. Add WebSocket real-time updates
-6. Add testing
-7. Add research evaluation
-8. Polish documentation and GitHub repository
+- HealthController
+- BoardController
+- BoardColumnController
+- TaskController
+- ActivityEventController
+
+Controllers are responsible for:
+
+- accepting HTTP requests
+- validating request bodies through DTO validation
+- calling service-layer methods
+- returning response DTOs
+- returning appropriate HTTP status codes
+
+Controllers do not contain database logic.
+
+---
+
+## DTO Layer
+
+The DTO layer separates API input/output from database entities.
+
+Current request DTOs:
+
+- CreateBoardRequest
+- CreateBoardColumnRequest
+- CreateTaskRequest
+- MoveTaskRequest
+
+Current response DTOs:
+
+- BoardResponse
+- BoardColumnResponse
+- TaskResponse
+- ActivityEventResponse
+
+This prevents database entities from being exposed directly through the public API.
+
+This design gives more control over:
+
+- response shape
+- validation rules
+- future API changes
+- separation between persistence model and API contract
+
+---
+
+## Service Layer
+
+The service layer contains business logic.
+
+Current services:
+
+- BoardService
+- BoardColumnService
+- TaskService
+- ActivityEventService
+
+Service responsibilities include:
+
+- creating boards
+- creating columns
+- creating tasks
+- moving tasks between columns
+- recording activity events
+- retrieving activity history
+- coordinating repository operations
+
+The service layer is also where the event-history behavior is triggered.
+
+For example:
+
+    BoardService creates a board
+        -> ActivityEventService records BOARD_CREATED
+
+    BoardColumnService creates a column
+        -> ActivityEventService records COLUMN_CREATED
+
+    TaskService creates a task
+        -> ActivityEventService records TASK_CREATED
+
+    TaskService moves a task
+        -> ActivityEventService records TASK_MOVED
+
+---
+
+## Repository Layer
+
+The repository layer handles database access through Spring Data JPA.
+
+Current repositories:
+
+- BoardRepository
+- BoardColumnRepository
+- TaskRepository
+- ActivityEventRepository
+
+Repositories provide operations such as:
+
+- finding records by ID
+- saving records
+- retrieving ordered columns
+- retrieving ordered tasks
+- retrieving activity events newest first
+
+Custom repository methods include:
+
+    findByBoardIdOrderByPositionAsc(Long boardId)
+
+    findByColumnIdOrderByPositionAsc(Long columnId)
+
+    findByBoardIdOrderByCreatedAtDesc(Long boardId)
+
+    findAllByOrderByCreatedAtDesc()
+
+---
+
+## Model / Entity Layer
+
+The model layer contains JPA entities that map to PostgreSQL tables.
+
+Current entities:
+
+- Board
+- BoardColumn
+- Task
+- ActivityEvent
+
+Current core relationship:
+
+    Board
+      -> BoardColumn
+          -> Task
+
+Activity events are stored separately and reference related board, column, and task IDs.
+
+---
+
+# Database Architecture
+
+The database currently contains these conceptual tables:
+
+- boards
+- board_columns
+- tasks
+- activity_events
+
+## Board
+
+A board is the top-level container.
+
+Example:
+
+    Engineering Workflow Board
+
+## BoardColumn
+
+A board column belongs to one board.
+
+Examples:
+
+    To Do
+    In Progress
+    Done
+
+## Task
+
+A task belongs to one board column.
+
+Examples:
+
+    Create backend API
+    Write backend tests
+    Compare WebSockets and polling
+
+## ActivityEvent
+
+An activity event records an important action that happened in the system.
+
+Current event types:
+
+- BOARD_CREATED
+- COLUMN_CREATED
+- TASK_CREATED
+- TASK_MOVED
+
+Activity events make the project more than a basic CRUD task board.
+
+They provide a foundation for:
+
+- activity history
+- audit trail behavior
+- future WebSocket broadcasts
+- synchronization research
+
+More database details are documented in:
+
+    docs/database-schema.md
+
+---
+
+# Current REST API Areas
+
+The backend currently exposes APIs for:
+
+- health checking
+- board management
+- board column management
+- task management
+- task movement
+- activity history
+
+Detailed API documentation is available in:
+
+    docs/api.md
+
+---
+
+# Task Movement Flow
+
+Task movement is one of the core backend workflows.
+
+Current flow:
+
+    Client sends PATCH /api/tasks/{taskId}/move
+        |
+        v
+    TaskController receives request
+        |
+        v
+    TaskService finds the task and target column
+        |
+        v
+    TaskService updates task column and position
+        |
+        v
+    TaskRepository saves updated task
+        |
+        v
+    ActivityEventService records TASK_MOVED
+        |
+        v
+    API returns updated TaskResponse
+
+This prepares the system for future drag-and-drop movement in the frontend.
+
+---
+
+# Activity Event Flow
+
+Activity events are recorded when important actions happen.
+
+Example flow for task creation:
+
+    Client sends POST /api/columns/{columnId}/tasks
+        |
+        v
+    TaskController receives request
+        |
+        v
+    TaskService creates task
+        |
+        v
+    TaskRepository saves task
+        |
+        v
+    ActivityEventService records TASK_CREATED
+        |
+        v
+    ActivityEventRepository saves event
+        |
+        v
+    API returns TaskResponse
+
+This event-driven foundation will later support WebSocket-based updates.
+
+---
+
+# Planned WebSocket Architecture
+
+WebSocket support is planned for real-time collaboration.
+
+Future planned flow:
+
+    User creates or moves a task
+        |
+        v
+    REST API updates database
+        |
+        v
+    Activity event is recorded
+        |
+        v
+    Backend broadcasts event through WebSocket
+        |
+        v
+    Connected browser clients update automatically
+
+This will allow multiple users to collaborate on the same board and see changes without refreshing the page.
+
+---
+
+# Testing Architecture
+
+The backend currently includes automated tests.
+
+## Controller Tests
+
+Current controller tests:
+
+- HealthControllerTest
+- BoardControllerTest
+- BoardColumnControllerTest
+- TaskControllerTest
+- ActivityEventControllerTest
+
+Controller tests verify API behavior and expected HTTP responses.
+
+## Service Tests
+
+Current service tests:
+
+- BoardServiceTest
+- BoardColumnServiceTest
+- TaskServiceTest
+- ActivityEventServiceTest
+
+Service tests verify business logic such as:
+
+- board creation
+- column creation
+- task creation
+- task movement
+- activity-event recording
+- not-found behavior
+
+---
+
+# CI Architecture
+
+The project includes a GitHub Actions backend CI workflow.
+
+Workflow file:
+
+    .github/workflows/backend-ci.yml
+
+The CI workflow is designed to:
+
+- start a PostgreSQL service
+- set up Java
+- run backend Maven tests
+
+When the project is pushed to GitHub, this workflow will automatically run backend tests on push and pull request events for the main branch.
+
+---
+
+# Current Development Approach
+
+The project is developed incrementally.
+
+The current approach is:
+
+1. Build a small backend feature.
+2. Verify it manually when needed.
+3. Add automated tests.
+4. Commit the change with a focused commit message.
+5. Update documentation as the system evolves.
+
+This approach creates a clear development history and reduces the risk of large untested changes.
+
+---
+
+# Current Status
+
+Implemented:
+
+- Spring Boot backend foundation
+- PostgreSQL integration
+- board API
+- board column API
+- task API
+- task movement API
+- activity history API
+- controller tests
+- service tests
+- backend CI workflow
+- API documentation
+- database schema documentation
+
+Planned:
+
+- React TypeScript frontend
+- WebSocket real-time updates
+- authentication and authorization
+- Docker setup
+- frontend-backend integration
+- architecture diagrams
+- research report comparing WebSockets and polling
