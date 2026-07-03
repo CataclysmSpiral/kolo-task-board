@@ -67,9 +67,25 @@ Activity events provide a foundation for:
 
 ## Decision 7: WebSockets for Real-Time Collaboration
 
-WebSockets are planned for real-time board updates because they allow the server to push changes to connected clients.
+A backend WebSocket/STOMP foundation has been implemented for real-time collaboration.
 
-This is more suitable for collaboration than making the frontend repeatedly ask the backend for updates through polling.
+The backend exposes a WebSocket endpoint at:
+
+    /ws
+
+Activity events are currently broadcast to:
+
+    /topic/activity
+
+Board-specific activity events are also broadcast to:
+
+    /topic/boards/{boardId}/activity
+
+This design allows important backend events, such as task creation and task movement, to be pushed to connected clients.
+
+Frontend WebSocket integration is planned for a later phase.
+
+This approach is more suitable for collaboration than making the frontend repeatedly ask the backend for updates through polling.
 
 ## Decision 8: Layered Backend Architecture
 
