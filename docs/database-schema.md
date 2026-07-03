@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the database schema for the Real-Time Collaborative Task Board backend.
+This document describes the database schema for the Real-Time Collaborative Engineering Board backend.
 
 The backend uses PostgreSQL as the relational database.
 
@@ -196,7 +196,8 @@ It supports:
 
 - activity history
 - audit trail behavior
-- future WebSocket real-time updates
+- backend WebSocket broadcasting
+- future frontend real-time updates
 - research about synchronization strategies
 
 ## Columns

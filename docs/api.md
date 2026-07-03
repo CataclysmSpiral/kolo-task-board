@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the REST API for the Real-Time Collaborative Task Board backend.
+This document describes the REST API for the Real-Time Collaborative Engineering Board backend.
 
 The backend currently supports:
 
