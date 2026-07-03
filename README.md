@@ -18,6 +18,8 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Task creation inside columns
 - Task listing by column
 - Task movement between columns
+- Backend WebSocket/STOMP foundation
+- Activity event broadcasting over WebSocket topics
 - Activity history
 - PostgreSQL persistence
 - REST API documentation
@@ -28,7 +30,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 ## Planned Features
 
 - React TypeScript frontend
-- WebSocket real-time updates
+- Frontend WebSocket real-time integration
 - Authentication and authorization
 - User-specific boards
 - Task editing
