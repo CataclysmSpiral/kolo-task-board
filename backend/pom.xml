@@ -8,11 +8,11 @@
 		<version>3.5.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.saxionportfolio</groupId>
-	<artifactId>taskboard</artifactId>
+	<groupId>io.github.cataclysmspiral</groupId>
+	<artifactId>engineering-board-backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>taskboard</name>
-	<description>Real-Time Collaborative Task Board Backend</description>
+	<name>engineering-board-backend</name>
+	<description>Real-Time Collaborative Engineering Board Backend</description>
 	<url/>
 	<licenses>
 		<license/>

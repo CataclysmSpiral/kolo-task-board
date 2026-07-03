@@ -55,7 +55,7 @@ The backend currently allows the local frontend origin to call API routes matchi
 
 The CORS configuration is implemented in:
 
-    backend/src/main/java/com/saxionportfolio/taskboard/config/CorsConfig.java
+    backend/src/main/java/io/github/cataclysmspiral/engineeringboard/config/CorsConfig.java
 
 This prepares the backend for future React frontend integration.
 

@@ -52,7 +52,7 @@ Example board-specific topic:
 
 The WebSocket configuration is implemented in:
 
-    backend/src/main/java/com/saxionportfolio/taskboard/config/WebSocketConfig.java
+    backend/src/main/java/io/github/cataclysmspiral/engineeringboard/config/WebSocketConfig.java
 
 The configuration enables STOMP messaging over WebSocket.
 
@@ -168,7 +168,7 @@ This keeps the client-side update flow more focused.
 
 The broadcaster is implemented in:
 
-    backend/src/main/java/com/saxionportfolio/taskboard/service/ActivityEventBroadcaster.java
+    backend/src/main/java/io/github/cataclysmspiral/engineeringboard/service/ActivityEventBroadcaster.java
 
 Its responsibility is to convert an ActivityEvent into an ActivityEventResponse and send it to WebSocket topics.
 

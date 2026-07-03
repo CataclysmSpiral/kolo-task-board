@@ -1,0 +1,129 @@
+package io.github.cataclysmspiral.engineeringboard.service;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+
+import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.model.Task;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
+
+/**
+ * TaskService contains business logic related to tasks.
+ *
+ * A task belongs to one board column and has a position so tasks can be
+ * displayed from top to bottom inside that column.
+ */
+@Service
+public class TaskService {
+
+    private final TaskRepository taskRepository;
+    private final BoardColumnRepository boardColumnRepository;
+    private final ActivityEventService activityEventService;
+
+    public TaskService(
+            TaskRepository taskRepository,
+            BoardColumnRepository boardColumnRepository,
+            ActivityEventService activityEventService
+    ) {
+        this.taskRepository = taskRepository;
+        this.boardColumnRepository = boardColumnRepository;
+        this.activityEventService = activityEventService;
+    }
+
+    /**
+     * Returns all tasks belonging to a column, ordered by position.
+     *
+     * @param columnId the ID of the column
+     * @return a list of tasks sorted by position
+     */
+    public List<Task> getTasksForColumn(Long columnId) {
+        return taskRepository.findByColumnIdOrderByPositionAsc(columnId);
+    }
+
+    /**
+     * Creates a new task inside an existing column.
+     *
+     * This method also records an activity event so the system keeps a history
+     * of meaningful task changes.
+     *
+     * Optional is used because the column may not exist.
+     *
+     * @param columnId the ID of the column where the task should be created
+     * @param title the task title
+     * @param description optional task description
+     * @param position the display position of the task inside the column
+     * @return the created task if the column exists, otherwise Optional.empty()
+     */
+    public Optional<Task> createTask(
+            Long columnId,
+            String title,
+            String description,
+            Integer position
+    ) {
+        Optional<BoardColumn> columnOptional = boardColumnRepository.findById(columnId);
+
+        if (columnOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        BoardColumn column = columnOptional.get();
+        Task task = new Task(column, title, description, position);
+        Task savedTask = taskRepository.save(task);
+
+        activityEventService.recordEvent(
+                "TASK_CREATED",
+                "Task \"" + savedTask.getTitle() + "\" was created in column \"" + column.getName() + "\".",
+                column.getBoard().getId(),
+                column.getId(),
+                savedTask.getId()
+        );
+
+        return Optional.of(savedTask);
+    }
+
+    /**
+     * Moves an existing task to a target column and position.
+     *
+     * This method also records a TASK_MOVED activity event. This event history
+     * will later support real-time WebSocket updates and activity feeds.
+     *
+     * Optional.empty() is returned if either the task or target column does not exist.
+     *
+     * @param taskId the ID of the task being moved
+     * @param targetColumnId the ID of the column where the task should move
+     * @param newPosition the new position of the task inside the target column
+     * @return the moved task if both task and column exist, otherwise Optional.empty()
+     */
+    public Optional<Task> moveTask(Long taskId, Long targetColumnId, Integer newPosition) {
+        Optional<Task> taskOptional = taskRepository.findById(taskId);
+        Optional<BoardColumn> targetColumnOptional = boardColumnRepository.findById(targetColumnId);
+
+        if (taskOptional.isEmpty() || targetColumnOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Task task = taskOptional.get();
+        BoardColumn originalColumn = task.getColumn();
+        BoardColumn targetColumn = targetColumnOptional.get();
+
+        task.setColumn(targetColumn);
+        task.setPosition(newPosition);
+
+        Task movedTask = taskRepository.save(task);
+
+        activityEventService.recordEvent(
+                "TASK_MOVED",
+                "Task \"" + movedTask.getTitle() + "\" was moved from column \""
+                        + originalColumn.getName() + "\" to column \""
+                        + targetColumn.getName() + "\".",
+                targetColumn.getBoard().getId(),
+                targetColumn.getId(),
+                movedTask.getId()
+        );
+
+        return Optional.of(movedTask);
+    }
+}
