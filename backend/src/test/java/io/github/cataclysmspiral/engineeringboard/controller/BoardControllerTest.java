@@ -112,4 +112,28 @@ class BoardControllerTest {
                 .andExpect(jsonPath("$.name").value("Engineering Workflow Board"))
                 .andExpect(jsonPath("$.description").value("A board for managing software engineering tasks"));
     }
+    /**
+     * Verifies that POST /api/boards returns a structured HTTP 400 JSON response
+     * when the request body fails validation.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void createBoardShouldReturnStructuredValidationErrorWhenNameIsBlank() throws Exception {
+        Map<String, Object> requestBody = Map.of(
+                "name", "",
+                "description", "Invalid board"
+        );
+
+        mockMvc.perform(post("/api/boards")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.path").value("/api/boards"))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.fieldErrors.name").value("Board name is required"));
+    }
 }
