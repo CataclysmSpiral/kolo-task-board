@@ -35,6 +35,30 @@ Current and planned architecture:
 
 ---
 
+# Frontend Integration and CORS
+
+The backend includes CORS configuration for local frontend integration.
+
+During local development, the planned React frontend will run at:
+
+    http://localhost:5173
+
+The Spring Boot backend runs at:
+
+    http://localhost:8080
+
+Because these are different origins, browser-based frontend requests require CORS permission.
+
+The backend currently allows the local frontend origin to call API routes matching:
+
+    /api/**
+
+The CORS configuration is implemented in:
+
+    backend/src/main/java/com/saxionportfolio/taskboard/config/CorsConfig.java
+
+This prepares the backend for future React frontend integration.
+
 # Backend Architecture
 
 The backend follows a layered architecture.
