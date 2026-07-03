@@ -95,6 +95,39 @@ Controllers do not contain database logic.
 
 ---
 
+## Error Handling Layer
+
+The backend includes a structured error-handling layer for API responses.
+
+Instead of returning empty HTTP error responses, the backend can return consistent JSON error bodies.
+
+Current error-handling classes:
+
+- ApiErrorResponse
+- ResourceNotFoundException
+- GlobalExceptionHandler
+
+The structured error response format includes:
+
+    {
+      "status": 404,
+      "error": "Not Found",
+      "message": "Board not found with ID: 999",
+      "path": "/api/boards/999",
+      "timestamp": "2026-07-03T12:30:57.813144Z"
+    }
+
+This improves frontend integration because client applications can display useful error messages instead of only receiving an empty HTTP status.
+
+Current structured not-found responses are used by:
+
+- GET /api/boards/{id}
+- POST /api/boards/{boardId}/columns
+- POST /api/columns/{columnId}/tasks
+- PATCH /api/tasks/{taskId}/move
+
+The global exception handler converts ResourceNotFoundException into HTTP 404 responses with structured JSON bodies.
+
 ## DTO Layer
 
 The DTO layer separates API input/output from database entities.
