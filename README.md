@@ -22,6 +22,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Activity event broadcasting over WebSocket topics
 - Activity history
 - PostgreSQL persistence
+- CORS configuration for local frontend integration
 - REST API documentation
 - Automated backend controller tests
 - Automated backend service tests
