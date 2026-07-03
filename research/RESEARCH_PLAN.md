@@ -2,21 +2,43 @@
 
 ## Project
 
-Real-Time Collaborative Task Board
+Real-Time Collaborative Engineering Board
 
 ## Research Topic
 
 Real-time synchronization strategies in collaborative web applications.
 
-## Initial Research Question
+## Research Question
 
-How does WebSocket-based synchronization compare with HTTP polling for keeping a collaborative task board updated across multiple users?
+How does WebSocket-based synchronization compare with HTTP polling for keeping a collaborative engineering workflow board updated across multiple users?
+
+## Background
+
+Collaborative web applications need to keep multiple clients synchronized when users create, update, or move shared data.
+
+In this project, users interact with boards, columns, tasks, and activity history.
+
+The backend already records important actions as activity events, such as:
+
+- BOARD_CREATED
+- COLUMN_CREATED
+- TASK_CREATED
+- TASK_MOVED
+
+These activity events provide a natural foundation for real-time synchronization because each event represents a meaningful change in the system.
 
 ## Motivation
 
-Collaborative applications need to keep multiple users synchronized.
+A task board is a practical case for studying synchronization because multiple users may interact with the same board at the same time.
 
-A task board is a good practical case because multiple users may create, edit, or move tasks at the same time.
+Examples include:
+
+- one user creating a task
+- another user moving a task to a different column
+- multiple browser sessions viewing the same board
+- an activity feed that should update when changes happen
+
+Without real-time synchronization, users may see outdated board state.
 
 ## Planned Comparison
 
@@ -25,24 +47,158 @@ This project will compare two update strategies:
 1. HTTP polling
 2. WebSocket-based updates
 
+## Strategy 1: HTTP Polling
+
+With HTTP polling, the frontend repeatedly asks the backend for updated data at a fixed interval.
+
+Example:
+
+    Every 2 seconds:
+      GET /api/boards/{boardId}/activity
+
+Advantages:
+
+- simple to implement
+- easy to debug
+- works with standard HTTP
+
+Disadvantages:
+
+- creates repeated requests even when nothing changes
+- may increase backend workload
+- updates may feel delayed depending on polling interval
+
+## Strategy 2: WebSocket Updates
+
+With WebSockets, the frontend opens a persistent connection to the backend.
+
+When an important event happens, the backend pushes an update to connected clients.
+
+Example:
+
+    User moves task
+      -> backend records TASK_MOVED
+      -> backend broadcasts event
+      -> connected clients update automatically
+
+Advantages:
+
+- near real-time updates
+- fewer unnecessary requests
+- better user experience for collaboration
+
+Disadvantages:
+
+- more complex to implement
+- requires connection management
+- needs careful handling of reconnects and concurrent updates
+
 ## Evaluation Criteria
 
 The comparison will consider:
 
-- Update delay
-- Number of network requests
-- Backend workload
-- User experience
-- Implementation complexity
+- update delay
+- number of network requests
+- backend workload
+- implementation complexity
+- user experience
+- suitability for collaborative task movement
+- ability to reuse activity events as synchronization messages
+
+## Planned Experiment
+
+The experiment will compare polling and WebSocket synchronization under controlled conditions.
+
+Possible test scenario:
+
+1. Open two browser sessions connected to the same board.
+2. Create or move a task in one session.
+3. Measure how long it takes for the second session to receive the update.
+4. Repeat the test using polling.
+5. Repeat the test using WebSocket broadcasting.
+6. Compare the results.
+
+## Planned Measurements
+
+The project may measure:
+
+- average update delay in milliseconds
+- number of HTTP requests per minute
+- number of WebSocket messages per event
+- perceived responsiveness
+- implementation complexity
+- backend log/output observations
 
 ## Expected Outcome
 
-The expectation is that WebSockets will provide faster updates and fewer unnecessary requests than polling, especially when multiple users are connected.
+The expectation is that WebSocket-based synchronization will provide faster updates and fewer unnecessary network requests than polling.
 
-However, polling may be simpler to implement and debug.
+However, polling may be simpler to implement and easier to debug.
+
+The research will evaluate whether the added complexity of WebSockets is justified for a collaborative engineering workflow board.
 
 ## Research Methodology
 
 The project will use an experimental comparison.
 
-Both approaches will be implemented or simulated, tested under controlled conditions, and compared using measured observations.
+Both approaches will be implemented or simulated under controlled conditions.
+
+The results will be compared using measured observations and engineering analysis.
+
+The final research report will include:
+
+- research question
+- experiment setup
+- implementation approach
+- measured results
+- comparison table
+- discussion
+- conclusion
+- limitations
+- future work
+
+## Connection to System Architecture
+
+The backend activity event system is intentionally designed to support this research.
+
+Current event types include:
+
+- BOARD_CREATED
+- COLUMN_CREATED
+- TASK_CREATED
+- TASK_MOVED
+
+These events can later be used as WebSocket messages.
+
+This allows the same event history system to support both:
+
+- persistent activity history
+- real-time client synchronization
+
+## Current Status
+
+Implemented:
+
+- Spring Boot backend
+- PostgreSQL persistence
+- board API
+- column API
+- task API
+- task movement API
+- activity event history
+- controller tests
+- service tests
+- backend CI workflow
+- API documentation
+- database schema documentation
+- architecture documentation
+
+Planned:
+
+- WebSocket backend configuration
+- real-time event broadcasting
+- React TypeScript frontend
+- polling prototype
+- WebSocket prototype
+- experimental comparison
+- final research report
