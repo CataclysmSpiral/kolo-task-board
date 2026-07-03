@@ -114,3 +114,27 @@ The project is built in small, meaningful increments.
 Each major step is tested and committed separately.
 
 This creates a clear development history and reduces the risk of large untested changes.
+
+## Decision 11: Structured API Error Responses
+
+The backend uses structured JSON error responses for not-found resources.
+
+Instead of returning empty HTTP 404 responses, the API returns useful error information such as:
+
+    {
+      "status": 404,
+      "error": "Not Found",
+      "message": "Board not found with ID: 999",
+      "path": "/api/boards/999",
+      "timestamp": "2026-07-03T12:30:57.813144Z"
+    }
+
+This decision improves frontend integration because client applications can show clear error messages to users and developers.
+
+The structured error response system currently uses:
+
+- ApiErrorResponse
+- ResourceNotFoundException
+- GlobalExceptionHandler
+
+This keeps error handling consistent across the REST API.
