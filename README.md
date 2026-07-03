@@ -1,25 +1,42 @@
-# Real-Time Collaborative Task Board
+# Real-Time Collaborative Engineering Board
 
-A full-stack collaborative task board built as part of a software engineering portfolio for admission to the Master's programme in ICT: Software Engineering at Saxion University of Applied Sciences.
+A full-stack collaborative engineering workflow board with real-time collaboration foundations, activity history, PostgreSQL persistence, and a tested Spring Boot backend.
 
 ## Project Goal
 
-The goal of this project is to demonstrate software engineering knowledge through a browser-based real-time collaboration system.
+The goal of this project is to demonstrate software engineering knowledge through a browser-based collaborative workflow system.
 
-Users will be able to create boards, create columns, add tasks, move tasks between columns, and see updates in real time across multiple browser sessions.
+Users will be able to create boards, create columns, add tasks, move tasks between columns, and later see updates in real time across multiple browser sessions.
+
+## Current Features
+
+- Board creation
+- Board listing
+- Board lookup by ID
+- Column creation inside boards
+- Column listing by board
+- Task creation inside columns
+- Task listing by column
+- Task movement between columns
+- Activity history
+- PostgreSQL persistence
+- REST API documentation
+- Automated backend controller tests
+- Automated backend service tests
+- GitHub Actions backend CI workflow
 
 ## Planned Features
 
-- Board creation
-- Column creation
-- Task creation
-- Task movement between columns
-- Persistent storage using PostgreSQL
-- REST API for standard operations
-- WebSocket communication for real-time updates
-- Activity history
-- Backend tests
-- Frontend interface
+- React TypeScript frontend
+- WebSocket real-time updates
+- Authentication and authorization
+- User-specific boards
+- Task editing
+- Task deletion
+- Column reordering
+- Stronger error response bodies
+- Docker setup
+- Architecture diagrams
 - Research comparison between WebSockets and HTTP polling
 
 ## Main Technologies
@@ -33,8 +50,9 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - WebSockets
 - Git
 - GitHub Actions
+- Docker
 
-## Saxion Knowledge Areas Covered
+## Software Engineering Concepts Demonstrated
 
 This project is designed to demonstrate knowledge in:
 
@@ -46,10 +64,29 @@ This project is designed to demonstrate knowledge in:
 6. Software development processes and tools
 7. Research methodology
 
+## Current Backend API Areas
+
+The backend currently includes APIs for:
+
+- Health checking
+- Boards
+- Board columns
+- Tasks
+- Task movement
+- Activity history
+
+See detailed API documentation in:
+
+    docs/api.md
+
+## Database Documentation
+
+The current database schema is documented in:
+
+    docs/database-schema.md
+
 ## Project Status
 
-Environment setup completed.
+Backend foundation is in progress.
 
-Initial project structure created.
-
-Implementation will be developed step by step.
+The project currently has a tested Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, task movement, and GitHub Actions backend CI.
