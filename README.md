@@ -75,15 +75,16 @@ The backend currently includes APIs for:
 - Task movement
 - Activity history
 
-See detailed API documentation in:
+## Documentation
 
-    docs/api.md
+The project includes detailed engineering documentation:
 
-## Database Documentation
-
-The current database schema is documented in:
-
-    docs/database-schema.md
+- API documentation: `docs/api.md`
+- Architecture documentation: `docs/architecture.md`
+- Database schema documentation: `docs/database-schema.md`
+- WebSocket design documentation: `docs/websocket-design.md`
+- Design decisions: `DESIGN_DECISIONS.md`
+- Research plan: `research/RESEARCH_PLAN.md`
 
 ## Project Status
 
