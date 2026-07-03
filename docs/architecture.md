@@ -12,7 +12,7 @@ The planned full system will have three main parts:
 2. Java Spring Boot backend
 3. PostgreSQL database
 
-Later, WebSocket communication will be added for real-time collaboration between multiple browser clients.
+A backend WebSocket foundation has been added for real-time collaboration between multiple browser clients. Frontend real-time integration is planned for a later phase.
 
 ---
 
@@ -23,7 +23,7 @@ Current and planned architecture:
     Browser Client
          |
          | HTTP REST requests
-         | Future WebSocket connection
+         | WebSocket connection
          |
     Spring Boot Backend
          |
@@ -245,7 +245,7 @@ They provide a foundation for:
 
 - activity history
 - audit trail behavior
-- future WebSocket broadcasts
+- backend WebSocket broadcasts
 - synchronization research
 
 More database details are documented in:
@@ -327,13 +327,13 @@ Example flow for task creation:
         v
     API returns TaskResponse
 
-This event-driven foundation will later support WebSocket-based updates.
+This event-driven foundation now supports backend WebSocket broadcasting and will later be connected to the frontend.
 
 ---
 
-# Planned WebSocket Architecture
+# WebSocket Architecture
 
-WebSocket support is planned for real-time collaboration.
+Backend WebSocket support is implemented as a real-time collaboration foundation.
 
 Future planned flow:
 
@@ -445,7 +445,7 @@ Implemented:
 Planned:
 
 - React TypeScript frontend
-- WebSocket real-time updates
+- frontend WebSocket real-time integration
 - authentication and authorization
 - Docker setup
 - frontend-backend integration
