@@ -164,19 +164,33 @@ The volume is defined in:
 
 # Current Backend Database Connection
 
-The backend currently uses this local development database URL:
+The backend uses environment-friendly database configuration.
+
+The default local development database URL is:
 
     jdbc:postgresql://localhost:5432/taskboard_db
 
-This means the backend currently connects to the local PostgreSQL server by default.
+This means that if no environment variables are provided, the backend connects to the local PostgreSQL server on port 5432.
 
 The Docker PostgreSQL database is available at:
 
     jdbc:postgresql://localhost:5433/taskboard_db
 
-A future improvement will make the database URL configurable through environment variables.
+To run the backend against Docker PostgreSQL, use:
 
-That will allow switching between:
+    SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+
+The backend supports the following environment variables:
+
+    SPRING_DATASOURCE_URL
+    SPRING_DATASOURCE_USERNAME
+    SPRING_DATASOURCE_PASSWORD
+
+Default values are defined in:
+
+    backend/src/main/resources/application.properties
+
+This allows the backend to switch between:
 
 - local PostgreSQL
 - Docker PostgreSQL
@@ -207,7 +221,7 @@ Planned Docker improvements include:
 - backend Dockerfile
 - frontend Dockerfile
 - full-stack docker-compose.yml
-- environment variable configuration
+- backend Dockerfile environment variable wiring
 - .env.example file
 - Docker-based local development instructions
 - Docker-based integration testing setup
