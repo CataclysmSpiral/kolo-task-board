@@ -24,6 +24,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - PostgreSQL persistence
 - CORS configuration for local frontend integration
 - Docker Compose PostgreSQL service
+- Environment-based database configuration
 - REST API documentation
 - Automated backend controller tests
 - Automated backend service tests
