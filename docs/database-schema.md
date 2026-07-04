@@ -399,14 +399,36 @@ For production-quality deployments, this should later be replaced with a control
 
 # Current Database Configuration
 
-The local development database is:
+The backend uses environment-based database configuration.
 
-    Database name: taskboard_db
-    Database user: taskboard_user
+Default local development values are defined in:
 
-The backend connects to the database through Spring Boot datasource configuration.
+    backend/src/main/resources/application.properties
 
-Before making the repository public, local credentials should be moved to environment variables and documented through an example configuration file.
+The backend supports these environment variables:
+
+    SPRING_DATASOURCE_URL
+    SPRING_DATASOURCE_USERNAME
+    SPRING_DATASOURCE_PASSWORD
+
+If no environment variables are provided, the backend connects to local PostgreSQL at:
+
+    jdbc:postgresql://localhost:5432/taskboard_db
+
+The Docker PostgreSQL database is available at:
+
+    jdbc:postgresql://localhost:5433/taskboard_db
+
+To run the backend against Docker PostgreSQL, use:
+
+    SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+
+This configuration makes the backend easier to run in different environments, including:
+
+- local development
+- Docker-based development
+- GitHub Actions
+- future production deployment
 
 ---
 
