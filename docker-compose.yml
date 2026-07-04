@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: engineering-board-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: taskboard_db
+      POSTGRES_USER: taskboard_user
+      POSTGRES_PASSWORD: taskboard_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
