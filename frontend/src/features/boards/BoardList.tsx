@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getBoards } from '../../api/boards'
+import { CreateBoardForm } from './CreateBoardForm'
 import type { Board } from '../../types/board'
 
 type BoardListState =
@@ -47,6 +48,19 @@ export function BoardList() {
     }
   }, [])
 
+  function handleBoardCreated(board: Board) {
+    setState((currentState) => {
+      if (currentState.status !== 'success') {
+        return { status: 'success', boards: [board] }
+      }
+
+      return {
+        status: 'success',
+        boards: [board, ...currentState.boards],
+      }
+    })
+  }
+
   if (state.status === 'loading') {
     return (
       <section className="board-section" aria-label="Boards">
@@ -82,6 +96,8 @@ export function BoardList() {
         <p className="eyebrow">Live backend data</p>
         <h2>Boards</h2>
       </div>
+
+      <CreateBoardForm onBoardCreated={handleBoardCreated} />
 
       {state.boards.length === 0 ? (
         <p className="state-message">
