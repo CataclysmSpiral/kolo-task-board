@@ -22,7 +22,7 @@ Current Docker setup:
 
 Docker helps reduce environment setup problems.
 
-Without Docker, each developer or reviewer may need to manually install and configure PostgreSQL.
+Without Docker, each developer or environment may need to manually install and configure PostgreSQL.
 
 With Docker Compose, PostgreSQL can be started using one command.
 

@@ -478,5 +478,6 @@ Planned improvements include:
 - task deletion
 - column reordering
 - stronger error response bodies
-- WebSocket real-time update endpoints
+- frontend WebSocket real-time integration
+- optional client-to-server WebSocket handlers
 - OpenAPI or Swagger documentation

@@ -195,7 +195,7 @@ Implemented:
 
 Planned:
 
-- WebSocket backend configuration
+- backend WebSocket configuration implemented
 - real-time event broadcasting
 - React TypeScript frontend
 - polling prototype

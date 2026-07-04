@@ -513,7 +513,7 @@ Future Docker improvements include:
 - backend Dockerfile
 - frontend Dockerfile
 - full-stack Docker Compose setup
-- environment-based backend configuration
+- backend Dockerfile environment variable wiring
 - .env.example file
 
 ---

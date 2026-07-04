@@ -257,7 +257,7 @@ Instead, it stores optional ID references.
 
 This keeps activity events lightweight and avoids loading large object graphs whenever activity history is requested.
 
-Later, these events can be reused for WebSocket broadcasting.
+These events are now used for backend WebSocket broadcasting and can later support frontend real-time synchronization.
 
 ---
 
