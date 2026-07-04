@@ -14,7 +14,7 @@ Current Docker setup:
 
 - PostgreSQL runs in Docker
 - Spring Boot backend runs locally
-- React frontend is planned for a later phase
+- React frontend runs locally with Vite
 
 ---
 
@@ -211,6 +211,33 @@ Future services may include:
 
     backend
     frontend
+
+---
+
+# Current Full-Stack Local Development Flow
+
+The current local development setup uses Docker for PostgreSQL, while the backend and frontend run directly on the developer machine.
+
+Current local setup:
+
+```text
+React frontend:       http://localhost:5173
+Spring Boot backend:  http://localhost:8080
+Docker PostgreSQL:    localhost:5433
+```
+
+The React frontend currently calls the backend board API to:
+
+- load boards from PostgreSQL
+- create new boards from the browser
+
+The backend connects to Docker PostgreSQL by overriding the datasource URL:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+```
+
+This setup keeps the database reproducible while allowing fast local development for the backend and frontend.
 
 ---
 

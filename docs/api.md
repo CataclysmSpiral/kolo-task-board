@@ -47,6 +47,25 @@ The CORS configuration is implemented in:
 
 ---
 
+## Frontend Usage Note
+
+The React TypeScript frontend now consumes part of this REST API directly from the browser.
+
+Current frontend API usage:
+
+```text
+GET /api/boards
+POST /api/boards
+```
+
+The frontend uses `GET /api/boards` to display persisted boards from PostgreSQL.
+
+The frontend uses `POST /api/boards` to create new boards from the browser.
+
+This confirms that the board API is not only manually testable through curl, but is now integrated into the frontend application.
+
+---
+
 ## Error Response Format
 
 The API returns structured JSON error responses for not-found resources.

@@ -4,7 +4,7 @@
 
 The Real-Time Collaborative Engineering Board uses a full-stack architecture.
 
-The current implementation focuses on a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, and activity event history.
+The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, activity event history, and an initial React TypeScript frontend.
 
 The planned full system will have three main parts:
 
@@ -12,7 +12,7 @@ The planned full system will have three main parts:
 2. Java Spring Boot backend
 3. PostgreSQL database
 
-A backend WebSocket foundation has been added for real-time collaboration between multiple browser clients. Frontend real-time integration is planned for a later phase.
+A backend WebSocket foundation has been added for real-time collaboration between multiple browser clients. The current frontend uses REST API integration first; frontend real-time WebSocket integration is planned for a later phase.
 
 ---
 
@@ -39,7 +39,7 @@ Current and planned architecture:
 
 The backend includes CORS configuration for local frontend integration.
 
-During local development, the planned React frontend will run at:
+During local development, the React frontend runs at:
 
     http://localhost:5173
 
@@ -57,7 +57,59 @@ The CORS configuration is implemented in:
 
     backend/src/main/java/io/github/cataclysmspiral/engineeringboard/config/CorsConfig.java
 
-This prepares the backend for future React frontend integration.
+This allows the current React frontend to call the backend REST API from the browser.
+
+The frontend currently uses this integration for:
+
+- loading boards from `GET /api/boards`
+- creating boards through `POST /api/boards`
+- displaying persisted PostgreSQL board data in the browser
+- updating the board list after a successful board creation
+
+# Frontend Architecture
+
+The frontend is implemented with React, TypeScript, and Vite.
+
+Current frontend responsibilities include:
+
+- rendering the project shell and engineering board interface
+- loading boards from the Spring Boot REST API
+- creating boards from the browser
+- displaying loading, error, empty, and success states
+- using TypeScript types that match backend board DTOs
+
+Current frontend structure includes:
+
+```text
+frontend/src/api
+frontend/src/features/boards
+frontend/src/types
+```
+
+The first frontend API integration focuses on board data.
+
+Current frontend board flow:
+
+```text
+Browser user submits board form
+    |
+    v
+React CreateBoardForm validates input
+    |
+    v
+Frontend API client sends POST /api/boards
+    |
+    v
+Spring Boot backend saves board in PostgreSQL
+    |
+    v
+Backend returns BoardResponse
+    |
+    v
+React board list updates in the browser
+```
+
+The next frontend architecture milestones are board detail views, column loading, task display, task creation, task movement UI, and WebSocket-based activity updates.
 
 # Backend Architecture
 

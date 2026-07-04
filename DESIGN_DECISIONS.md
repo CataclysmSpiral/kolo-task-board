@@ -18,9 +18,11 @@ This fits the software engineering focus of the project.
 
 ## Decision 3: React TypeScript Frontend
 
-React with TypeScript is planned for the frontend because it provides a structured way to build interactive user interfaces.
+React with TypeScript was chosen for the frontend because it provides a structured way to build interactive user interfaces.
 
 TypeScript adds static typing, which helps reduce mistakes as the frontend grows.
+
+The frontend has now been started with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board API, displays boards from PostgreSQL, and allows new boards to be created from the browser.
 
 ## Decision 4: PostgreSQL Database
 
@@ -138,3 +140,18 @@ The structured error response system currently uses:
 - GlobalExceptionHandler
 
 This keeps error handling consistent across the REST API.
+
+## Decision 12: Frontend-Backend REST Integration
+
+The first frontend integration milestone uses REST API calls from the React frontend to the Spring Boot backend.
+
+The frontend currently calls:
+
+```text
+GET /api/boards
+POST /api/boards
+```
+
+This allows the browser interface to display persisted board data and create new boards through the backend instead of using mock data.
+
+This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for later board detail views, column loading, task creation, task movement, and WebSocket-based activity updates.

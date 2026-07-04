@@ -10,8 +10,10 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 
 ## Current Features
 
-- Board creation
-- Board listing
+- Board creation through the REST API
+- Board creation from the React frontend
+- Board listing through the REST API
+- Board listing in the React frontend
 - Board lookup by ID
 - Column creation inside boards
 - Column listing by board
@@ -32,15 +34,20 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 
 ## Planned Features
 
-- React TypeScript frontend
+- Board detail view in the React frontend
+- Column display in the React frontend
+- Task display in the React frontend
+- Task creation from the browser
+- Task movement UI
 - Frontend WebSocket real-time integration
 - Authentication and authorization
 - User-specific boards
+- Admin and user roles
 - Task editing
 - Task deletion
 - Column reordering
-- Stronger error response bodies
-- Docker setup
+- Stronger frontend error handling
+- Full-stack Docker setup
 - Architecture diagrams
 - Research comparison between WebSockets and HTTP polling
 
@@ -94,6 +101,18 @@ The project includes detailed engineering documentation:
 
 ## Project Status
 
-Backend foundation is in progress.
+The backend foundation is implemented and tested.
 
-The project currently has a tested Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, task movement, and GitHub Actions backend CI.
+The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
+
+The React TypeScript frontend has also been started. It currently connects to the backend board API, displays boards from PostgreSQL, and allows new boards to be created from the browser.
+
+Current frontend-backend flow:
+
+```text
+React frontend
+  -> Spring Boot REST API
+  -> PostgreSQL database
+```
+
+The next frontend milestones are displaying board details, loading columns and tasks, creating tasks from the browser, and adding task movement UI.

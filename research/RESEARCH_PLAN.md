@@ -179,6 +179,10 @@ This allows the same event history system to support both:
 
 Implemented:
 
+- React TypeScript frontend app shell
+- frontend board listing through REST API
+- frontend board creation through REST API
+- browser-tested frontend-backend board flow
 - Spring Boot backend
 - PostgreSQL persistence
 - board API
@@ -205,7 +209,6 @@ Implemented:
 
 Planned:
 
-- React TypeScript frontend
 - frontend WebSocket real-time integration
 - polling prototype
 - WebSocket prototype
