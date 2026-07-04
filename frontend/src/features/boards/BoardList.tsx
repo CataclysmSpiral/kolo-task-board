@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getBoards } from '../../api/boards'
 import { CreateBoardForm } from './CreateBoardForm'
+import { BoardDetail } from './BoardDetail'
 import type { Board } from '../../types/board'
 
 type BoardListState =
@@ -17,6 +18,7 @@ function formatDateTime(value: string): string {
 
 export function BoardList() {
   const [state, setState] = useState<BoardListState>({ status: 'loading' })
+  const [selectedBoard, setSelectedBoard] = useState<Board | null>(null)
 
   useEffect(() => {
     let ignoreResult = false
@@ -49,6 +51,8 @@ export function BoardList() {
   }, [])
 
   function handleBoardCreated(board: Board) {
+    setSelectedBoard(board)
+
     setState((currentState) => {
       if (currentState.status !== 'success') {
         return { status: 'success', boards: [board] }
@@ -106,7 +110,11 @@ export function BoardList() {
       ) : (
         <div className="board-grid">
           {state.boards.map((board) => (
-            <article className="board-card" key={board.id}>
+            <article
+           className={
+           selectedBoard?.id === board.id ? 'board-card selected' : 'board-card'
+           }
+           key={board.id}>
               <h3>{board.name}</h3>
 
               {board.description ? (
@@ -126,10 +134,19 @@ export function BoardList() {
                   <dd>{formatDateTime(board.updatedAt)}</dd>
                 </div>
               </dl>
+
+             <button
+            className="select-board-button"
+              type="button"
+             onClick={() => setSelectedBoard(board)}
+               >
+              View board details
+             </button>
             </article>
           ))}
         </div>
       )}
+        {selectedBoard ? <BoardDetail board={selectedBoard} /> : null}
     </section>
   )
 }

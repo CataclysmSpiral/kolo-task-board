@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react'
+import { getBoardColumns } from '../../api/columns'
+import type { Board } from '../../types/board'
+import type { BoardColumn } from '../../types/column'
+
+type BoardDetailProps = {
+  board: Board
+}
+
+type ColumnState =
+  | { status: 'loading' }
+  | { status: 'success'; columns: BoardColumn[] }
+  | { status: 'error'; message: string }
+
+export function BoardDetail({ board }: BoardDetailProps) {
+  const [state, setState] = useState<ColumnState>({ status: 'loading' })
+
+  useEffect(() => {
+    let ignoreResult = false
+
+    async function loadColumns() {
+      setState({ status: 'loading' })
+
+      try {
+        const columns = await getBoardColumns(board.id)
+
+        if (!ignoreResult) {
+          setState({ status: 'success', columns })
+        }
+      } catch (error) {
+        if (!ignoreResult) {
+          setState({
+            status: 'error',
+            message:
+              error instanceof Error
+                ? error.message
+                : 'An unknown error occurred while loading columns.',
+          })
+        }
+      }
+    }
+
+    void loadColumns()
+
+    return () => {
+      ignoreResult = true
+    }
+  }, [board.id])
+
+  return (
+    <section className="board-detail-section" aria-label="Selected board details">
+      <div className="section-heading">
+        <p className="eyebrow">Selected board</p>
+        <h2>{board.name}</h2>
+
+        {board.description ? (
+          <p className="board-detail-description">{board.description}</p>
+        ) : (
+          <p className="board-detail-description muted-text">
+            No description provided for this board.
+          </p>
+        )}
+      </div>
+
+      {state.status === 'loading' ? (
+        <p className="state-message">Loading columns for this board...</p>
+      ) : null}
+
+      {state.status === 'error' ? (
+        <div className="state-message error-message" role="alert">
+          <strong>Could not load columns.</strong>
+          <span>{state.message}</span>
+        </div>
+      ) : null}
+
+      {state.status === 'success' && state.columns.length === 0 ? (
+        <p className="state-message">
+          This board does not have columns yet. Column creation will be added next.
+        </p>
+      ) : null}
+
+      {state.status === 'success' && state.columns.length > 0 ? (
+        <div className="column-board">
+          {state.columns.map((column) => (
+            <article className="column-card" key={column.id}>
+              <div className="column-card-header">
+                <h3>{column.name}</h3>
+                <span>Position {column.position}</span>
+              </div>
+
+              <div className="task-placeholder">
+                Tasks will appear here in the next milestone.
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  )
+}
