@@ -1,4 +1,5 @@
 import './App.css'
+import { BoardList } from './features/boards/BoardList'
 
 function App() {
   return (
@@ -89,6 +90,8 @@ function App() {
           </ul>
         </article>
       </section>
+
+      <BoardList />
 
       <section id="frontend-roadmap" className="roadmap-section">
         <div>
