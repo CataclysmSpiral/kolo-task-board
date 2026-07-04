@@ -484,6 +484,30 @@ More Docker details are documented in:
 
     docs/docker.md
 
+## Environment-Based Database Configuration
+
+The backend database connection is environment-based.
+
+Default local development values are defined in:
+
+    backend/src/main/resources/application.properties
+
+The backend supports these environment variables:
+
+    SPRING_DATASOURCE_URL
+    SPRING_DATASOURCE_USERNAME
+    SPRING_DATASOURCE_PASSWORD
+
+If no environment variables are provided, the backend connects to local PostgreSQL at:
+
+    jdbc:postgresql://localhost:5432/taskboard_db
+
+To connect the backend to Docker PostgreSQL, the datasource URL can be overridden:
+
+    SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+
+This makes the backend easier to run in different environments, including local development, Docker-based development, GitHub Actions, and future production deployment.
+
 Future Docker improvements include:
 
 - backend Dockerfile
