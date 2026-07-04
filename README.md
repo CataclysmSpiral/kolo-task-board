@@ -23,6 +23,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Activity history
 - PostgreSQL persistence
 - CORS configuration for local frontend integration
+- Docker Compose PostgreSQL service
 - REST API documentation
 - Automated backend controller tests
 - Automated backend service tests
@@ -85,6 +86,7 @@ The project includes detailed engineering documentation:
 - API documentation: `docs/api.md`
 - Architecture documentation: `docs/architecture.md`
 - Database schema documentation: `docs/database-schema.md`
+- Docker setup documentation: `docs/docker.md`
 - WebSocket design documentation: `docs/websocket-design.md`
 - Design decisions: `DESIGN_DECISIONS.md`
 - Research plan: `research/RESEARCH_PLAN.md`
