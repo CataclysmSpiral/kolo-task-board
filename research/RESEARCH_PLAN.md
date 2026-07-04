@@ -186,18 +186,27 @@ Implemented:
 - task API
 - task movement API
 - activity event history
+- backend WebSocket/STOMP foundation
+- backend activity event broadcasting
+- CORS configuration for local frontend integration
+- structured not-found error responses
+- structured validation error responses
+- Docker Compose PostgreSQL service
+- environment-based database configuration
 - controller tests
 - service tests
+- broadcaster tests
 - backend CI workflow
 - API documentation
 - database schema documentation
 - architecture documentation
+- WebSocket design documentation
+- Docker documentation
 
 Planned:
 
-- backend WebSocket configuration implemented
-- real-time event broadcasting
 - React TypeScript frontend
+- frontend WebSocket real-time integration
 - polling prototype
 - WebSocket prototype
 - experimental comparison
