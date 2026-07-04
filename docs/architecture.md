@@ -448,6 +448,52 @@ Service tests verify business logic such as:
 
 ---
 
+# Docker Architecture
+
+The project includes Docker Compose support for PostgreSQL.
+
+Current Docker setup:
+
+- PostgreSQL runs in Docker
+- Spring Boot backend runs locally during the current development phase
+- React frontend is planned for a later phase
+
+The Docker Compose file is located at:
+
+    docker-compose.yml
+
+The PostgreSQL Docker service uses:
+
+    postgres:17
+
+The Docker PostgreSQL container is named:
+
+    engineering-board-postgres
+
+The Docker PostgreSQL database is exposed on the host machine at:
+
+    localhost:5433
+
+Port 5433 is used because local PostgreSQL may already be running on:
+
+    localhost:5432
+
+This allows both local PostgreSQL and Docker PostgreSQL to exist without a port conflict.
+
+More Docker details are documented in:
+
+    docs/docker.md
+
+Future Docker improvements include:
+
+- backend Dockerfile
+- frontend Dockerfile
+- full-stack Docker Compose setup
+- environment-based backend configuration
+- .env.example file
+
+---
+
 # CI Architecture
 
 The project includes a GitHub Actions backend CI workflow.
