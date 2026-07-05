@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 import io.github.cataclysmspiral.engineeringboard.model.Task;
@@ -57,6 +58,7 @@ public class TaskService {
      * @param position the display position of the task inside the column
      * @return the created task if the column exists, otherwise Optional.empty()
      */
+    @Transactional
     public Optional<Task> createTask(
             Long columnId,
             String title,
@@ -97,6 +99,7 @@ public class TaskService {
      * @param newPosition the new position of the task inside the target column
      * @return the moved task if both task and column exist, otherwise Optional.empty()
      */
+    @Transactional
     public Optional<Task> moveTask(Long taskId, Long targetColumnId, Integer newPosition) {
         Optional<Task> taskOptional = taskRepository.findById(taskId);
         Optional<BoardColumn> targetColumnOptional = boardColumnRepository.findById(targetColumnId);

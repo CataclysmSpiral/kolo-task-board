@@ -405,6 +405,38 @@ h2 {
   text-transform: uppercase;
 }
 
+.task-move-field {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.task-move-field span {
+  color: var(--text-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.task-move-field select {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.82);
+  color: var(--text-strong);
+  padding: 10px 12px;
+  outline: none;
+}
+
+.task-move-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.task-move-field select:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .section-heading {
   margin-bottom: 24px;
 }

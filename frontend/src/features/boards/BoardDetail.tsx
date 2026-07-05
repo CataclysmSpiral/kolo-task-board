@@ -16,6 +16,7 @@ type ColumnState =
 
 export function BoardDetail({ board }: BoardDetailProps) {
   const [state, setState] = useState<ColumnState>({ status: 'loading' })
+  const [taskRefreshKey, setTaskRefreshKey] = useState(0)
 
   useEffect(() => {
     let ignoreResult = false
@@ -73,6 +74,10 @@ export function BoardDetail({ board }: BoardDetailProps) {
     })
   }
 
+  function handleTaskMoved() {
+    setTaskRefreshKey((currentKey) => currentKey + 1)
+  }
+
   return (
     <section className="board-detail-section" aria-label="Selected board details">
       <div className="section-heading">
@@ -122,7 +127,12 @@ export function BoardDetail({ board }: BoardDetailProps) {
                 <span>Position {column.position}</span>
               </div>
 
-              <ColumnTasks column={column} />
+              <ColumnTasks
+                allColumns={state.columns}
+                column={column}
+                refreshKey={taskRefreshKey}
+                onTaskMoved={handleTaskMoved}
+              />
             </article>
           ))}
         </div>
