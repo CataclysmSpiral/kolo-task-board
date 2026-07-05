@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getBoardColumns } from '../../api/columns'
 import { CreateColumnForm } from './CreateColumnForm'
+import { ColumnTasks } from './ColumnTasks'
 import type { Board } from '../../types/board'
 import type { BoardColumn } from '../../types/column'
 
@@ -121,9 +122,7 @@ export function BoardDetail({ board }: BoardDetailProps) {
                 <span>Position {column.position}</span>
               </div>
 
-              <div className="task-placeholder">
-                Tasks will appear here in the next milestone.
-              </div>
+              <ColumnTasks column={column} />
             </article>
           ))}
         </div>

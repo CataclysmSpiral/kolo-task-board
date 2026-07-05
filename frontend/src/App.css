@@ -333,6 +333,57 @@ h2 {
   line-height: 1.5;
 }
 
+.task-state-message {
+  margin: 18px 0 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.task-error-message {
+  display: grid;
+  gap: 6px;
+  color: #fecaca;
+}
+
+.task-error-message strong {
+  color: #fee2e2;
+}
+
+.task-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.task-card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.task-card h4 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1rem;
+}
+
+.task-card p {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.task-position {
+  display: inline-flex;
+  margin-top: 14px;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .section-heading {
   margin-bottom: 24px;
 }
