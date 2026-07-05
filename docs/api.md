@@ -58,6 +58,8 @@ GET /api/boards
 POST /api/boards
 GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
+GET /api/columns/{columnId}/tasks
+POST /api/columns/{columnId}/tasks
 ```
 
 The frontend uses `GET /api/boards` to display persisted boards from PostgreSQL.
@@ -68,7 +70,11 @@ The frontend uses `GET /api/boards/{boardId}/columns` to display columns for the
 
 The frontend uses `POST /api/boards/{boardId}/columns` to create new columns from the browser.
 
-This confirms that the board and column APIs are not only manually testable through curl, but are now integrated into the frontend application.
+The frontend uses `GET /api/columns/{columnId}/tasks` to display tasks inside the correct column.
+
+The frontend uses `POST /api/columns/{columnId}/tasks` to create new tasks from the browser.
+
+This confirms that the board, column, and task APIs are not only manually testable through curl, but are now integrated into the frontend application.
 
 ---
 

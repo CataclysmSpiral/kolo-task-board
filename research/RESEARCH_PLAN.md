@@ -187,6 +187,9 @@ Implemented:
 - frontend column listing through REST API
 - frontend column creation through REST API
 - browser-tested frontend-backend column flow
+- frontend task listing through REST API
+- frontend task creation through REST API
+- browser-tested frontend-backend task flow
 - Spring Boot backend
 - PostgreSQL persistence
 - board API
