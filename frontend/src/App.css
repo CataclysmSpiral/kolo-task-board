@@ -163,7 +163,8 @@ h2 {
   box-shadow: var(--shadow);
 }
 
-.create-board-form {
+.create-board-form,
+.create-column-form {
   display: grid;
   gap: 18px;
   margin-bottom: 28px;
@@ -171,6 +172,10 @@ h2 {
   border: 1px solid var(--border);
   border-radius: 22px;
   background: var(--surface-muted);
+}
+
+.create-column-form {
+  margin-top: 24px;
 }
 
 .form-header h3 {

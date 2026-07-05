@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getBoardColumns } from '../../api/columns'
+import { CreateColumnForm } from './CreateColumnForm'
 import type { Board } from '../../types/board'
 import type { BoardColumn } from '../../types/column'
 
@@ -47,6 +48,30 @@ export function BoardDetail({ board }: BoardDetailProps) {
     }
   }, [board.id])
 
+  function getNextColumnPosition() {
+    if (state.status !== 'success' || state.columns.length === 0) {
+      return 0
+    }
+
+    return Math.max(...state.columns.map((column) => column.position)) + 1
+  }
+
+  function handleColumnCreated(column: BoardColumn) {
+    setState((currentState) => {
+      if (currentState.status !== 'success') {
+        return { status: 'success', columns: [column] }
+      }
+
+      return {
+        status: 'success',
+        columns: [...currentState.columns, column].sort(
+          (firstColumn, secondColumn) =>
+            firstColumn.position - secondColumn.position,
+        ),
+      }
+    })
+  }
+
   return (
     <section className="board-detail-section" aria-label="Selected board details">
       <div className="section-heading">
@@ -62,6 +87,14 @@ export function BoardDetail({ board }: BoardDetailProps) {
         )}
       </div>
 
+      {state.status === 'success' ? (
+        <CreateColumnForm
+          boardId={board.id}
+          nextPosition={getNextColumnPosition()}
+          onColumnCreated={handleColumnCreated}
+        />
+      ) : null}
+
       {state.status === 'loading' ? (
         <p className="state-message">Loading columns for this board...</p>
       ) : null}
@@ -75,7 +108,7 @@ export function BoardDetail({ board }: BoardDetailProps) {
 
       {state.status === 'success' && state.columns.length === 0 ? (
         <p className="state-message">
-          This board does not have columns yet. Column creation will be added next.
+          This board does not have columns yet. Use the form above to create the first workflow stage.
         </p>
       ) : null}
 
