@@ -29,7 +29,7 @@ For local development:
 
 The backend includes CORS configuration for local frontend development.
 
-During development, the planned React frontend will run at:
+During development, the React frontend runs at:
 
     http://localhost:5173
 
@@ -60,6 +60,7 @@ GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}/move
 ```
 
 The frontend uses `GET /api/boards` to display persisted boards from PostgreSQL.
@@ -74,7 +75,9 @@ The frontend uses `GET /api/columns/{columnId}/tasks` to display tasks inside th
 
 The frontend uses `POST /api/columns/{columnId}/tasks` to create new tasks from the browser.
 
-This confirms that the board, column, and task APIs are not only manually testable through curl, but are now integrated into the frontend application.
+The frontend uses `PATCH /api/tasks/{taskId}/move` to move tasks between columns from the browser.
+
+This confirms that the board, column, task, and task movement APIs are not only manually testable through curl, but are now integrated into the frontend application.
 
 ---
 

@@ -190,6 +190,9 @@ Implemented:
 - frontend task listing through REST API
 - frontend task creation through REST API
 - browser-tested frontend-backend task flow
+- frontend task movement through REST API
+- browser-tested frontend-backend task movement flow
+- backend transactional fix for task movement activity-event recording
 - Spring Boot backend
 - PostgreSQL persistence
 - board API

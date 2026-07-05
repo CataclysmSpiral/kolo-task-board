@@ -24,7 +24,8 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Task creation from the React frontend
 - Task listing by column through the REST API
 - Task display in the React frontend
-- Task movement between columns
+- Task movement between columns through the REST API
+- Task movement from the React frontend
 - Backend WebSocket/STOMP foundation
 - Activity event broadcasting over WebSocket topics
 - Activity history
@@ -39,7 +40,6 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 
 ## Planned Features
 
-- Task movement UI
 - Frontend WebSocket real-time integration
 - Activity feed UI
 - Authentication and authorization
@@ -107,7 +107,7 @@ The backend foundation is implemented and tested.
 
 The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
 
-The React TypeScript frontend has also been started. It currently connects to the backend board, column, and task APIs. The frontend displays boards from PostgreSQL, allows new boards to be created from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, and allows new tasks to be created from the browser.
+The React TypeScript frontend has also been started. It currently connects to the backend board, column, and task APIs. The frontend displays boards from PostgreSQL, allows new boards to be created from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, allows new tasks to be created from the browser, and allows tasks to be moved between columns from the browser.
 
 Current frontend-backend flow:
 
@@ -117,4 +117,4 @@ React frontend
   -> PostgreSQL database
 ```
 
-The next frontend milestones are task movement UI, activity feed UI, and connecting activity events through WebSocket subscriptions.
+The next frontend milestones are activity feed UI, frontend WebSocket real-time integration, and improving task movement with a more advanced drag-and-drop experience later.

@@ -4,7 +4,7 @@
 
 The Real-Time Collaborative Engineering Board uses a full-stack architecture.
 
-The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, activity event history, and an initial React TypeScript frontend.
+The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, activity event history, and a React TypeScript frontend that supports board, column, and task workflows through the backend API.
 
 The planned full system will have three main parts:
 
@@ -67,8 +67,9 @@ The frontend currently uses this integration for:
 - creating board columns through `POST /api/boards/{boardId}/columns`
 - loading column tasks from `GET /api/columns/{columnId}/tasks`
 - creating column tasks through `POST /api/columns/{columnId}/tasks`
-- displaying persisted PostgreSQL board, column, and task data in the browser
-- updating board, column, and task lists after successful creation
+- moving tasks through `PATCH /api/tasks/{taskId}/move`
+- displaying and updating persisted PostgreSQL board, column, and task data in the browser
+- updating board, column, and task lists after successful creation or task movement
 
 # Frontend Architecture
 
@@ -84,8 +85,9 @@ Current frontend responsibilities include:
 - creating board columns from the browser
 - loading tasks for each column from the Spring Boot REST API
 - creating tasks from the browser
+- moving tasks between columns from the browser
 - displaying loading, error, empty, and success states
-- using TypeScript types that match backend board, column, and task DTOs
+- using TypeScript types that match backend board, column, task, and task movement DTOs
 
 Current frontend structure includes:
 
@@ -97,7 +99,7 @@ frontend/src/types
 
 The frontend currently has typed API clients for board, column, and task data.
 
-The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, and browser-based task creation.
+The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, browser-based task creation, and browser-based task movement.
 
 Current frontend board flow:
 
@@ -198,7 +200,32 @@ Backend returns TaskResponse
 React task list updates inside the column
 ```
 
-The next frontend architecture milestones are task movement UI, activity feed UI, and WebSocket-based activity updates.
+Current frontend task movement flow:
+
+```text
+Browser user chooses a target column from a task card
+    |
+    v
+React ColumnTasks calculates the next position in the target column
+    |
+    v
+Frontend API client sends PATCH /api/tasks/{taskId}/move
+    |
+    v
+Spring Boot backend updates the task column and position
+    |
+    v
+Backend records a TASK_MOVED activity event
+    |
+    v
+React refreshes task lists so the task appears in the target column
+```
+
+During browser-based task movement testing, the backend returned HTTP 500 after the task had already moved in PostgreSQL. The root cause was a Hibernate `LazyInitializationException` in `TaskService.moveTask` when accessing lazy-loaded column data while recording the `TASK_MOVED` activity event.
+
+The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
+
+The next frontend architecture milestones are activity feed UI, WebSocket-based activity updates, and a later drag-and-drop improvement for task movement.
 
 # Backend Architecture
 
@@ -704,18 +731,43 @@ Implemented:
 - task API
 - task movement API
 - activity history API
+- structured API error responses
+- backend WebSocket/STOMP foundation
+- backend activity event broadcasting
+- CORS configuration for local frontend integration
+- Docker Compose PostgreSQL service
+- environment-based database configuration
 - controller tests
 - service tests
+- broadcaster tests
 - backend CI workflow
 - API documentation
 - database schema documentation
+- Docker documentation
+- WebSocket design documentation
+- React TypeScript frontend app shell
+- frontend board listing through REST API
+- frontend board creation through REST API
+- frontend board detail selection
+- frontend column listing through REST API
+- frontend column creation through REST API
+- frontend task listing through REST API
+- frontend task creation through REST API
+- frontend task movement through REST API
+- browser-tested frontend-backend board flow
+- browser-tested frontend-backend column flow
+- browser-tested frontend-backend task flow
+- browser-tested frontend-backend task movement flow
+- backend transactional fix for task movement activity-event recording
 
 Planned:
 
-- React TypeScript frontend
+- frontend activity feed UI
 - frontend WebSocket real-time integration
+- drag-and-drop task movement improvement
 - authentication and authorization
-- Docker setup
-- frontend-backend integration
+- user-specific boards
+- admin and user roles
+- full-stack Docker setup
 - architecture diagrams
 - research report comparing WebSockets and polling

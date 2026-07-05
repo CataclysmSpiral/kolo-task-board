@@ -154,8 +154,19 @@ GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}/move
 ```
 
-This allows the browser interface to display persisted board data, create new boards, show selected board details, display board columns, create new columns, display tasks inside columns, and create new tasks through the backend instead of using mock data.
+This allows the browser interface to display persisted board data, create new boards, show selected board details, display board columns, create new columns, display tasks inside columns, create new tasks, and move tasks between columns through the backend instead of using mock data.
 
-This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for task movement, activity feeds, WebSocket-based activity updates, authentication, and multi-user collaboration features.
+This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for activity feeds, WebSocket-based activity updates, authentication, multi-user collaboration features, and a more advanced drag-and-drop task movement experience later.
+
+During browser-based task movement testing, the frontend exposed a backend issue in the task movement workflow.
+
+When a task was moved through `PATCH /api/tasks/{taskId}/move`, the database update succeeded, but the API returned HTTP 500. After refreshing the browser, the task appeared in the target column, which showed that the persistence step had completed but the request failed later in the service flow.
+
+The backend logs showed a Hibernate `LazyInitializationException` in `TaskService.moveTask`. The service was trying to access lazy-loaded `BoardColumn` data, such as column names, while recording the `TASK_MOVED` activity event.
+
+The fix was to make the task creation and task movement service methods transactional using `@Transactional`. This keeps the persistence context available during the full service operation, allowing related column data to be accessed safely while the task is saved and the activity event is recorded.
+
+This decision improved reliability of the task movement workflow and showed why frontend integration testing is important: it revealed a backend issue that was not visible during earlier isolated backend work.
