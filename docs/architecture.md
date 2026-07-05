@@ -63,8 +63,10 @@ The frontend currently uses this integration for:
 
 - loading boards from `GET /api/boards`
 - creating boards through `POST /api/boards`
-- displaying persisted PostgreSQL board data in the browser
-- updating the board list after a successful board creation
+- loading board columns from `GET /api/boards/{boardId}/columns`
+- creating board columns through `POST /api/boards/{boardId}/columns`
+- displaying persisted PostgreSQL board and column data in the browser
+- updating board and column lists after successful creation
 
 # Frontend Architecture
 
@@ -75,8 +77,11 @@ Current frontend responsibilities include:
 - rendering the project shell and engineering board interface
 - loading boards from the Spring Boot REST API
 - creating boards from the browser
+- selecting a board in the browser
+- loading board columns from the Spring Boot REST API
+- creating board columns from the browser
 - displaying loading, error, empty, and success states
-- using TypeScript types that match backend board DTOs
+- using TypeScript types that match backend board and column DTOs
 
 Current frontend structure includes:
 
@@ -86,7 +91,9 @@ frontend/src/features/boards
 frontend/src/types
 ```
 
-The first frontend API integration focuses on board data.
+The frontend currently has typed API clients for board and column data.
+
+The first frontend API integration focused on board data. The next completed integration added selected board details, column loading, and browser-based column creation.
 
 Current frontend board flow:
 
@@ -109,7 +116,46 @@ Backend returns BoardResponse
 React board list updates in the browser
 ```
 
-The next frontend architecture milestones are board detail views, column loading, task display, task creation, task movement UI, and WebSocket-based activity updates.
+Current frontend column flow:
+
+```text
+Browser user selects a board
+    |
+    v
+React BoardDetail loads columns
+    |
+    v
+Frontend API client sends GET /api/boards/{boardId}/columns
+    |
+    v
+Spring Boot backend reads columns from PostgreSQL
+    |
+    v
+React displays columns in the selected board view
+```
+
+Current frontend column creation flow:
+
+```text
+Browser user submits column form
+    |
+    v
+React CreateColumnForm validates input
+    |
+    v
+Frontend API client sends POST /api/boards/{boardId}/columns
+    |
+    v
+Spring Boot backend saves column in PostgreSQL
+    |
+    v
+Backend returns BoardColumnResponse
+    |
+    v
+React column list updates in the browser
+```
+
+The next frontend architecture milestones are task display, task creation, task movement UI, activity feed UI, and WebSocket-based activity updates.
 
 # Backend Architecture
 

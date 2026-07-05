@@ -183,6 +183,10 @@ Implemented:
 - frontend board listing through REST API
 - frontend board creation through REST API
 - browser-tested frontend-backend board flow
+- frontend board detail selection
+- frontend column listing through REST API
+- frontend column creation through REST API
+- browser-tested frontend-backend column flow
 - Spring Boot backend
 - PostgreSQL persistence
 - board API

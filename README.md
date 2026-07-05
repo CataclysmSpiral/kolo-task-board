@@ -14,9 +14,12 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Board creation from the React frontend
 - Board listing through the REST API
 - Board listing in the React frontend
+- Board detail selection in the React frontend
 - Board lookup by ID
-- Column creation inside boards
-- Column listing by board
+- Column creation inside boards through the REST API
+- Column creation from the React frontend
+- Column listing by board through the REST API
+- Column display in the React frontend
 - Task creation inside columns
 - Task listing by column
 - Task movement between columns
@@ -34,8 +37,6 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 
 ## Planned Features
 
-- Board detail view in the React frontend
-- Column display in the React frontend
 - Task display in the React frontend
 - Task creation from the browser
 - Task movement UI
@@ -105,7 +106,7 @@ The backend foundation is implemented and tested.
 
 The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
 
-The React TypeScript frontend has also been started. It currently connects to the backend board API, displays boards from PostgreSQL, and allows new boards to be created from the browser.
+The React TypeScript frontend has also been started. It currently connects to the backend board and column APIs, displays boards from PostgreSQL, allows new boards to be created from the browser, shows selected board details, displays board columns, and allows new columns to be created from the browser.
 
 Current frontend-backend flow:
 
@@ -115,4 +116,4 @@ React frontend
   -> PostgreSQL database
 ```
 
-The next frontend milestones are displaying board details, loading columns and tasks, creating tasks from the browser, and adding task movement UI.
+The next frontend milestones are loading tasks inside columns, creating tasks from the browser, adding task movement UI, and connecting activity events through WebSocket subscriptions.

@@ -150,8 +150,10 @@ The frontend currently calls:
 ```text
 GET /api/boards
 POST /api/boards
+GET /api/boards/{boardId}/columns
+POST /api/boards/{boardId}/columns
 ```
 
-This allows the browser interface to display persisted board data and create new boards through the backend instead of using mock data.
+This allows the browser interface to display persisted board data, create new boards, show selected board details, display board columns, and create new columns through the backend instead of using mock data.
 
-This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for later board detail views, column loading, task creation, task movement, and WebSocket-based activity updates.
+This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for task display, task creation, task movement, activity feeds, and WebSocket-based activity updates.

@@ -6,7 +6,7 @@ This document explains the WebSocket design for the Real-Time Collaborative Engi
 
 The backend now includes a WebSocket/STOMP foundation that allows activity events to be broadcast to connected clients.
 
-The current implementation supports backend-side broadcasting. The React frontend currently uses REST API integration for board listing and board creation. Frontend WebSocket integration is planned for a later phase.
+The current implementation supports backend-side broadcasting. The React frontend currently uses REST API integration for board listing, board creation, column listing, and column creation. Frontend WebSocket integration is planned for a later phase.
 
 ---
 
@@ -368,9 +368,11 @@ Current frontend behavior:
 ```text
 GET /api/boards
 POST /api/boards
+GET /api/boards/{boardId}/columns
+POST /api/boards/{boardId}/columns
 ```
 
-This allows the browser to load boards from PostgreSQL and create new boards through the Spring Boot backend.
+This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, and create new columns through the Spring Boot backend.
 
 The WebSocket design remains focused on future real-time activity updates. Later, the frontend will subscribe to board-specific activity topics so multiple browser sessions can receive updates without refreshing.
 
