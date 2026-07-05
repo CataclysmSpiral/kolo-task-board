@@ -164,7 +164,8 @@ h2 {
 }
 
 .create-board-form,
-.create-column-form {
+.create-column-form,
+.create-task-form {
   display: grid;
   gap: 18px;
   margin-bottom: 28px;
@@ -176,6 +177,26 @@ h2 {
 
 .create-column-form {
   margin-top: 24px;
+}
+
+.create-task-form {
+  gap: 14px;
+  margin-top: 18px;
+  margin-bottom: 18px;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.form-header.compact h4 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1rem;
+}
+
+.submit-button.compact {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.9rem;
 }
 
 .form-header h3 {

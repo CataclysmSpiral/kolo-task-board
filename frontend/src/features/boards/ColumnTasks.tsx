@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getColumnTasks } from '../../api/tasks'
+import { CreateTaskForm } from './CreateTaskForm'
 import type { BoardColumn } from '../../types/column'
 import type { Task } from '../../types/task'
 
@@ -47,6 +48,29 @@ export function ColumnTasks({ column }: ColumnTasksProps) {
     }
   }, [column.id])
 
+  function getNextTaskPosition() {
+    if (state.status !== 'success' || state.tasks.length === 0) {
+      return 0
+    }
+
+    return Math.max(...state.tasks.map((task) => task.position)) + 1
+  }
+
+  function handleTaskCreated(task: Task) {
+    setState((currentState) => {
+      if (currentState.status !== 'success') {
+        return { status: 'success', tasks: [task] }
+      }
+
+      return {
+        status: 'success',
+        tasks: [...currentState.tasks, task].sort(
+          (firstTask, secondTask) => firstTask.position - secondTask.position,
+        ),
+      }
+    })
+  }
+
   if (state.status === 'loading') {
     return <p className="task-state-message">Loading tasks...</p>
   }
@@ -60,29 +84,35 @@ export function ColumnTasks({ column }: ColumnTasksProps) {
     )
   }
 
-  if (state.tasks.length === 0) {
-    return (
-      <div className="task-placeholder">
-        No tasks in this column yet. Task creation will be added next.
-      </div>
-    )
-  }
-
   return (
-    <div className="task-list">
-      {state.tasks.map((task) => (
-        <article className="task-card" key={task.id}>
-          <h4>{task.title}</h4>
+    <>
+      <CreateTaskForm
+        columnId={column.id}
+        nextPosition={getNextTaskPosition()}
+        onTaskCreated={handleTaskCreated}
+      />
 
-          {task.description ? (
-            <p>{task.description}</p>
-          ) : (
-            <p className="muted-text">No description provided.</p>
-          )}
+      {state.tasks.length === 0 ? (
+        <div className="task-placeholder">
+          No tasks in this column yet. Use the form above to create the first task.
+        </div>
+      ) : (
+        <div className="task-list">
+          {state.tasks.map((task) => (
+            <article className="task-card" key={task.id}>
+              <h4>{task.title}</h4>
 
-          <span className="task-position">Position {task.position}</span>
-        </article>
-      ))}
-    </div>
+              {task.description ? (
+                <p>{task.description}</p>
+              ) : (
+                <p className="muted-text">No description provided.</p>
+              )}
+
+              <span className="task-position">Position {task.position}</span>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
   )
 }
