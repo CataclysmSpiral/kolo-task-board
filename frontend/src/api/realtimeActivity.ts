@@ -30,6 +30,7 @@ export function subscribeToBoardActivity({
   onConnectionStatusChange,
 }: BoardActivitySubscriptionOptions): () => void {
   let subscription: StompSubscription | null = null
+  let intentionalDisconnect = false
 
   const client = new Client({
     webSocketFactory: () =>
@@ -39,6 +40,7 @@ export function subscribeToBoardActivity({
     onConnect: () => {
       onConnectionStatusChange?.('connected')
 
+      subscription?.unsubscribe()
       subscription = client.subscribe(
         `/topic/boards/${boardId}/activity`,
         (message) => {
@@ -52,6 +54,9 @@ export function subscribeToBoardActivity({
         },
       )
     },
+    onDisconnect: () => {
+      onConnectionStatusChange?.('disconnected')
+    },
     onStompError: () => {
       onConnectionStatusChange?.('error')
     },
@@ -59,7 +64,9 @@ export function subscribeToBoardActivity({
       onConnectionStatusChange?.('error')
     },
     onWebSocketClose: () => {
-      onConnectionStatusChange?.('disconnected')
+      onConnectionStatusChange?.(
+        intentionalDisconnect ? 'disconnected' : 'connecting',
+      )
     },
   })
 
@@ -67,6 +74,7 @@ export function subscribeToBoardActivity({
   client.activate()
 
   return () => {
+    intentionalDisconnect = true
     subscription?.unsubscribe()
     void client.deactivate()
   }

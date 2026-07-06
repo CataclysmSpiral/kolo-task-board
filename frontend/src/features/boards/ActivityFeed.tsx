@@ -24,6 +24,22 @@ function formatActivityTime(value: string): string {
   }).format(new Date(value))
 }
 
+function getConnectionStatusLabel(status: ActivityConnectionStatus): string {
+  if (status === 'connected') {
+    return 'Live'
+  }
+
+  if (status === 'connecting') {
+    return 'Connecting'
+  }
+
+  if (status === 'error') {
+    return 'Connection issue'
+  }
+
+  return 'Offline'
+}
+
 function formatEventType(value: string): string {
   return value
     .toLowerCase()
@@ -112,8 +128,11 @@ export function ActivityFeed({
           <h3>Recent board activity</h3>
         </div>
 
-        <span className={`activity-connection ${connectionStatus}`}>
-          {connectionStatus}
+        <span
+          className={`activity-connection ${connectionStatus}`}
+          title={`Real-time activity status: ${connectionStatus}`}
+        >
+          {getConnectionStatusLabel(connectionStatus)}
         </span>
       </div>
 
