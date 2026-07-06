@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import { getBoardActivityEvents } from '../../api/activity'
+import {
+  subscribeToBoardActivity,
+  type ActivityConnectionStatus,
+} from '../../api/realtimeActivity'
 import type { ActivityEvent } from '../../types/activity'
 
 type ActivityFeedProps = {
   boardId: number
   refreshKey: number
+  onRealtimeActivity?: (event: ActivityEvent) => void
 }
 
 type ActivityState =
@@ -27,8 +32,14 @@ function formatEventType(value: string): string {
     .join(' ')
 }
 
-export function ActivityFeed({ boardId, refreshKey }: ActivityFeedProps) {
+export function ActivityFeed({
+  boardId,
+  refreshKey,
+  onRealtimeActivity,
+}: ActivityFeedProps) {
   const [state, setState] = useState<ActivityState>({ status: 'loading' })
+  const [connectionStatus, setConnectionStatus] =
+    useState<ActivityConnectionStatus>('disconnected')
 
   useEffect(() => {
     let ignoreResult = false
@@ -62,11 +73,48 @@ export function ActivityFeed({ boardId, refreshKey }: ActivityFeedProps) {
     }
   }, [boardId, refreshKey])
 
+  useEffect(() => {
+    const unsubscribe = subscribeToBoardActivity({
+      boardId,
+      onActivityEvent: (event) => {
+        onRealtimeActivity?.(event)
+
+        setState((currentState) => {
+          if (currentState.status !== 'success') {
+            return { status: 'success', events: [event] }
+          }
+
+          const eventAlreadyExists = currentState.events.some(
+            (existingEvent) => existingEvent.id === event.id,
+          )
+
+          if (eventAlreadyExists) {
+            return currentState
+          }
+
+          return {
+            status: 'success',
+            events: [event, ...currentState.events],
+          }
+        })
+      },
+      onConnectionStatusChange: setConnectionStatus,
+    })
+
+    return unsubscribe
+  }, [boardId, onRealtimeActivity])
+
   return (
     <section className="activity-feed" aria-label="Board activity feed">
-      <div className="section-heading">
-        <p className="eyebrow">Activity history</p>
-        <h3>Recent board activity</h3>
+      <div className="section-heading activity-feed-heading">
+        <div>
+          <p className="eyebrow">Activity history</p>
+          <h3>Recent board activity</h3>
+        </div>
+
+        <span className={`activity-connection ${connectionStatus}`}>
+          {connectionStatus}
+        </span>
       </div>
 
       {state.status === 'loading' ? (

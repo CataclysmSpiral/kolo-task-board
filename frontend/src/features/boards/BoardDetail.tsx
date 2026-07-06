@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getBoardColumns } from '../../api/columns'
 import { CreateColumnForm } from './CreateColumnForm'
 import { ActivityFeed } from './ActivityFeed'
 import { ColumnTasks } from './ColumnTasks'
+import type { ActivityEvent } from '../../types/activity'
 import type { Board } from '../../types/board'
 import type { BoardColumn } from '../../types/column'
 
@@ -19,6 +20,7 @@ export function BoardDetail({ board }: BoardDetailProps) {
   const [state, setState] = useState<ColumnState>({ status: 'loading' })
   const [taskRefreshKey, setTaskRefreshKey] = useState(0)
   const [activityRefreshKey, setActivityRefreshKey] = useState(0)
+  const [columnRefreshKey, setColumnRefreshKey] = useState(0)
 
   useEffect(() => {
     let ignoreResult = false
@@ -50,7 +52,7 @@ export function BoardDetail({ board }: BoardDetailProps) {
     return () => {
       ignoreResult = true
     }
-  }, [board.id])
+  }, [board.id, columnRefreshKey])
 
   function getNextColumnPosition() {
     if (state.status !== 'success' || state.columns.length === 0) {
@@ -86,6 +88,18 @@ export function BoardDetail({ board }: BoardDetailProps) {
     setTaskRefreshKey((currentKey) => currentKey + 1)
     handleActivityChanged()
   }
+
+  const handleRealtimeActivity = useCallback((event: ActivityEvent) => {
+    if (event.eventType === 'COLUMN_CREATED') {
+      setColumnRefreshKey((currentKey) => currentKey + 1)
+      setTaskRefreshKey((currentKey) => currentKey + 1)
+      return
+    }
+
+    if (event.eventType === 'TASK_CREATED' || event.eventType === 'TASK_MOVED') {
+      setTaskRefreshKey((currentKey) => currentKey + 1)
+    }
+  }, [])
 
   return (
     <section className="board-detail-section" aria-label="Selected board details">
@@ -147,7 +161,11 @@ export function BoardDetail({ board }: BoardDetailProps) {
           ))}
         </div>
       ) : null}
-      <ActivityFeed boardId={board.id} refreshKey={activityRefreshKey} />
+      <ActivityFeed
+        boardId={board.id}
+        refreshKey={activityRefreshKey}
+        onRealtimeActivity={handleRealtimeActivity}
+      />
     </section>
   )
 }
