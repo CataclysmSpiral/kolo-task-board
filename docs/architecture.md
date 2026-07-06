@@ -293,6 +293,10 @@ define: {
 
 After this change, the app rendered normally, the activity connection badge showed `connected`, and real-time board activity events were received across browser tabs.
 
+The first real-time implementation was then improved with clearer connection states. The activity feed now displays user-friendly connection labels such as `Live`, `Connecting`, `Offline`, and `Connection issue`. Unexpected WebSocket closes are treated as reconnecting states, while intentional component cleanup is treated as disconnected behavior.
+
+The WebSocket subscription logic also unsubscribes any previous board activity subscription before creating a new one after reconnecting. This reduces the risk of duplicate subscriptions during reconnect attempts.
+
 The activity feed now uses both REST and WebSocket behavior. REST loads persisted activity history when the selected board opens, while WebSocket subscriptions deliver new board activity events in real time across browser tabs.
 
 During browser-based task movement testing, the backend returned HTTP 500 after the task had already moved in PostgreSQL. The root cause was a Hibernate `LazyInitializationException` in `TaskService.moveTask` when accessing lazy-loaded column data while recording the `TASK_MOVED` activity event.
@@ -840,6 +844,9 @@ Implemented:
 - real-time activity feed updates across browser tabs
 - real-time board refresh after activity events
 - Vite global compatibility fix for `sockjs-client`
+- real-time connection status display
+- improved reconnect status handling for WebSocket activity updates
+- duplicate WebSocket subscription prevention during reconnects
 
 Planned:
 

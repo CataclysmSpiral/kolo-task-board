@@ -32,6 +32,9 @@ The backend currently includes:
 - React frontend WebSocket/STOMP subscription to board-specific activity topics
 - real-time activity feed updates across browser tabs
 - real-time board refresh after activity events
+- real-time connection status display
+- improved reconnect status handling
+- duplicate board activity subscription prevention during reconnects
 
 The backend WebSocket endpoint is:
 
@@ -347,7 +350,7 @@ The following limitations still exist:
 
 - no authentication for WebSocket connections yet
 - no board membership authorization yet
-- reconnect behavior is basic
+- reconnect behavior is improved but still uses the simple STOMP reconnect strategy
 - duplicate event handling is basic
 - frontend still uses REST refresh after WebSocket notifications
 - conflict handling for simultaneous task movement is not implemented yet
@@ -453,6 +456,10 @@ define: {
 ```
 
 After this fix, the app rendered normally again, the activity connection badge showed `connected`, and activity events were received instantly across browser tabs.
+
+The first WebSocket frontend implementation was later improved with clearer connection lifecycle behavior. The activity feed now shows user-friendly connection labels: `Live`, `Connecting`, `Offline`, and `Connection issue`.
+
+Unexpected WebSocket closes are treated as reconnecting states, while intentional component cleanup is treated as disconnected behavior. The subscription logic also unsubscribes any previous board activity subscription before creating a new one after reconnecting, reducing the risk of duplicate subscriptions.
 
 # Planned Research Connection
 

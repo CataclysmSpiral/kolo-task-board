@@ -198,6 +198,9 @@ Implemented:
 - real-time board refresh after activity events
 - browser-tested WebSocket activity update flow
 - Vite `globalThis` compatibility fix for `sockjs-client`
+- improved WebSocket connection status handling
+- browser-tested WebSocket reconnect behavior after backend restart
+- duplicate board activity subscription prevention during reconnects
 - browser-tested frontend activity feed UI
 - REST-based activity refresh after frontend actions
 - browser-tested frontend-backend task movement flow
@@ -229,6 +232,6 @@ Implemented:
 Planned:
 
 - REST polling-style comparison measurements
-- WebSocket activity update measurement scenario
+- WebSocket activity update and reconnect measurement scenario
 - experimental comparison
 - final research report

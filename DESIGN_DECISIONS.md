@@ -218,4 +218,10 @@ define: {
 
 After this fix, the frontend rendered normally again, the WebSocket connection badge showed `connected`, and activity events were received instantly across browser tabs.
 
+The first real-time implementation was later improved to handle connection status more clearly. The frontend now distinguishes between live, reconnecting, offline, and error states. Unexpected WebSocket closes are treated as reconnecting states, while intentional component cleanup is treated as disconnected behavior.
+
+The WebSocket subscription logic also unsubscribes any previous topic subscription before creating a new one after reconnecting. This reduces the risk of duplicate subscriptions after reconnect attempts.
+
+These improvements make the real-time layer more reliable before starting formal REST-versus-WebSocket comparison measurements.
+
 This decision keeps the project moving toward real-time collaboration while still preserving REST APIs as the reliable source for persisted board state.
