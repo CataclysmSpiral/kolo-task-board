@@ -4,9 +4,9 @@
 
 The Real-Time Collaborative Engineering Board uses a full-stack architecture.
 
-The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, activity event history, and a React TypeScript frontend that supports board, column, and task workflows through the backend API.
+The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, activity event history, backend WebSocket/STOMP broadcasting, and a React TypeScript frontend that supports board, column, task, activity-feed, and real-time activity workflows through the backend API.
 
-The planned full system will have three main parts:
+The system is organized around three main parts:
 
 1. React TypeScript frontend
 2. Java Spring Boot backend
@@ -32,6 +32,8 @@ Current and planned architecture:
          | Repository layer database access
          |
     PostgreSQL Database
+
+The frontend currently uses REST APIs for persisted board state and uses WebSocket/STOMP subscriptions for live board activity updates. REST remains the reliable source of persisted state, while WebSocket events notify connected browsers when important activity occurs.
 
 ---
 
@@ -92,6 +94,10 @@ Current frontend responsibilities include:
 - using TypeScript types that match backend board, column, task, task movement, and activity DTOs
 - loading board-specific activity history from the Spring Boot REST API
 - displaying activity events in the selected board view
+- connecting to the backend WebSocket endpoint `/ws`
+- subscribing to board-specific activity topic `/topic/boards/{boardId}/activity`
+- updating the activity feed in real time when WebSocket activity events arrive
+- refreshing task and column state after real-time activity events
 
 Current frontend structure includes:
 
@@ -101,7 +107,7 @@ frontend/src/features/boards
 frontend/src/types
 ```
 
-The frontend currently has typed API clients for board, column, task, and activity data.
+The frontend currently has typed REST API clients for board, column, task, and activity data, plus a WebSocket/STOMP client for board-specific activity events.
 
 The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, browser-based task creation, browser-based task movement, and board-specific activity feed display.
 
@@ -243,13 +249,57 @@ Spring Boot backend reads activity events from PostgreSQL
 React displays board-specific activity history
 ```
 
-The activity feed currently uses REST-based loading and refresh behavior. Later, WebSocket subscriptions can be connected so activity events update automatically across browser sessions.
+Current frontend WebSocket activity flow:
+
+```text
+Browser user opens a selected board
+    |
+    v
+React ActivityFeed connects to /ws
+    |
+    v
+Frontend subscribes to /topic/boards/{boardId}/activity
+    |
+    v
+Another browser creates or moves board data
+    |
+    v
+Spring Boot records and broadcasts an activity event
+    |
+    v
+Subscribed browser receives the event instantly
+    |
+    v
+React updates the activity feed and refreshes board task state
+```
+
+The first WebSocket frontend implementation focuses on board-specific activity events. When a real-time event is received, the activity feed is updated immediately and the board view refreshes relevant task or column data through the existing REST API clients.
+
+During frontend WebSocket integration, the app initially rendered a blank page with this browser console error:
+
+```text
+Uncaught ReferenceError: global is not defined
+```
+
+The root cause was that `sockjs-client` expected a Node-style `global` variable, while the browser/Vite environment uses `globalThis`.
+
+The issue was fixed in `frontend/vite.config.ts`:
+
+```ts
+define: {
+  global: 'globalThis',
+}
+```
+
+After this change, the app rendered normally, the activity connection badge showed `connected`, and real-time board activity events were received across browser tabs.
+
+The activity feed now uses both REST and WebSocket behavior. REST loads persisted activity history when the selected board opens, while WebSocket subscriptions deliver new board activity events in real time across browser tabs.
 
 During browser-based task movement testing, the backend returned HTTP 500 after the task had already moved in PostgreSQL. The root cause was a Hibernate `LazyInitializationException` in `TaskService.moveTask` when accessing lazy-loaded column data while recording the `TASK_MOVED` activity event.
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are WebSocket-based activity updates, comparing REST-based activity refresh with WebSocket updates, and a later drag-and-drop improvement for task movement.
+The next frontend architecture milestones are comparing REST-based activity refresh with WebSocket activity updates, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.
 
 # Backend Architecture
 
@@ -785,10 +835,15 @@ Implemented:
 - backend transactional fix for task movement activity-event recording
 - frontend board-specific activity feed through REST API
 - browser-tested frontend activity feed UI
+- frontend WebSocket/STOMP activity subscription
+- board-specific real-time activity updates
+- real-time activity feed updates across browser tabs
+- real-time board refresh after activity events
+- Vite global compatibility fix for `sockjs-client`
 
 Planned:
 
-- frontend WebSocket real-time integration
+- REST vs WebSocket synchronization comparison
 - drag-and-drop task movement improvement
 - authentication and authorization
 - user-specific boards

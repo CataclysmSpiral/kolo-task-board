@@ -226,7 +226,19 @@ Spring Boot backend:  http://localhost:8080
 Docker PostgreSQL:    localhost:5433
 ```
 
-The React frontend currently calls the backend board, column, task, task movement, and activity APIs to:
+WebSocket endpoint:
+
+```text
+http://localhost:8080/ws
+```
+
+Board-specific activity topic:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+The React frontend currently calls the backend board, column, task, task movement, activity, and WebSocket/STOMP integrations to:
 
 - load boards from PostgreSQL
 - create new boards from the browser
@@ -236,6 +248,7 @@ The React frontend currently calls the backend board, column, task, task movemen
 - create new tasks from the browser
 - move tasks between columns from the browser
 - load board-specific activity history from PostgreSQL
+- receive board-specific activity updates in real time through WebSocket subscriptions
 
 The backend connects to Docker PostgreSQL by overriding the datasource URL:
 

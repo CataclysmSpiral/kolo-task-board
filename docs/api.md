@@ -83,7 +83,22 @@ The frontend uses `GET /api/boards/{boardId}/activity` to display board-specific
 
 The global activity endpoint `GET /api/activity` remains available for future global activity dashboard features.
 
-This confirms that the board, column, task, task movement, and activity APIs are not only manually testable through curl, but are now integrated into the frontend application.
+The frontend also connects to the backend WebSocket/STOMP endpoint for real-time board activity updates.
+
+Current frontend WebSocket usage:
+
+```text
+/ws
+/topic/boards/{boardId}/activity
+```
+
+The frontend connects to `/ws` and subscribes to `/topic/boards/{boardId}/activity` when a board is selected.
+
+When another browser session creates or moves board data, the backend broadcasts an activity event. The frontend receives that event, updates the activity feed immediately, and refreshes relevant board task or column data through the existing REST API clients.
+
+This means the REST API remains the reliable source for persisted state, while WebSocket events provide real-time notifications.
+
+This confirms that the board, column, task, task movement, activity, and WebSocket activity integrations are now connected to the frontend application.
 
 ---
 
@@ -518,6 +533,6 @@ Planned improvements include:
 - task deletion
 - column reordering
 - stronger error response bodies
-- frontend WebSocket real-time integration
+- deeper WebSocket measurement and synchronization comparison
 - optional client-to-server WebSocket handlers
 - OpenAPI or Swagger documentation

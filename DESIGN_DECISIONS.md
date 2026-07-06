@@ -85,7 +85,7 @@ Board-specific activity events are also broadcast to:
 
 This design allows important backend events, such as task creation and task movement, to be pushed to connected clients.
 
-Frontend WebSocket integration is planned for a later phase.
+Frontend WebSocket integration is now implemented for board-specific activity updates, while broader real-time collaboration features can still be expanded later.
 
 This approach is more suitable for collaboration than making the frontend repeatedly ask the backend for updates through polling.
 
@@ -172,3 +172,50 @@ The backend logs showed a Hibernate `LazyInitializationException` in `TaskServic
 The fix was to make the task creation and task movement service methods transactional using `@Transactional`. This keeps the persistence context available during the full service operation, allowing related column data to be accessed safely while the task is saved and the activity event is recorded.
 
 This decision improved reliability of the task movement workflow and showed why frontend integration testing is important: it revealed a backend issue that was not visible during earlier isolated backend work.
+
+## Decision 13: Frontend WebSocket Activity Updates
+
+After implementing REST-based board activity history, the frontend was connected to the backend WebSocket/STOMP activity broadcasting system.
+
+The backend already broadcasts activity events to:
+
+```text
+/topic/activity
+/topic/boards/{boardId}/activity
+```
+
+The React frontend now connects to the backend WebSocket endpoint:
+
+```text
+/ws
+```
+
+For a selected board, the frontend subscribes to:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+This allows activity events such as task creation and task movement to appear in another browser tab without requiring a manual refresh.
+
+The first implementation uses WebSocket events to update the activity feed and trigger REST-based refresh behavior for board task lists. This keeps the UI consistent while avoiding complex client-side synchronization logic too early.
+
+During implementation, the frontend hit a browser runtime issue from `sockjs-client`:
+
+```text
+Uncaught ReferenceError: global is not defined
+```
+
+The issue happened because `sockjs-client` expected a Node-style `global` variable, while the browser/Vite environment uses `globalThis`.
+
+The fix was added in `frontend/vite.config.ts`:
+
+```ts
+define: {
+  global: 'globalThis',
+}
+```
+
+After this fix, the frontend rendered normally again, the WebSocket connection badge showed `connected`, and activity events were received instantly across browser tabs.
+
+This decision keeps the project moving toward real-time collaboration while still preserving REST APIs as the reliable source for persisted board state.

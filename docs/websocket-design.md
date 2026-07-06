@@ -6,7 +6,7 @@ This document explains the WebSocket design for the Real-Time Collaborative Engi
 
 The backend now includes a WebSocket/STOMP foundation that allows activity events to be broadcast to connected clients.
 
-The current implementation supports backend-side broadcasting. The React frontend currently uses REST API integration for board listing, board creation, column listing, column creation, task listing, task creation, task movement, and board-specific activity history. Frontend WebSocket integration is planned for a later phase.
+The current implementation supports backend-side broadcasting and frontend WebSocket/STOMP subscriptions. The React frontend currently uses REST API integration for persisted board state and WebSocket subscriptions for board-specific real-time activity updates.
 
 ---
 
@@ -29,6 +29,9 @@ The backend currently includes:
 - ActivityEventService integration
 - WebSocket broadcaster tests
 - runtime verification through the SockJS info endpoint
+- React frontend WebSocket/STOMP subscription to board-specific activity topics
+- real-time activity feed updates across browser tabs
+- real-time board refresh after activity events
 
 The backend WebSocket endpoint is:
 
@@ -338,18 +341,17 @@ This test verifies that:
 
 # Current Limitations
 
-The current WebSocket implementation is a backend foundation.
+The current WebSocket implementation includes a backend broadcasting foundation and a first frontend board-specific activity subscription.
 
-The following parts are not implemented yet:
+The following limitations still exist:
 
-- React frontend WebSocket client
-- user authentication for WebSocket connections
-- board membership authorization
-- reconnect handling
-- duplicate event handling
-- client-side state synchronization
-- conflict handling for simultaneous task movement
-- production-grade external message broker
+- no authentication for WebSocket connections yet
+- no board membership authorization yet
+- reconnect behavior is basic
+- duplicate event handling is basic
+- frontend still uses REST refresh after WebSocket notifications
+- conflict handling for simultaneous task movement is not implemented yet
+- no external production-grade message broker yet
 
 The current message broker is Spring’s simple in-memory broker.
 
@@ -361,9 +363,9 @@ For larger deployments, an external broker may be considered later.
 
 # Current Frontend Integration Status
 
-The React frontend has started with REST API integration before WebSocket integration.
+The React frontend now combines REST API integration with WebSocket/STOMP activity updates.
 
-Current frontend behavior:
+REST is used to load persisted board state:
 
 ```text
 GET /api/boards
@@ -376,31 +378,36 @@ PATCH /api/tasks/{taskId}/move
 GET /api/boards/{boardId}/activity
 ```
 
+WebSocket/STOMP is used for board-specific real-time activity notifications:
+
+```text
+/ws
+/topic/boards/{boardId}/activity
+```
+
+When a real-time activity event is received, the frontend updates the activity feed immediately and refreshes relevant board task or column data through existing REST API clients.
+
 This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, create new columns, load tasks inside columns, create new tasks, move tasks between columns, and display board-specific activity history through the Spring Boot backend.
 
-The current activity feed uses REST-based loading and refresh behavior. This gives users visible activity history before the frontend WebSocket client is implemented.
+The current activity feed uses both REST and WebSocket behavior. REST loads persisted activity history when the selected board opens, while WebSocket subscriptions deliver new board activity events in real time across browser tabs.
 
-Later, the same activity events can be delivered through WebSocket subscriptions so other browser sessions can receive board updates automatically.
+The same activity events are now delivered through WebSocket subscriptions so other browser sessions can receive board activity updates automatically.
 
-Task movement already records `TASK_MOVED` activity events in the backend. The current frontend updates task lists through REST-based refresh behavior after movement. Later, WebSocket subscriptions can be used so other browser sessions receive task movement updates automatically.
+Task movement records `TASK_MOVED` activity events in the backend. The frontend now receives those events through WebSocket subscriptions, updates the activity feed immediately, and refreshes task lists through REST-based refresh behavior so task movement becomes visible across browser sessions without manual refresh.
 
-The WebSocket design remains focused on future real-time activity updates. Later, the frontend will subscribe to board-specific activity topics so multiple browser sessions can receive updates without refreshing.
+The WebSocket design now supports real-time board-specific activity updates in the frontend. Multiple browser sessions can receive activity events without refreshing, while the frontend still uses REST API clients to refresh persisted board state after those events.
 
 ---
 
-# Planned Frontend WebSocket Flow
+# Current Frontend WebSocket Flow
 
-Later, the React frontend will connect to:
+The React frontend now connects to:
 
     /ws
 
-The frontend will subscribe to board-specific activity topics.
+The React frontend now subscribes to `/topic/boards/{boardId}/activity` for the selected board.
 
-Example:
-
-    /topic/boards/1/activity
-
-Planned client behavior:
+Current client behavior:
 
     User opens board 1
         |
@@ -426,6 +433,26 @@ Planned client behavior:
     Frontend updates UI or refreshes board data
 
 ---
+
+# Frontend WebSocket Integration Issue Fixed
+
+During frontend WebSocket integration, the app initially rendered a blank page with this browser console error:
+
+```text
+Uncaught ReferenceError: global is not defined
+```
+
+The root cause was that `sockjs-client` expected a Node-style `global` variable, while the browser/Vite environment uses `globalThis`.
+
+The issue was fixed in `frontend/vite.config.ts`:
+
+```ts
+define: {
+  global: 'globalThis',
+}
+```
+
+After this fix, the app rendered normally again, the activity connection badge showed `connected`, and activity events were received instantly across browser tabs.
 
 # Planned Research Connection
 

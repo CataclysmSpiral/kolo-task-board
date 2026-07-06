@@ -192,6 +192,12 @@ Implemented:
 - browser-tested frontend-backend task flow
 - frontend task movement through REST API
 - frontend board-specific activity feed through REST API
+- frontend WebSocket/STOMP dependency setup
+- frontend board-specific WebSocket activity subscription
+- real-time activity feed updates across browser tabs
+- real-time board refresh after activity events
+- browser-tested WebSocket activity update flow
+- Vite `globalThis` compatibility fix for `sockjs-client`
 - browser-tested frontend activity feed UI
 - REST-based activity refresh after frontend actions
 - browser-tested frontend-backend task movement flow
@@ -222,8 +228,7 @@ Implemented:
 
 Planned:
 
-- frontend WebSocket real-time integration
-- polling prototype
-- WebSocket prototype
+- REST polling-style comparison measurements
+- WebSocket activity update measurement scenario
 - experimental comparison
 - final research report
