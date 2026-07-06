@@ -226,7 +226,7 @@ Spring Boot backend:  http://localhost:8080
 Docker PostgreSQL:    localhost:5433
 ```
 
-The React frontend currently calls the backend board, column, task, and task movement APIs to:
+The React frontend currently calls the backend board, column, task, task movement, and activity APIs to:
 
 - load boards from PostgreSQL
 - create new boards from the browser
@@ -235,6 +235,7 @@ The React frontend currently calls the backend board, column, task, and task mov
 - load tasks inside board columns
 - create new tasks from the browser
 - move tasks between columns from the browser
+- load board-specific activity history from PostgreSQL
 
 The backend connects to Docker PostgreSQL by overriding the datasource URL:
 

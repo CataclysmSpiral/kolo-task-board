@@ -6,7 +6,7 @@ This document explains the WebSocket design for the Real-Time Collaborative Engi
 
 The backend now includes a WebSocket/STOMP foundation that allows activity events to be broadcast to connected clients.
 
-The current implementation supports backend-side broadcasting. The React frontend currently uses REST API integration for board listing, board creation, column listing, column creation, task listing, task creation, and task movement. Frontend WebSocket integration is planned for a later phase.
+The current implementation supports backend-side broadcasting. The React frontend currently uses REST API integration for board listing, board creation, column listing, column creation, task listing, task creation, task movement, and board-specific activity history. Frontend WebSocket integration is planned for a later phase.
 
 ---
 
@@ -373,9 +373,14 @@ POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
 PATCH /api/tasks/{taskId}/move
+GET /api/boards/{boardId}/activity
 ```
 
-This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, create new columns, load tasks inside columns, create new tasks, and move tasks between columns through the Spring Boot backend.
+This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, create new columns, load tasks inside columns, create new tasks, move tasks between columns, and display board-specific activity history through the Spring Boot backend.
+
+The current activity feed uses REST-based loading and refresh behavior. This gives users visible activity history before the frontend WebSocket client is implemented.
+
+Later, the same activity events can be delivered through WebSocket subscriptions so other browser sessions can receive board updates automatically.
 
 Task movement already records `TASK_MOVED` activity events in the backend. The current frontend updates task lists through REST-based refresh behavior after movement. Later, WebSocket subscriptions can be used so other browser sessions receive task movement updates automatically.
 
@@ -471,7 +476,7 @@ This design keeps persistent history and real-time updates connected.
 It also keeps the project extensible for future features such as:
 
 - frontend live updates
-- activity feed UI
+- WebSocket-powered activity feed updates
 - authenticated collaboration
 - board-specific subscriptions
 - research-based synchronization comparison

@@ -155,11 +155,13 @@ POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
 PATCH /api/tasks/{taskId}/move
+GET /api/activity
+GET /api/boards/{boardId}/activity
 ```
 
-This allows the browser interface to display persisted board data, create new boards, show selected board details, display board columns, create new columns, display tasks inside columns, create new tasks, and move tasks between columns through the backend instead of using mock data.
+This allows the browser interface to display persisted board data, create new boards, show selected board details, display board columns, create new columns, display tasks inside columns, create new tasks, move tasks between columns, and display board-specific activity history through the backend instead of using mock data.
 
-This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for activity feeds, WebSocket-based activity updates, authentication, multi-user collaboration features, and a more advanced drag-and-drop task movement experience later.
+This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for WebSocket-based activity updates, authentication, multi-user collaboration features, and a more advanced drag-and-drop task movement experience later.
 
 During browser-based task movement testing, the frontend exposed a backend issue in the task movement workflow.
 

@@ -61,6 +61,8 @@ POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
 PATCH /api/tasks/{taskId}/move
+GET /api/activity
+GET /api/boards/{boardId}/activity
 ```
 
 The frontend uses `GET /api/boards` to display persisted boards from PostgreSQL.
@@ -77,7 +79,11 @@ The frontend uses `POST /api/columns/{columnId}/tasks` to create new tasks from 
 
 The frontend uses `PATCH /api/tasks/{taskId}/move` to move tasks between columns from the browser.
 
-This confirms that the board, column, task, and task movement APIs are not only manually testable through curl, but are now integrated into the frontend application.
+The frontend uses `GET /api/boards/{boardId}/activity` to display board-specific activity history in the selected board view.
+
+The global activity endpoint `GET /api/activity` remains available for future global activity dashboard features.
+
+This confirms that the board, column, task, task movement, and activity APIs are not only manually testable through curl, but are now integrated into the frontend application.
 
 ---
 

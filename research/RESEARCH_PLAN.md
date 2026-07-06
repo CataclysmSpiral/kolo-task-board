@@ -191,6 +191,9 @@ Implemented:
 - frontend task creation through REST API
 - browser-tested frontend-backend task flow
 - frontend task movement through REST API
+- frontend board-specific activity feed through REST API
+- browser-tested frontend activity feed UI
+- REST-based activity refresh after frontend actions
 - browser-tested frontend-backend task movement flow
 - backend transactional fix for task movement activity-event recording
 - Spring Boot backend

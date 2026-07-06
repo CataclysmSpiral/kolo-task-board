@@ -68,6 +68,8 @@ The frontend currently uses this integration for:
 - loading column tasks from `GET /api/columns/{columnId}/tasks`
 - creating column tasks through `POST /api/columns/{columnId}/tasks`
 - moving tasks through `PATCH /api/tasks/{taskId}/move`
+- loading board activity from `GET /api/boards/{boardId}/activity`
+- displaying persisted activity history in the browser
 - displaying and updating persisted PostgreSQL board, column, and task data in the browser
 - updating board, column, and task lists after successful creation or task movement
 
@@ -87,7 +89,9 @@ Current frontend responsibilities include:
 - creating tasks from the browser
 - moving tasks between columns from the browser
 - displaying loading, error, empty, and success states
-- using TypeScript types that match backend board, column, task, and task movement DTOs
+- using TypeScript types that match backend board, column, task, task movement, and activity DTOs
+- loading board-specific activity history from the Spring Boot REST API
+- displaying activity events in the selected board view
 
 Current frontend structure includes:
 
@@ -97,9 +101,9 @@ frontend/src/features/boards
 frontend/src/types
 ```
 
-The frontend currently has typed API clients for board, column, and task data.
+The frontend currently has typed API clients for board, column, task, and activity data.
 
-The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, browser-based task creation, and browser-based task movement.
+The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, browser-based task creation, browser-based task movement, and board-specific activity feed display.
 
 Current frontend board flow:
 
@@ -221,11 +225,31 @@ Backend records a TASK_MOVED activity event
 React refreshes task lists so the task appears in the target column
 ```
 
+Current frontend activity feed flow:
+
+```text
+Browser user opens a selected board
+    |
+    v
+React BoardDetail renders ActivityFeed
+    |
+    v
+Frontend API client sends GET /api/boards/{boardId}/activity
+    |
+    v
+Spring Boot backend reads activity events from PostgreSQL
+    |
+    v
+React displays board-specific activity history
+```
+
+The activity feed currently uses REST-based loading and refresh behavior. Later, WebSocket subscriptions can be connected so activity events update automatically across browser sessions.
+
 During browser-based task movement testing, the backend returned HTTP 500 after the task had already moved in PostgreSQL. The root cause was a Hibernate `LazyInitializationException` in `TaskService.moveTask` when accessing lazy-loaded column data while recording the `TASK_MOVED` activity event.
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are activity feed UI, WebSocket-based activity updates, and a later drag-and-drop improvement for task movement.
+The next frontend architecture milestones are WebSocket-based activity updates, comparing REST-based activity refresh with WebSocket updates, and a later drag-and-drop improvement for task movement.
 
 # Backend Architecture
 
@@ -759,10 +783,11 @@ Implemented:
 - browser-tested frontend-backend task flow
 - browser-tested frontend-backend task movement flow
 - backend transactional fix for task movement activity-event recording
+- frontend board-specific activity feed through REST API
+- browser-tested frontend activity feed UI
 
 Planned:
 
-- frontend activity feed UI
 - frontend WebSocket real-time integration
 - drag-and-drop task movement improvement
 - authentication and authorization
