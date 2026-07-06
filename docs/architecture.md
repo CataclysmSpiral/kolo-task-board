@@ -51,9 +51,7 @@ The Spring Boot backend runs at:
 
 Because these are different origins, browser-based frontend requests require CORS permission.
 
-The backend currently allows the local frontend origin to call API routes matching:
-
-    /api/**
+The backend currently allows the local frontend origin to call API routes matching `/api/**`.
 
 The CORS configuration is implemented in:
 

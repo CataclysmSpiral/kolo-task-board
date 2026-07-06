@@ -37,9 +37,7 @@ The Spring Boot backend runs at:
 
     http://localhost:8080
 
-The backend currently allows the local frontend origin to call API routes matching:
-
-    /api/**
+The backend currently allows the local frontend origin to call API routes matching `/api/**`.
 
 The CORS configuration is implemented in:
 

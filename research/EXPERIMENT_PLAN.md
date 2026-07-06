@@ -63,9 +63,7 @@ In this approach, the frontend periodically asks the backend for updated board a
 
 Example:
 
-```text
-GET /api/boards/{boardId}/activity every 5 seconds
-```
+`GET /api/boards/{boardId}/activity` every 5 seconds
 
 Expected behavior:
 
