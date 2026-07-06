@@ -9,6 +9,7 @@ type ColumnTasksProps = {
   allColumns: BoardColumn[]
   column: BoardColumn
   refreshKey: number
+  onActivityChanged: () => void
   onTaskMoved: () => void
 }
 
@@ -21,6 +22,7 @@ export function ColumnTasks({
   allColumns,
   column,
   refreshKey,
+  onActivityChanged,
   onTaskMoved,
 }: ColumnTasksProps) {
   const [state, setState] = useState<TaskState>({ status: 'loading' })
@@ -80,6 +82,8 @@ export function ColumnTasks({
         ),
       }
     })
+
+    onActivityChanged()
   }
 
   async function handleMoveTask(

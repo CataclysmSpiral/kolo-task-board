@@ -13,7 +13,8 @@ function App() {
           <p className="hero-description">
             A full-stack project management board with a tested Spring Boot backend,
             PostgreSQL persistence, activity history, structured API errors, Docker
-            database support, and backend WebSocket foundations.
+            database support, browser-based board workflows, task movement, and
+            backend WebSocket foundations.
           </p>
 
           <div className="hero-actions" aria-label="Project status actions">
@@ -48,9 +49,10 @@ function App() {
 
           <div className="status-card">
             <span className="status-label">Frontend</span>
-            <strong>Starting now</strong>
+            <strong>Board workflow active</strong>
             <p>
-              React, TypeScript, Vite, and a responsive interface foundation.
+              React, TypeScript, Vite, board/column/task workflows, task movement,
+              and activity history UI.
             </p>
           </div>
         </div>
@@ -100,12 +102,12 @@ function App() {
         </div>
 
         <ol className="roadmap-list">
-          <li>Build an API client layer for backend requests.</li>
-          <li>Fetch and display boards from the backend.</li>
-          <li>Create boards from the browser.</li>
-          <li>Display columns and tasks in a responsive board layout.</li>
-          <li>Add task movement UI.</li>
+          <li>Completed board, column, and task REST integration.</li>
+          <li>Completed browser-based board, column, and task creation.</li>
+          <li>Completed task movement between columns.</li>
+          <li>Display persisted activity history in the browser.</li>
           <li>Connect activity events through WebSocket subscriptions.</li>
+          <li>Improve task movement later with a drag-and-drop experience.</li>
         </ol>
       </section>
     </main>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getBoardColumns } from '../../api/columns'
 import { CreateColumnForm } from './CreateColumnForm'
+import { ActivityFeed } from './ActivityFeed'
 import { ColumnTasks } from './ColumnTasks'
 import type { Board } from '../../types/board'
 import type { BoardColumn } from '../../types/column'
@@ -17,6 +18,7 @@ type ColumnState =
 export function BoardDetail({ board }: BoardDetailProps) {
   const [state, setState] = useState<ColumnState>({ status: 'loading' })
   const [taskRefreshKey, setTaskRefreshKey] = useState(0)
+  const [activityRefreshKey, setActivityRefreshKey] = useState(0)
 
   useEffect(() => {
     let ignoreResult = false
@@ -59,6 +61,8 @@ export function BoardDetail({ board }: BoardDetailProps) {
   }
 
   function handleColumnCreated(column: BoardColumn) {
+    handleActivityChanged()
+
     setState((currentState) => {
       if (currentState.status !== 'success') {
         return { status: 'success', columns: [column] }
@@ -74,8 +78,13 @@ export function BoardDetail({ board }: BoardDetailProps) {
     })
   }
 
+  function handleActivityChanged() {
+    setActivityRefreshKey((currentKey) => currentKey + 1)
+  }
+
   function handleTaskMoved() {
     setTaskRefreshKey((currentKey) => currentKey + 1)
+    handleActivityChanged()
   }
 
   return (
@@ -131,12 +140,14 @@ export function BoardDetail({ board }: BoardDetailProps) {
                 allColumns={state.columns}
                 column={column}
                 refreshKey={taskRefreshKey}
+                onActivityChanged={handleActivityChanged}
                 onTaskMoved={handleTaskMoved}
               />
             </article>
           ))}
         </div>
       ) : null}
+      <ActivityFeed boardId={board.id} refreshKey={activityRefreshKey} />
     </section>
   )
 }
