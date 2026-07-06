@@ -1,0 +1,325 @@
+# Synchronization Experiment Plan
+
+## Purpose
+
+This experiment plan defines how the Real-Time Collaborative Engineering Board will compare REST/polling-style synchronization with WebSocket-based synchronization.
+
+The goal is to understand which approach is more suitable for keeping multiple browser sessions updated when board activity happens, such as creating tasks, moving tasks, creating columns, or creating boards.
+
+This document prepares the project for the later research report. It is not the final research report yet.
+
+---
+
+## Research Question
+
+How does WebSocket-based synchronization compare with HTTP polling for keeping a collaborative engineering workflow board updated across multiple users?
+
+---
+
+## Background
+
+The project currently supports both persisted REST-based data access and WebSocket-based real-time activity notifications.
+
+REST APIs are used to load and modify persisted board state:
+
+```text
+GET /api/boards
+POST /api/boards
+GET /api/boards/{boardId}/columns
+POST /api/boards/{boardId}/columns
+GET /api/columns/{columnId}/tasks
+POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}/move
+GET /api/boards/{boardId}/activity
+```
+
+WebSocket/STOMP is used to receive board-specific real-time activity events:
+
+```text
+/ws
+/topic/boards/{boardId}/activity
+```
+
+The current frontend already uses WebSocket messages to update the activity feed and refresh relevant board state across browser tabs.
+
+---
+
+## Compared Synchronization Approaches
+
+### Approach 1: Manual REST Refresh
+
+In this approach, a browser only sees new board activity after the user manually refreshes or reopens the selected board view.
+
+Expected behavior:
+
+- simple implementation
+- no persistent WebSocket connection
+- poor real-time collaboration experience
+- update delay depends on user action
+
+### Approach 2: HTTP Polling
+
+In this approach, the frontend periodically asks the backend for updated board activity.
+
+Example:
+
+```text
+GET /api/boards/{boardId}/activity every 5 seconds
+```
+
+Expected behavior:
+
+- easier than WebSocket
+- automatic updates without manual refresh
+- repeated requests even when no activity happens
+- update delay depends on polling interval
+- possible extra backend/network load
+
+### Approach 3: WebSocket-Based Activity Updates
+
+In this approach, the frontend subscribes to board-specific WebSocket activity events.
+
+Example:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+Expected behavior:
+
+- backend sends activity events when changes happen
+- browser sessions update without manual refresh
+- better collaborative experience
+- requires connection lifecycle handling
+- requires reconnect and duplicate event handling
+
+---
+
+## Hypothesis
+
+WebSocket-based synchronization will provide a better collaborative experience than manual refresh or HTTP polling because updates can be delivered to connected browser sessions immediately after backend activity events are recorded.
+
+However, WebSocket synchronization is expected to be more complex to implement because the frontend must handle connection status, reconnect behavior, duplicate events, and state refresh after real-time notifications.
+
+---
+
+## What Will Be Measured
+
+The experiment will compare the synchronization approaches using the following criteria.
+
+### 1. Update Delay
+
+How long it takes for a second browser tab to show an update after an action happens in the first browser tab.
+
+Example action:
+
+```text
+Tab 1 moves a task from "To Do" to "Review"
+```
+
+Measured result:
+
+```text
+Time until Tab 2 shows the activity event and updated task position
+```
+
+### 2. Number of Requests
+
+How many HTTP requests are sent during a fixed test period.
+
+Example period:
+
+```text
+1 minute with 2 browser tabs open
+```
+
+This is important because polling can create repeated requests even when no data changes.
+
+### 3. User Experience
+
+Whether the second browser tab updates automatically and whether the user needs to refresh.
+
+Observed behavior:
+
+```text
+manual refresh required
+automatic activity update
+automatic task/column refresh
+```
+
+### 4. Implementation Complexity
+
+How much frontend/backend logic is needed to support the synchronization approach.
+
+Examples:
+
+- REST refresh is simple.
+- Polling needs intervals and cleanup.
+- WebSocket needs STOMP/SockJS setup, connection states, reconnect handling, and duplicate event protection.
+
+### 5. Reliability During Reconnect
+
+How the approach behaves when the backend temporarily stops and starts again.
+
+For WebSocket:
+
+```text
+Live -> Connecting -> Live
+```
+
+---
+
+## Test Environment
+
+The experiment will use the local development environment.
+
+```text
+React frontend:       http://localhost:5173
+Spring Boot backend:  http://localhost:8080
+Docker PostgreSQL:    localhost:5433
+WebSocket endpoint:   http://localhost:8080/ws
+```
+
+Docker PostgreSQL is used for database consistency.
+
+---
+
+## Test Data
+
+The existing board named `calculating` can be used for testing because it already contains columns and tasks.
+
+Example board structure:
+
+```text
+Board: calculating
+
+Columns:
+- To Do
+- In Progress
+- Done
+- Review
+```
+
+Test actions can include:
+
+- creating a task
+- moving a task between columns
+- creating a column
+- creating a board
+
+---
+
+## Experiment Procedure
+
+### Test A: Manual REST Refresh
+
+1. Open the app in two browser tabs.
+2. Select the same board in both tabs.
+3. In Tab 1, move a task to another column.
+4. Observe Tab 2 without refreshing.
+5. Manually refresh Tab 2.
+6. Record when the update becomes visible.
+
+Expected result:
+
+```text
+Tab 2 does not update until refresh.
+```
+
+### Test B: HTTP Polling
+
+This test will be performed after a polling comparison mode is added or simulated.
+
+Planned test:
+
+1. Open the app in two browser tabs.
+2. Enable polling for board activity.
+3. Set polling interval, for example 5 seconds.
+4. In Tab 1, create or move a task.
+5. Measure how long Tab 2 takes to show the update.
+6. Count how many polling requests are made during the test window.
+
+Expected result:
+
+```text
+Tab 2 updates automatically, but delay depends on polling interval.
+Repeated HTTP requests happen even when no activity occurs.
+```
+
+### Test C: WebSocket Synchronization
+
+1. Open the app in two browser tabs.
+2. Select the same board in both tabs.
+3. Confirm both tabs show the activity connection status as `Live`.
+4. In Tab 1, create or move a task.
+5. Observe Tab 2.
+6. Record whether the activity feed updates immediately.
+7. Record whether the board task state updates without manual refresh.
+8. Stop and restart the backend to observe reconnect behavior.
+
+Expected result:
+
+```text
+Tab 2 receives the activity event without manual refresh.
+Tab 2 refreshes relevant board state automatically.
+Connection status changes from Live to Connecting and back to Live after backend restart.
+```
+
+---
+
+## Result Table Template
+
+| Scenario | Synchronization Method | Update Delay | Requests Sent | Manual Refresh Needed | Notes |
+|---|---|---:|---:|---|---|
+| Task moved | Manual refresh | TBD | TBD | Yes | Update visible only after refresh |
+| Task moved | HTTP polling | TBD | TBD | No | Delay depends on polling interval |
+| Task moved | WebSocket | TBD | TBD | No | Activity event arrives immediately |
+
+---
+
+## Expected Findings
+
+Expected outcome:
+
+- Manual refresh is simple but unsuitable for collaboration.
+- Polling improves automatic updates but creates repeated HTTP requests.
+- WebSocket provides the best collaborative experience for board activity because updates are pushed to connected clients.
+- WebSocket requires additional engineering work for connection lifecycle, reconnect behavior, and duplicate event handling.
+
+---
+
+## Known Limitations
+
+The experiment will be performed in a local development environment, not a production deployment.
+
+Current known limitations:
+
+- no authentication yet
+- no board membership authorization yet
+- no production-grade external message broker yet
+- polling comparison mode is not implemented yet
+- timing measurements may be approximate unless browser performance tools or custom timestamps are added
+- WebSocket refresh currently uses REST clients to reload persisted board state after real-time events
+
+---
+
+## Success Criteria
+
+This experiment preparation is successful when:
+
+- the comparison criteria are clear
+- test scenarios are defined
+- result table format is ready
+- REST, polling, and WebSocket approaches are clearly separated
+- the project is ready for actual measurement work
+
+---
+
+## Next Steps
+
+1. Add or simulate an HTTP polling comparison mode.
+2. Run manual refresh, polling, and WebSocket scenarios.
+3. Record update delay and request behavior.
+4. Fill in the result table.
+5. Write `research/EXPERIMENT_RESULTS.md`.
+6. Write the final research report.
