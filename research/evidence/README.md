@@ -29,19 +29,19 @@ research/evidence/screenshots/
 
 ---
 
-## Recommended Screenshot List
+## Screenshot List
 
 Use clear, descriptive filenames.
 
-Recommended screenshots:
+Current screenshots:
 
 ```text
 test-a-manual-refresh-mode.png
-test-a-after-refresh-activity.png
+test-a-two-tab-manual-refresh-after-click.png
 test-b-http-polling-metrics.png
-test-b-after-polling-update.png
+test-b-two-tab-polling-update.png
 test-c-websocket-live-mode.png
-test-c-websocket-live-update.png
+test-c-two-tab-websocket-live-update.png
 test-d-websocket-connecting.png
 test-d-websocket-live-after-reconnect.png
 ```
@@ -54,11 +54,11 @@ test-d-websocket-live-after-reconnect.png
 
 These screenshots should show that the Activity Feed can be placed in `Manual refresh` mode and that updates only appear after the user clicks `Refresh activity`.
 
-Suggested screenshots:
+Screenshots:
 
 ```text
 test-a-manual-refresh-mode.png
-test-a-after-refresh-activity.png
+test-a-two-tab-manual-refresh-after-click.png
 ```
 
 Evidence supported:
@@ -78,11 +78,11 @@ These screenshots should show the Activity Feed in `HTTP polling` mode, includin
 - polling request count
 - last-checked timestamp
 
-Suggested screenshots:
+Screenshots:
 
 ```text
 test-b-http-polling-metrics.png
-test-b-after-polling-update.png
+test-b-two-tab-polling-update.png
 ```
 
 Evidence supported:
@@ -99,11 +99,11 @@ Update delay depends on the polling interval.
 
 These screenshots should show the Activity Feed in `WebSocket live` mode with the `Live` status badge.
 
-Suggested screenshots:
+Screenshots:
 
 ```text
 test-c-websocket-live-mode.png
-test-c-websocket-live-update.png
+test-c-two-tab-websocket-live-update.png
 ```
 
 Evidence supported:
@@ -120,7 +120,7 @@ Manual refresh is not needed.
 
 These screenshots should show the connection status changing during backend stop/start testing.
 
-Suggested screenshots:
+Screenshots:
 
 ```text
 test-d-websocket-connecting.png
@@ -162,7 +162,7 @@ test.png
 
 ## How Screenshots Should Be Used
 
-Screenshots are supporting evidence.
+Screenshots are supporting evidence for the completed synchronization experiment.
 
 The main research explanation remains in:
 
@@ -176,7 +176,7 @@ The detailed experiment observations remain in:
 research/EXPERIMENT_RESULTS.md
 ```
 
-Screenshots should not replace written results. Screenshots should support and verify the written observations.
+Screenshots should not replace written results. Screenshots support and verify the written observations by showing the Activity Feed synchronization modes, polling metrics, manual refresh behavior, WebSocket live state, and reconnect states.
 
 ---
 
@@ -184,19 +184,21 @@ Screenshots should not replace written results. Screenshots should support and v
 
 Current required screenshots:
 
-- [ ] Test A manual refresh mode
-- [ ] Test A after clicking Refresh activity
-- [ ] Test B HTTP polling metrics
-- [ ] Test B after polling update
-- [ ] Test C WebSocket live mode
-- [ ] Test C WebSocket live update
-- [ ] Test D WebSocket Connecting state
-- [ ] Test D WebSocket Live after reconnect
+- [x] Test A manual refresh mode — `screenshots/test-a-manual-refresh-mode.png`
+- [x] Test A after clicking Refresh activity — `screenshots/test-a-two-tab-manual-refresh-after-click.png`
+- [x] Test B HTTP polling metrics — `screenshots/test-b-http-polling-metrics.png`
+- [x] Test B after polling update — `screenshots/test-b-two-tab-polling-update.png`
+- [x] Test C WebSocket live mode — `screenshots/test-c-websocket-live-mode.png`
+- [x] Test C WebSocket live update — `screenshots/test-c-two-tab-websocket-live-update.png`
+- [x] Test D WebSocket Connecting state — `screenshots/test-d-websocket-connecting.png`
+- [x] Test D WebSocket Live after reconnect — `screenshots/test-d-websocket-live-after-reconnect.png`
 
 ---
 
 ## Notes
 
-If screenshots are added later, also update this README checklist.
+The current screenshot evidence set covers Test A, Test B, Test C, and Test D.
+
+If additional screenshots are added later, update this README checklist.
 
 If screenshot filenames change, update this file so future readers can understand what each screenshot proves.
