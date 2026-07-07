@@ -208,6 +208,9 @@ Implemented:
 - optional HTTP polling synchronization comparison mode
 - polling request count and last-checked activity metrics
 - browser-tested polling comparison UI
+- manual refresh baseline mode for synchronization comparison
+- browser-tested manual refresh baseline UI
+- three-mode synchronization comparison setup
 - Spring Boot backend
 - PostgreSQL persistence
 - board API

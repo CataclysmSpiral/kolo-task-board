@@ -353,7 +353,7 @@ The following limitations still exist:
 - reconnect behavior is improved but still uses the simple STOMP reconnect strategy
 - duplicate event handling is basic
 - frontend still uses REST refresh after WebSocket notifications
-- polling comparison mode is intended for research and is not the default product behavior
+- polling and manual refresh comparison modes are intended for research and are not the default product behavior
 - conflict handling for simultaneous task movement is not implemented yet
 - no external production-grade message broker yet
 
@@ -418,7 +418,7 @@ User selects HTTP polling mode
 Frontend starts a 5-second interval
     |
     v
-Frontend requests GET /api/boards/{boardId}/activity
+Frontend requests GET /api/boards/{boardId}/activity through REST
     |
     v
 New events are detected by comparing activity event IDs
@@ -434,6 +434,42 @@ Polling mode displays:
 - `Polling 5s` status badge
 
 This makes polling behavior visible during the REST-versus-WebSocket comparison. Polling can sometimes appear nearly instant if a polling request happens shortly after a user action, but updates are still tied to periodic HTTP checks rather than backend-pushed WebSocket events.
+
+# Manual Refresh Baseline Mode
+
+The Activity Feed also includes a manual refresh mode for synchronization research.
+
+Manual refresh mode behavior:
+
+```text
+User selects Manual refresh mode
+    |
+    v
+Automatic WebSocket and polling updates are disabled for the activity feed
+    |
+    v
+Another browser creates or moves board data
+    |
+    v
+The selected browser does not update automatically
+    |
+    v
+User clicks Refresh activity
+    |
+    v
+Frontend requests GET /api/boards/{boardId}/activity
+    |
+    v
+New events are detected and relevant board state refreshes
+```
+
+Manual refresh mode provides the baseline behavior for the experiment. It shows what happens when the browser only reloads persisted activity after explicit user action.
+
+This makes the synchronization comparison clearer:
+
+- manual refresh shows user-triggered updates
+- HTTP polling shows periodic REST checks
+- WebSocket live mode shows backend-pushed activity events
 
 # Current Frontend WebSocket Flow
 

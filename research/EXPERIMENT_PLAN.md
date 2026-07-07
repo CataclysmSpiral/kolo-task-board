@@ -48,7 +48,7 @@ The current frontend already uses WebSocket messages to update the activity feed
 
 ### Approach 1: Manual REST Refresh
 
-In this approach, a browser only sees new board activity after the user manually refreshes or reopens the selected board view.
+In this approach, the Activity Feed uses the built-in `Manual refresh` sync mode. A browser only sees new board activity after the user clicks the refresh button or manually reloads persisted activity through REST.
 
 Expected behavior:
 
@@ -213,15 +213,16 @@ Test actions can include:
 
 1. Open the app in two browser tabs.
 2. Select the same board in both tabs.
-3. In Tab 1, move a task to another column.
-4. Observe Tab 2 without refreshing.
-5. Manually refresh Tab 2.
-6. Record when the update becomes visible.
+3. In Tab 2, set the Activity Feed sync mode to `Manual refresh`.
+4. In Tab 1, move a task to another column.
+5. Observe that Tab 2 does not update automatically.
+6. In Tab 2, click `Refresh activity`.
+7. Record when the update becomes visible.
 
 Expected result:
 
 ```text
-Tab 2 does not update until refresh.
+Tab 2 does not update until the user clicks Refresh activity or manually reloads persisted activity.
 ```
 
 ### Test B: HTTP Polling

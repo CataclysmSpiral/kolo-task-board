@@ -222,10 +222,10 @@ The first real-time implementation was later improved to handle connection statu
 
 The WebSocket subscription logic also unsubscribes any previous topic subscription before creating a new one after reconnecting. This reduces the risk of duplicate subscriptions after reconnect attempts.
 
-These improvements make the real-time layer more reliable before starting formal REST-versus-WebSocket comparison measurements.
+These improvements make the real-time layer more reliable before starting formal manual-refresh, polling, and WebSocket comparison measurements.
 
-After the real-time connection resilience milestone, an optional HTTP polling mode was added to the activity feed for research comparison. WebSocket mode remains the default product behavior, while polling mode checks board activity every 5 seconds and displays polling request count and last-checked time.
+After the real-time connection resilience milestone, optional HTTP polling and manual refresh modes were added to the activity feed for research comparison. WebSocket mode remains the default product behavior. Polling mode checks board activity every 5 seconds and displays polling request count and last-checked time. Manual refresh mode disables automatic synchronization and requires the user to click a refresh button to reload persisted activity through REST.
 
-This makes the REST-versus-WebSocket comparison more observable. Polling can sometimes appear almost instant if a polling request happens shortly after a user action, but the request counter and last-checked timestamp show that updates are tied to periodic HTTP checks rather than backend-pushed events.
+This makes the synchronization comparison more observable. Manual refresh provides the baseline behavior, polling shows periodic HTTP checks, and WebSocket shows backend-pushed real-time events. Polling can sometimes appear almost instant if a polling request happens shortly after a user action, but the request counter and last-checked timestamp show that updates are tied to periodic HTTP checks rather than backend-pushed events.
 
 This decision keeps the project moving toward real-time collaboration while still preserving REST APIs as the reliable source for persisted board state.

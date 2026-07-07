@@ -8,7 +8,7 @@ The experiment compares how different synchronization approaches keep multiple b
 
 The compared approaches are:
 
-1. Manual REST refresh
+1. Manual refresh baseline
 2. HTTP polling
 3. WebSocket-based activity updates
 
@@ -128,34 +128,39 @@ How well the synchronization approach behaves when the backend temporarily stops
 
 1. Open the application in two browser tabs.
 2. Select the same board in both tabs.
-3. In Tab 1, move a task to another column.
-4. Observe Tab 2 without refreshing.
-5. Refresh Tab 2 manually.
-6. Record when the update becomes visible.
+3. In Tab 2, set Activity Feed sync mode to `Manual refresh`.
+4. In Tab 1, move a task to another column.
+5. Observe that Tab 2 does not update automatically.
+6. In Tab 2, click `Refresh activity`.
+7. Record when the update becomes visible.
 
 ### Expected Result
 
 ```text
-Tab 2 does not update until the user manually refreshes or reloads board data.
+Tab 2 does not update until the user clicks Refresh activity or manually reloads persisted activity.
 ```
 
 ### Actual Result
 
 ```text
-TBD
+Tab 2 did not update automatically while Activity Feed sync mode was set to Manual refresh.
+After clicking Refresh activity in Tab 2, the latest persisted activity became visible.
 ```
 
 ### Observations
 
 ```text
-TBD
+Manual refresh mode provides a clear baseline for the experiment.
+No automatic WebSocket or polling update was applied in Tab 2.
+The user had to explicitly click Refresh activity to reload persisted activity through REST.
+This confirms that manual refresh is simple and reliable, but not suitable for real-time collaboration by itself.
 ```
 
 ### Result Summary
 
 | Scenario | Synchronization Method | Update Delay | Manual Refresh Needed | Notes |
 |---|---|---:|---|---|
-| Task moved | Manual REST refresh | TBD | TBD | TBD |
+| Task moved | Manual refresh baseline | User-triggered | Yes | Tab 2 updated only after clicking Refresh activity |
 
 ---
 
@@ -301,7 +306,7 @@ TBD
 
 | Test | Synchronization Method | Update Delay | Requests/Connection Behavior | Manual Refresh Needed | User Experience |
 |---|---|---:|---|---|---|
-| A | Manual REST refresh | TBD | User-triggered only | TBD | TBD |
+| A | Manual refresh baseline | User-triggered | User-triggered REST request | Yes | Reliable but not automatic |
 | B | HTTP polling | TBD | Repeated HTTP requests every 5 seconds | TBD | TBD |
 | C | WebSocket live | TBD | Persistent WebSocket connection and pushed events | TBD | TBD |
 | D | WebSocket reconnect | TBD | Reconnect after backend restart | TBD | TBD |
@@ -312,7 +317,7 @@ TBD
 
 The expected interpretation is:
 
-- Manual REST refresh is simple but not suitable for collaborative real-time use.
+- Manual refresh baseline behavior is simple and reliable, but not suitable for collaborative real-time use because another browser session does not update until the user explicitly refreshes activity.
 - HTTP polling can update automatically but depends on the polling interval.
 - HTTP polling creates repeated requests even when no activity happens.
 - WebSocket live updates are expected to provide the best collaborative experience because the backend sends events when changes occur.
@@ -365,10 +370,12 @@ TBD after measurements are recorded.
 
 ## Next Steps
 
-1. Run Test A: Manual REST refresh.
-2. Run Test B: HTTP polling.
-3. Run Test C: WebSocket live updates.
-4. Run Test D: WebSocket reconnect behavior.
-5. Fill in all `TBD` fields.
-6. Add screenshots or observation notes if useful.
-7. Write the final research report.
+1. Run Test A using the built-in `Manual refresh` sync mode.
+2. Run Test B using the built-in `HTTP polling` sync mode.
+3. Run Test C using the built-in `WebSocket live` sync mode.
+4. Run Test D by stopping and restarting the backend to observe reconnect behavior.
+5. Fill in all `TBD` fields with real observations.
+6. Record polling request counts and last-checked timestamps during Test B.
+7. Add screenshots or observation notes if useful.
+8. Write `research/EXPERIMENT_RESULTS.md` conclusions after all tests are complete.
+9. Write the final research report.

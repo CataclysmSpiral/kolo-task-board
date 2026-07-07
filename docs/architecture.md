@@ -96,8 +96,9 @@ Current frontend responsibilities include:
 - subscribing to board-specific activity topic `/topic/boards/{boardId}/activity`
 - updating the activity feed in real time when WebSocket activity events arrive
 - refreshing task and column state after real-time activity events
-- switching the activity feed between WebSocket live mode and HTTP polling comparison mode
+- switching the activity feed between WebSocket live mode, HTTP polling comparison mode, and manual refresh baseline mode
 - displaying polling request count and last-checked time for synchronization experiments
+- providing a manual refresh button for baseline synchronization comparison
 
 Current frontend structure includes:
 
@@ -107,7 +108,7 @@ frontend/src/features/boards
 frontend/src/types
 ```
 
-The frontend currently has typed REST API clients for board, column, task, and activity data, plus a WebSocket/STOMP client for board-specific activity events. The activity feed can run in WebSocket live mode or HTTP polling mode to support synchronization comparison work.
+The frontend currently has typed REST API clients for board, column, task, and activity data, plus a WebSocket/STOMP client for board-specific activity events. The activity feed can run in WebSocket live mode, HTTP polling mode, or manual refresh mode to support synchronization comparison work.
 
 The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, browser-based task creation, browser-based task movement, and board-specific activity feed display.
 
@@ -295,6 +296,32 @@ React updates the activity feed and refreshes relevant board state
 
 Polling mode is intended for research comparison rather than as the default product behavior. The UI displays polling request count and last-checked time so the experiment can observe how periodic HTTP checks differ from backend-pushed WebSocket activity events.
 
+Current frontend manual refresh baseline flow:
+
+```text
+User selects Manual refresh mode in the activity feed
+    |
+    v
+Automatic WebSocket and polling updates are disabled for the activity feed
+    |
+    v
+Another browser creates or moves board data
+    |
+    v
+The selected browser does not update automatically
+    |
+    v
+User clicks Refresh activity
+    |
+    v
+Frontend requests GET /api/boards/{boardId}/activity
+    |
+    v
+New events are detected and relevant board state refreshes
+```
+
+Manual refresh mode is intended as the baseline for the synchronization experiment. It shows the behavior where the browser only sees new persisted activity after the user explicitly refreshes the activity feed.
+
 During frontend WebSocket integration, the app initially rendered a blank page with this browser console error:
 
 ```text
@@ -317,13 +344,13 @@ The first real-time implementation was then improved with clearer connection sta
 
 The WebSocket subscription logic also unsubscribes any previous board activity subscription before creating a new one after reconnecting. This reduces the risk of duplicate subscriptions during reconnect attempts.
 
-The activity feed now supports REST loading, WebSocket live updates, and an optional HTTP polling comparison mode. REST loads persisted activity history when the selected board opens, WebSocket subscriptions deliver new board activity events in real time across browser tabs, and polling mode checks board activity every 5 seconds for research comparison.
+The activity feed now supports REST loading, WebSocket live updates, HTTP polling comparison mode, and manual refresh baseline mode. REST loads persisted activity history when the selected board opens, WebSocket subscriptions deliver new board activity events in real time across browser tabs, polling mode checks board activity every 5 seconds for research comparison, and manual mode only reloads activity when the user clicks the refresh button.
 
 During browser-based task movement testing, the backend returned HTTP 500 after the task had already moved in PostgreSQL. The root cause was a Hibernate `LazyInitializationException` in `TaskService.moveTask` when accessing lazy-loaded column data while recording the `TASK_MOVED` activity event.
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are running formal REST-versus-WebSocket comparison measurements, recording experiment results, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.
+The next frontend architecture milestones are running formal manual-refresh-versus-polling-versus-WebSocket comparison measurements, recording experiment results, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.
 
 # Backend Architecture
 
@@ -868,8 +895,10 @@ Implemented:
 - improved reconnect status handling for WebSocket activity updates
 - duplicate WebSocket subscription prevention during reconnects
 - optional HTTP polling synchronization comparison mode
+- manual refresh baseline mode for synchronization comparison
 - polling request count and last-checked activity metrics
 - browser-tested polling comparison UI
+- browser-tested manual refresh baseline UI
 
 Planned:
 
