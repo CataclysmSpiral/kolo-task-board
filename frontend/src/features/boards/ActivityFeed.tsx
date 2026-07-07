@@ -8,7 +8,7 @@ import type { ActivityEvent } from '../../types/activity'
 
 const POLLING_INTERVAL_MS = 5000
 
-type ActivitySyncMode = 'websocket' | 'polling'
+type ActivitySyncMode = 'websocket' | 'polling' | 'manual'
 
 type ActivityFeedProps = {
   boardId: number
@@ -28,10 +28,20 @@ function formatActivityTime(value: string): string {
   }).format(new Date(value))
 }
 
+function formatPollingCheckTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    timeStyle: 'medium',
+  }).format(new Date(value))
+}
+
 function getConnectionStatusLabel(
   syncMode: ActivitySyncMode,
   status: ActivityConnectionStatus,
 ): string {
+  if (syncMode === 'manual') {
+    return 'Manual'
+  }
+
   if (syncMode === 'polling') {
     return 'Polling 5s'
   }
@@ -49,12 +59,6 @@ function getConnectionStatusLabel(
   }
 
   return 'Offline'
-}
-
-function formatPollingCheckTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    timeStyle: 'medium',
-  }).format(new Date(value))
 }
 
 function formatEventType(value: string): string {
@@ -84,6 +88,7 @@ export function ActivityFeed({
   const [lastPollingCheckAt, setLastPollingCheckAt] = useState<string | null>(
     null,
   )
+  const [isManualRefreshRunning, setIsManualRefreshRunning] = useState(false)
 
   useEffect(() => {
     setPollingRequestCount(0)
@@ -211,6 +216,35 @@ export function ActivityFeed({
     }
   }, [boardId, onRealtimeActivity, syncMode])
 
+  async function handleManualRefresh() {
+    setIsManualRefreshRunning(true)
+
+    try {
+      const events = await getBoardActivityEvents(boardId)
+      const newEvents = events.filter(
+        (event) => !knownEventIdsRef.current.has(event.id),
+      )
+
+      knownEventIdsRef.current = getEventIds(events)
+
+      for (const event of newEvents) {
+        onRealtimeActivity?.(event)
+      }
+
+      setState({ status: 'success', events })
+    } catch (error) {
+      setState({
+        status: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'An unknown error occurred while refreshing activity.',
+      })
+    } finally {
+      setIsManualRefreshRunning(false)
+    }
+  }
+
   return (
     <section className="activity-feed" aria-label="Board activity feed">
       <div className="section-heading activity-feed-heading">
@@ -230,15 +264,18 @@ export function ActivityFeed({
             >
               <option value="websocket">WebSocket live</option>
               <option value="polling">HTTP polling</option>
+              <option value="manual">Manual refresh</option>
             </select>
           </label>
 
           <span
             className={`activity-connection ${
-              syncMode === 'polling' ? 'polling' : connectionStatus
+              syncMode === 'polling' || syncMode === 'manual'
+                ? syncMode
+                : connectionStatus
             }`}
             title={`Activity synchronization status: ${
-              syncMode === 'polling' ? 'polling' : connectionStatus
+              syncMode === 'websocket' ? connectionStatus : syncMode
             }`}
           >
             {getConnectionStatusLabel(syncMode, connectionStatus)}
@@ -269,12 +306,32 @@ export function ActivityFeed({
             </div>
           </dl>
         </>
-      ) : (
+      ) : null}
+
+      {syncMode === 'manual' ? (
+        <div className="manual-refresh-panel">
+          <p className="activity-mode-note">
+            Manual mode does not auto-update. Use the button to reload persisted
+            activity through REST.
+          </p>
+
+          <button
+            className="manual-refresh-button"
+            disabled={isManualRefreshRunning}
+            type="button"
+            onClick={() => void handleManualRefresh()}
+          >
+            {isManualRefreshRunning ? 'Refreshing...' : 'Refresh activity'}
+          </button>
+        </div>
+      ) : null}
+
+      {syncMode === 'websocket' ? (
         <p className="activity-mode-note">
           WebSocket mode receives board activity events as the backend broadcasts
           them.
         </p>
-      )}
+      ) : null}
 
       {state.status === 'loading' ? (
         <p className="state-message">Loading board activity...</p>
