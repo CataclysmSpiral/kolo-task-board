@@ -171,11 +171,13 @@ This confirms that manual refresh is simple and reliable, but not suitable for r
 1. Open the application in two browser tabs.
 2. Select the same board in both tabs.
 3. In Tab 2, set Activity Feed sync mode to `HTTP polling`.
-4. Observe the polling request counter.
-5. Observe the last-checked timestamp.
-6. In Tab 1, move or create a task.
-7. Observe when Tab 2 updates.
-8. Record polling request behavior.
+4. Observe that the polling request counter increases every 5 seconds.
+5. Observe that the last-checked timestamp updates every 5 seconds.
+6. Record the polling request count before the test action.
+7. In Tab 1, move or create a task.
+8. Observe when Tab 2 updates.
+9. Record the polling request count after the update.
+10. Record whether manual refresh was needed.
 
 ### Expected Result
 
@@ -188,13 +190,23 @@ Polling requests continue even when no activity occurs.
 ### Actual Result
 
 ```text
-TBD
+Tab 2 was set to HTTP polling mode.
+The task "Review task card styling" was moved from "Review" to "Done" in Tab 1.
+Tab 2 updated automatically after approximately 3 seconds.
+Manual refresh was not needed.
+The polling request count increased from 57 to 58 during the update.
 ```
 
 ### Observations
 
 ```text
-TBD
+HTTP polling worked as expected.
+The Activity Feed checked for board activity every 5 seconds.
+The polling request counter increased by 1 on each polling interval.
+The last-checked timestamp updated every 5 seconds.
+The update appeared after the next polling check.
+In this test, the visible delay was approximately 3 seconds.
+This confirms that polling can update another browser tab automatically, but the update timing depends on the polling interval.
 ```
 
 ### Important Note
@@ -215,7 +227,7 @@ This does not mean polling is event-driven. It means the next scheduled polling 
 
 | Scenario | Synchronization Method | Update Delay | Polling Requests | Manual Refresh Needed | Notes |
 |---|---|---:|---:|---|---|
-| Task moved | HTTP polling | TBD | TBD | TBD | TBD |
+| Task moved | HTTP polling | ~3 seconds | 57 -> 58 | No | Updated automatically after polling check |
 
 ---
 
@@ -307,7 +319,7 @@ TBD
 | Test | Synchronization Method | Update Delay | Requests/Connection Behavior | Manual Refresh Needed | User Experience |
 |---|---|---:|---|---|---|
 | A | Manual refresh baseline | User-triggered | User-triggered REST request | Yes | Reliable but not automatic |
-| B | HTTP polling | TBD | Repeated HTTP requests every 5 seconds | TBD | TBD |
+| B | HTTP polling | ~3 seconds | Repeated HTTP requests every 5 seconds; request count increased 57 -> 58 | No | Automatic, but delay depends on polling interval |
 | C | WebSocket live | TBD | Persistent WebSocket connection and pushed events | TBD | TBD |
 | D | WebSocket reconnect | TBD | Reconnect after backend restart | TBD | TBD |
 
@@ -318,7 +330,7 @@ TBD
 The expected interpretation is:
 
 - Manual refresh baseline behavior is simple and reliable, but not suitable for collaborative real-time use because another browser session does not update until the user explicitly refreshes activity.
-- HTTP polling can update automatically but depends on the polling interval.
+- HTTP polling can update automatically without manual refresh, but the visible delay depends on the polling interval and when the user action happens inside that interval.
 - HTTP polling creates repeated requests even when no activity happens.
 - WebSocket live updates are expected to provide the best collaborative experience because the backend sends events when changes occur.
 - WebSocket requires more engineering work, including connection status handling, reconnect behavior, and duplicate event protection.
