@@ -224,4 +224,8 @@ The WebSocket subscription logic also unsubscribes any previous topic subscripti
 
 These improvements make the real-time layer more reliable before starting formal REST-versus-WebSocket comparison measurements.
 
+After the real-time connection resilience milestone, an optional HTTP polling mode was added to the activity feed for research comparison. WebSocket mode remains the default product behavior, while polling mode checks board activity every 5 seconds and displays polling request count and last-checked time.
+
+This makes the REST-versus-WebSocket comparison more observable. Polling can sometimes appear almost instant if a polling request happens shortly after a user action, but the request counter and last-checked timestamp show that updates are tied to periodic HTTP checks rather than backend-pushed events.
+
 This decision keeps the project moving toward real-time collaboration while still preserving REST APIs as the reliable source for persisted board state.

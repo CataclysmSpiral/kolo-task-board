@@ -96,6 +96,8 @@ Current frontend responsibilities include:
 - subscribing to board-specific activity topic `/topic/boards/{boardId}/activity`
 - updating the activity feed in real time when WebSocket activity events arrive
 - refreshing task and column state after real-time activity events
+- switching the activity feed between WebSocket live mode and HTTP polling comparison mode
+- displaying polling request count and last-checked time for synchronization experiments
 
 Current frontend structure includes:
 
@@ -105,7 +107,7 @@ frontend/src/features/boards
 frontend/src/types
 ```
 
-The frontend currently has typed REST API clients for board, column, task, and activity data, plus a WebSocket/STOMP client for board-specific activity events.
+The frontend currently has typed REST API clients for board, column, task, and activity data, plus a WebSocket/STOMP client for board-specific activity events. The activity feed can run in WebSocket live mode or HTTP polling mode to support synchronization comparison work.
 
 The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, browser-based task creation, browser-based task movement, and board-specific activity feed display.
 
@@ -273,6 +275,26 @@ React updates the activity feed and refreshes board task state
 
 The first WebSocket frontend implementation focuses on board-specific activity events. When a real-time event is received, the activity feed is updated immediately and the board view refreshes relevant task or column data through the existing REST API clients.
 
+Current frontend polling comparison flow:
+
+```text
+User selects HTTP polling mode in the activity feed
+    |
+    v
+React ActivityFeed starts a 5-second polling interval
+    |
+    v
+Frontend sends GET /api/boards/{boardId}/activity periodically
+    |
+    v
+New events are detected by comparing activity event IDs
+    |
+    v
+React updates the activity feed and refreshes relevant board state
+```
+
+Polling mode is intended for research comparison rather than as the default product behavior. The UI displays polling request count and last-checked time so the experiment can observe how periodic HTTP checks differ from backend-pushed WebSocket activity events.
+
 During frontend WebSocket integration, the app initially rendered a blank page with this browser console error:
 
 ```text
@@ -295,13 +317,13 @@ The first real-time implementation was then improved with clearer connection sta
 
 The WebSocket subscription logic also unsubscribes any previous board activity subscription before creating a new one after reconnecting. This reduces the risk of duplicate subscriptions during reconnect attempts.
 
-The activity feed now uses both REST and WebSocket behavior. REST loads persisted activity history when the selected board opens, while WebSocket subscriptions deliver new board activity events in real time across browser tabs.
+The activity feed now supports REST loading, WebSocket live updates, and an optional HTTP polling comparison mode. REST loads persisted activity history when the selected board opens, WebSocket subscriptions deliver new board activity events in real time across browser tabs, and polling mode checks board activity every 5 seconds for research comparison.
 
 During browser-based task movement testing, the backend returned HTTP 500 after the task had already moved in PostgreSQL. The root cause was a Hibernate `LazyInitializationException` in `TaskService.moveTask` when accessing lazy-loaded column data while recording the `TASK_MOVED` activity event.
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are comparing REST-based activity refresh with WebSocket activity updates, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.
+The next frontend architecture milestones are running formal REST-versus-WebSocket comparison measurements, recording experiment results, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.
 
 # Backend Architecture
 
@@ -845,6 +867,9 @@ Implemented:
 - real-time connection status display
 - improved reconnect status handling for WebSocket activity updates
 - duplicate WebSocket subscription prevention during reconnects
+- optional HTTP polling synchronization comparison mode
+- polling request count and last-checked activity metrics
+- browser-tested polling comparison UI
 
 Planned:
 

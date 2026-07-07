@@ -353,6 +353,7 @@ The following limitations still exist:
 - reconnect behavior is improved but still uses the simple STOMP reconnect strategy
 - duplicate event handling is basic
 - frontend still uses REST refresh after WebSocket notifications
+- polling comparison mode is intended for research and is not the default product behavior
 - conflict handling for simultaneous task movement is not implemented yet
 - no external production-grade message broker yet
 
@@ -400,7 +401,39 @@ Task movement records `TASK_MOVED` activity events in the backend. The frontend 
 
 The WebSocket design now supports real-time board-specific activity updates in the frontend. Multiple browser sessions can receive activity events without refreshing, while the frontend still uses REST API clients to refresh persisted board state after those events.
 
+For research comparison, the activity feed now also includes an HTTP polling mode. In polling mode, the frontend requests board activity every 5 seconds through the existing REST activity endpoint and displays polling request count plus last-checked time.
+
 ---
+
+# Polling Comparison Mode
+
+The Activity Feed includes an optional HTTP polling mode for synchronization research.
+
+Polling mode behavior:
+
+```text
+User selects HTTP polling mode
+    |
+    v
+Frontend starts a 5-second interval
+    |
+    v
+Frontend requests GET /api/boards/{boardId}/activity
+    |
+    v
+New events are detected by comparing activity event IDs
+    |
+    v
+Activity feed and relevant board state refresh
+```
+
+Polling mode displays:
+
+- polling request count
+- last-checked time
+- `Polling 5s` status badge
+
+This makes polling behavior visible during the REST-versus-WebSocket comparison. Polling can sometimes appear nearly instant if a polling request happens shortly after a user action, but updates are still tied to periodic HTTP checks rather than backend-pushed WebSocket events.
 
 # Current Frontend WebSocket Flow
 

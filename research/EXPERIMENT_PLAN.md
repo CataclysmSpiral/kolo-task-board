@@ -226,13 +226,13 @@ Tab 2 does not update until refresh.
 
 ### Test B: HTTP Polling
 
-This test will be performed after a polling comparison mode is added or simulated.
+This test can now be performed using the built-in HTTP polling mode in the Activity Feed.
 
-Planned test:
+Test procedure:
 
 1. Open the app in two browser tabs.
-2. Enable polling for board activity.
-3. Set polling interval, for example 5 seconds.
+2. Set the Activity Feed sync mode to `HTTP polling`.
+3. Observe the 5-second polling interval, polling request count, and last-checked time.
 4. In Tab 1, create or move a task.
 5. Measure how long Tab 2 takes to show the update.
 6. Count how many polling requests are made during the test window.
@@ -295,7 +295,7 @@ Current known limitations:
 - no authentication yet
 - no board membership authorization yet
 - no production-grade external message broker yet
-- polling comparison mode is not implemented yet
+- polling comparison mode is implemented, but formal measurements have not been recorded yet
 - timing measurements may be approximate unless browser performance tools or custom timestamps are added
 - WebSocket refresh currently uses REST clients to reload persisted board state after real-time events
 
@@ -315,9 +315,9 @@ This experiment preparation is successful when:
 
 ## Next Steps
 
-1. Add or simulate an HTTP polling comparison mode.
-2. Run manual refresh, polling, and WebSocket scenarios.
-3. Record update delay and request behavior.
+1. Run manual refresh, polling, and WebSocket scenarios.
+2. Record update delay and request behavior.
+3. Use the polling request count and last-checked time during polling tests.
 4. Fill in the result table.
 5. Write `research/EXPERIMENT_RESULTS.md`.
 6. Write the final research report.

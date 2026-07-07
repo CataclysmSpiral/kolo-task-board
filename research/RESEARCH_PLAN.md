@@ -205,6 +205,9 @@ Implemented:
 - REST-based activity refresh after frontend actions
 - browser-tested frontend-backend task movement flow
 - backend transactional fix for task movement activity-event recording
+- optional HTTP polling synchronization comparison mode
+- polling request count and last-checked activity metrics
+- browser-tested polling comparison UI
 - Spring Boot backend
 - PostgreSQL persistence
 - board API
