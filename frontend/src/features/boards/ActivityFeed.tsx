@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getBoardActivityEvents } from '../../api/activity'
 import {
   subscribeToBoardActivity,
   type ActivityConnectionStatus,
 } from '../../api/realtimeActivity'
 import type { ActivityEvent } from '../../types/activity'
+
+const POLLING_INTERVAL_MS = 5000
+
+type ActivitySyncMode = 'websocket' | 'polling'
 
 type ActivityFeedProps = {
   boardId: number
@@ -24,7 +28,14 @@ function formatActivityTime(value: string): string {
   }).format(new Date(value))
 }
 
-function getConnectionStatusLabel(status: ActivityConnectionStatus): string {
+function getConnectionStatusLabel(
+  syncMode: ActivitySyncMode,
+  status: ActivityConnectionStatus,
+): string {
+  if (syncMode === 'polling') {
+    return 'Polling 5s'
+  }
+
   if (status === 'connected') {
     return 'Live'
   }
@@ -40,6 +51,12 @@ function getConnectionStatusLabel(status: ActivityConnectionStatus): string {
   return 'Offline'
 }
 
+function formatPollingCheckTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    timeStyle: 'medium',
+  }).format(new Date(value))
+}
+
 function formatEventType(value: string): string {
   return value
     .toLowerCase()
@@ -48,14 +65,30 @@ function formatEventType(value: string): string {
     .join(' ')
 }
 
+function getEventIds(events: ActivityEvent[]): Set<number> {
+  return new Set(events.map((event) => event.id))
+}
+
 export function ActivityFeed({
   boardId,
   refreshKey,
   onRealtimeActivity,
 }: ActivityFeedProps) {
+  const knownEventIdsRef = useRef<Set<number>>(new Set())
+
   const [state, setState] = useState<ActivityState>({ status: 'loading' })
   const [connectionStatus, setConnectionStatus] =
     useState<ActivityConnectionStatus>('disconnected')
+  const [syncMode, setSyncMode] = useState<ActivitySyncMode>('websocket')
+  const [pollingRequestCount, setPollingRequestCount] = useState(0)
+  const [lastPollingCheckAt, setLastPollingCheckAt] = useState<string | null>(
+    null,
+  )
+
+  useEffect(() => {
+    setPollingRequestCount(0)
+    setLastPollingCheckAt(null)
+  }, [boardId, syncMode])
 
   useEffect(() => {
     let ignoreResult = false
@@ -67,6 +100,7 @@ export function ActivityFeed({
         const events = await getBoardActivityEvents(boardId)
 
         if (!ignoreResult) {
+          knownEventIdsRef.current = getEventIds(events)
           setState({ status: 'success', events })
         }
       } catch (error) {
@@ -90,22 +124,24 @@ export function ActivityFeed({
   }, [boardId, refreshKey])
 
   useEffect(() => {
+    if (syncMode !== 'websocket') {
+      setConnectionStatus('disconnected')
+      return undefined
+    }
+
     const unsubscribe = subscribeToBoardActivity({
       boardId,
       onActivityEvent: (event) => {
+        if (knownEventIdsRef.current.has(event.id)) {
+          return
+        }
+
+        knownEventIdsRef.current.add(event.id)
         onRealtimeActivity?.(event)
 
         setState((currentState) => {
           if (currentState.status !== 'success') {
             return { status: 'success', events: [event] }
-          }
-
-          const eventAlreadyExists = currentState.events.some(
-            (existingEvent) => existingEvent.id === event.id,
-          )
-
-          if (eventAlreadyExists) {
-            return currentState
           }
 
           return {
@@ -118,7 +154,62 @@ export function ActivityFeed({
     })
 
     return unsubscribe
-  }, [boardId, onRealtimeActivity])
+  }, [boardId, onRealtimeActivity, syncMode])
+
+  useEffect(() => {
+    if (syncMode !== 'polling') {
+      return undefined
+    }
+
+    let ignoreResult = false
+
+    async function pollActivity() {
+      const checkedAt = new Date().toISOString()
+
+      setPollingRequestCount((currentCount) => currentCount + 1)
+      setLastPollingCheckAt(checkedAt)
+
+      try {
+        const events = await getBoardActivityEvents(boardId)
+
+        if (ignoreResult) {
+          return
+        }
+
+        const newEvents = events.filter(
+          (event) => !knownEventIdsRef.current.has(event.id),
+        )
+
+        knownEventIdsRef.current = getEventIds(events)
+
+        for (const event of newEvents) {
+          onRealtimeActivity?.(event)
+        }
+
+        setState({ status: 'success', events })
+      } catch (error) {
+        if (!ignoreResult) {
+          setState({
+            status: 'error',
+            message:
+              error instanceof Error
+                ? error.message
+                : 'An unknown error occurred while polling activity.',
+          })
+        }
+      }
+    }
+
+    const intervalId = window.setInterval(
+      () => void pollActivity(),
+      POLLING_INTERVAL_MS,
+    )
+
+    return () => {
+      ignoreResult = true
+      window.clearInterval(intervalId)
+    }
+  }, [boardId, onRealtimeActivity, syncMode])
 
   return (
     <section className="activity-feed" aria-label="Board activity feed">
@@ -128,13 +219,62 @@ export function ActivityFeed({
           <h3>Recent board activity</h3>
         </div>
 
-        <span
-          className={`activity-connection ${connectionStatus}`}
-          title={`Real-time activity status: ${connectionStatus}`}
-        >
-          {getConnectionStatusLabel(connectionStatus)}
-        </span>
+        <div className="activity-controls">
+          <label className="activity-sync-mode">
+            <span>Sync mode</span>
+            <select
+              value={syncMode}
+              onChange={(event) =>
+                setSyncMode(event.target.value as ActivitySyncMode)
+              }
+            >
+              <option value="websocket">WebSocket live</option>
+              <option value="polling">HTTP polling</option>
+            </select>
+          </label>
+
+          <span
+            className={`activity-connection ${
+              syncMode === 'polling' ? 'polling' : connectionStatus
+            }`}
+            title={`Activity synchronization status: ${
+              syncMode === 'polling' ? 'polling' : connectionStatus
+            }`}
+          >
+            {getConnectionStatusLabel(syncMode, connectionStatus)}
+          </span>
+        </div>
       </div>
+
+      {syncMode === 'polling' ? (
+        <>
+          <p className="activity-mode-note">
+            Polling mode checks for board activity every 5 seconds for research
+            comparison.
+          </p>
+
+          <dl className="polling-metrics">
+            <div>
+              <dt>Polling requests</dt>
+              <dd>{pollingRequestCount}</dd>
+            </div>
+
+            <div>
+              <dt>Last checked</dt>
+              <dd>
+                {lastPollingCheckAt
+                  ? formatPollingCheckTime(lastPollingCheckAt)
+                  : 'Not checked yet'}
+              </dd>
+            </div>
+          </dl>
+        </>
+      ) : (
+        <p className="activity-mode-note">
+          WebSocket mode receives board activity events as the backend broadcasts
+          them.
+        </p>
+      )}
 
       {state.status === 'loading' ? (
         <p className="state-message">Loading board activity...</p>
