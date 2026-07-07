@@ -255,20 +255,28 @@ The activity feed and task board update across browser tabs.
 ### Actual Result
 
 ```text
-TBD
+Tab 2 was set to WebSocket live mode.
+The task "Create task from browser" was moved from "Done" to "Review" in Tab 1.
+Tab 2 updated almost instantly.
+Manual refresh was not needed.
+The activity feed updated automatically.
+The board/task UI updated automatically.
 ```
 
 ### Observations
 
 ```text
-TBD
+WebSocket live mode worked as expected.
+The activity feed received the board activity event almost instantly.
+The task card physically moved in Tab 2 without manual refresh.
+This confirms that WebSocket live mode provides the strongest collaborative experience among the tested modes so far.
 ```
 
 ### Result Summary
 
 | Scenario | Synchronization Method | Update Delay | Manual Refresh Needed | Notes |
 |---|---|---:|---|---|
-| Task moved | WebSocket live | TBD | TBD | TBD |
+| Task moved | WebSocket live | Almost instant | No | Activity feed and task board updated automatically |
 
 ---
 
@@ -320,7 +328,7 @@ TBD
 |---|---|---:|---|---|---|
 | A | Manual refresh baseline | User-triggered | User-triggered REST request | Yes | Reliable but not automatic |
 | B | HTTP polling | ~3 seconds | Repeated HTTP requests every 5 seconds; request count increased 57 -> 58 | No | Automatic, but delay depends on polling interval |
-| C | WebSocket live | TBD | Persistent WebSocket connection and pushed events | TBD | TBD |
+| C | WebSocket live | Almost instant | Persistent WebSocket connection and pushed events | No | Automatic real-time update across browser tabs |
 | D | WebSocket reconnect | TBD | Reconnect after backend restart | TBD | TBD |
 
 ---
@@ -332,7 +340,7 @@ The expected interpretation is:
 - Manual refresh baseline behavior is simple and reliable, but not suitable for collaborative real-time use because another browser session does not update until the user explicitly refreshes activity.
 - HTTP polling can update automatically without manual refresh, but the visible delay depends on the polling interval and when the user action happens inside that interval.
 - HTTP polling creates repeated requests even when no activity happens.
-- WebSocket live updates are expected to provide the best collaborative experience because the backend sends events when changes occur.
+- WebSocket live updates provided the best collaborative experience in the completed tests so far because the backend pushed activity events to the second browser tab almost instantly.
 - WebSocket requires more engineering work, including connection status handling, reconnect behavior, and duplicate event protection.
 - REST remains useful as the reliable source for persisted state.
 - WebSocket is useful for notifying clients when state has changed.
@@ -382,12 +390,9 @@ TBD after measurements are recorded.
 
 ## Next Steps
 
-1. Run Test A using the built-in `Manual refresh` sync mode.
-2. Run Test B using the built-in `HTTP polling` sync mode.
-3. Run Test C using the built-in `WebSocket live` sync mode.
-4. Run Test D by stopping and restarting the backend to observe reconnect behavior.
-5. Fill in all `TBD` fields with real observations.
-6. Record polling request counts and last-checked timestamps during Test B.
-7. Add screenshots or observation notes if useful.
-8. Write `research/EXPERIMENT_RESULTS.md` conclusions after all tests are complete.
-9. Write the final research report.
+1. Run Test D by stopping and restarting the backend to observe reconnect behavior.
+2. Fill in the remaining `TBD` fields for WebSocket reconnect behavior.
+3. Review the combined result table after all tests are complete.
+4. Write the experiment conclusion after Test D is recorded.
+5. Add screenshots or observation notes if useful.
+6. Write the final research report.
