@@ -1,32 +1,348 @@
-# React + TypeScript + Vite
+# Frontend — Real-Time Collaborative Engineering Board
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+This folder contains the React TypeScript frontend for the Real-Time Collaborative Engineering Board.
 
-Currently, two official plugins are available:
+The frontend connects to the Spring Boot backend through REST APIs and WebSocket/STOMP activity subscriptions.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Purpose
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The frontend provides the browser interface for:
 
-## Expanding the Oxlint configuration
+- viewing boards
+- creating boards
+- selecting board details
+- viewing board columns
+- creating columns
+- viewing tasks inside columns
+- creating tasks
+- moving tasks between columns
+- viewing board-specific activity history
+- receiving real-time activity updates
+- comparing manual refresh, HTTP polling, and WebSocket synchronization behavior for research
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+---
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+## Technology Stack
+
+The frontend uses:
+
+- React
+- TypeScript
+- Vite
+- Oxlint
+- STOMP over WebSocket
+- SockJS fallback client
+
+Important real-time dependencies:
+
+```text
+@stomp/stompjs
+sockjs-client
+@types/sockjs-client
+```
+
+---
+
+## Local Development Requirements
+
+The frontend expects the backend to be running at:
+
+```text
+http://localhost:8080
+```
+
+The Vite development server runs at:
+
+```text
+http://localhost:5173
+```
+
+From the project root, the backend should usually be started with Docker PostgreSQL:
+
+```bash
+cd backend
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+```
+
+---
+
+## Environment Configuration
+
+The backend API base URL is configured in:
+
+```text
+src/api/config.ts
+```
+
+Default value:
+
+```text
+http://localhost:8080
+```
+
+The frontend can also use:
+
+```text
+VITE_API_BASE_URL
+```
+
+if a different backend URL is needed.
+
+---
+
+## Available Scripts
+
+Run these commands from the `frontend` folder.
+
+### Start development server
+
+```bash
+npm run dev
+```
+
+Expected local URL:
+
+```text
+http://localhost:5173
+```
+
+### Run lint checks
+
+```bash
+npm run lint
+```
+
+Expected successful output:
+
+```text
+Found 0 warnings and 0 errors.
+```
+
+### Build production bundle
+
+```bash
+npm run build
+```
+
+Expected successful output:
+
+```text
+✓ built
+```
+
+### Preview production build
+
+```bash
+npm run preview
+```
+
+---
+
+## Frontend Structure
+
+Current source structure:
+
+```text
+src/
+├── api/
+│   ├── activity.ts
+│   ├── boards.ts
+│   ├── columns.ts
+│   ├── config.ts
+│   ├── realtimeActivity.ts
+│   └── tasks.ts
+├── features/
+│   └── boards/
+│       ├── ActivityFeed.tsx
+│       ├── BoardDetail.tsx
+│       ├── BoardList.tsx
+│       ├── ColumnTasks.tsx
+│       ├── CreateBoardForm.tsx
+│       ├── CreateColumnForm.tsx
+│       └── CreateTaskForm.tsx
+├── types/
+│   ├── activity.ts
+│   ├── board.ts
+│   ├── column.ts
+│   └── task.ts
+├── App.css
+├── App.tsx
+├── index.css
+└── main.tsx
+```
+
+---
+
+## REST API Integration
+
+The frontend uses typed REST API clients for:
+
+```text
+GET /api/boards
+POST /api/boards
+GET /api/boards/{boardId}/columns
+POST /api/boards/{boardId}/columns
+GET /api/columns/{columnId}/tasks
+POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}/move
+GET /api/boards/{boardId}/activity
+```
+
+REST remains the reliable source for persisted board state.
+
+---
+
+## WebSocket Integration
+
+The frontend connects to the backend WebSocket/STOMP endpoint:
+
+```text
+/ws
+```
+
+For a selected board, the frontend subscribes to:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+When activity events arrive, the frontend:
+
+1. updates the Activity Feed
+2. refreshes relevant board/task state through existing REST API clients
+
+This keeps REST as the source of truth while using WebSocket events for real-time notifications.
+
+---
+
+## Activity Feed Synchronization Modes
+
+The Activity Feed currently supports three synchronization modes.
+
+### WebSocket live
+
+Default product behavior.
+
+```text
+Backend broadcasts activity event
+→ frontend receives event
+→ Activity Feed updates
+→ board/task state refreshes
+```
+
+### HTTP polling
+
+Research comparison mode.
+
+```text
+Frontend requests GET /api/boards/{boardId}/activity every 5 seconds
+```
+
+The UI displays:
+
+- polling request count
+- last-checked timestamp
+- `Polling 5s` status badge
+
+### Manual refresh
+
+Research baseline mode.
+
+```text
+No automatic update
+→ user clicks Refresh activity
+→ frontend reloads persisted activity through REST
+```
+
+This mode is used as the baseline in the synchronization experiment.
+
+---
+
+## Real-Time Connection States
+
+The Activity Feed shows real-time connection states:
+
+```text
+Live
+Connecting
+Offline
+Connection issue
+```
+
+Known behavior:
+
+- backend running → `Live`
+- backend stopped → `Connecting`
+- backend restarted → returns to `Live`
+- real-time updates continue after reconnect
+
+---
+
+## Important Vite Compatibility Fix
+
+`sockjs-client` expects a Node-style `global` variable.
+
+The browser/Vite environment uses `globalThis`.
+
+To prevent this runtime error:
+
+```text
+Uncaught ReferenceError: global is not defined
+```
+
+the frontend config includes this in `vite.config.ts`:
+
+```ts
+define: {
+  global: 'globalThis',
 }
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Do not remove this unless the SockJS setup is replaced.
+
+---
+
+## Research Support
+
+The frontend supports the synchronization research by providing:
+
+- manual refresh baseline mode
+- HTTP polling mode
+- WebSocket live mode
+- polling request count
+- last-checked polling timestamp
+- visible connection states
+
+Research documents are stored in:
+
+```text
+../research/
+```
+
+Screenshot evidence is stored in:
+
+```text
+../research/evidence/screenshots/
+```
+
+---
+
+## Development Notes
+
+Before committing frontend changes, run:
+
+```bash
+npm run lint
+npm run build
+```
+
+If backend behavior is involved, also run backend tests:
+
+```bash
+cd ../backend
+./mvnw test
+```
+
+Keep the current `Move to` dropdown task movement as a fallback if drag-and-drop task movement is added later.
