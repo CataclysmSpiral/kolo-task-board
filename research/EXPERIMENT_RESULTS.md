@@ -303,22 +303,34 @@ After reconnect, cross-tab real-time updates still work.
 ### Actual Result
 
 ```text
-TBD
+When the backend was stopped, both browser tabs changed from Live to Connecting.
+When the backend was restarted, both browser tabs returned to Live automatically without manual refresh.
+After reconnect, the task "Create task from browser" was moved from "Review" to "Done" in Tab 1.
+Tab 2 updated almost instantly after the reconnect.
+Manual refresh was not needed.
+The activity feed updated automatically.
+The board/task UI updated automatically.
+Both browser tabs kept the Live connection badge after reconnect.
 ```
 
 ### Observations
 
 ```text
-TBD
+WebSocket reconnect behavior worked as expected.
+The frontend showed Connecting when the backend stopped.
+The frontend returned to Live automatically after the backend restarted.
+No manual browser refresh was needed to restore the WebSocket connection.
+After reconnect, cross-tab real-time activity updates still worked.
+This confirms that the current reconnect behavior is suitable for the local experiment scenario.
 ```
 
 ### Result Summary
 
 | Scenario | Connection Behavior | Result | Notes |
 |---|---|---|---|
-| Backend stopped | Live -> Connecting | TBD | TBD |
-| Backend restarted | Connecting -> Live | TBD | TBD |
-| Update after reconnect | Real-time update still works | TBD | TBD |
+| Backend stopped | Live -> Connecting | Passed | Both tabs showed Connecting |
+| Backend restarted | Connecting -> Live | Passed | Both tabs returned to Live automatically |
+| Update after reconnect | Real-time update still works | Passed | Tab 2 updated activity and task state almost instantly |
 
 ---
 
@@ -329,13 +341,13 @@ TBD
 | A | Manual refresh baseline | User-triggered | User-triggered REST request | Yes | Reliable but not automatic |
 | B | HTTP polling | ~3 seconds | Repeated HTTP requests every 5 seconds; request count increased 57 -> 58 | No | Automatic, but delay depends on polling interval |
 | C | WebSocket live | Almost instant | Persistent WebSocket connection and pushed events | No | Automatic real-time update across browser tabs |
-| D | WebSocket reconnect | TBD | Reconnect after backend restart | TBD | TBD |
+| D | WebSocket reconnect | Almost instant after reconnect | Live -> Connecting -> Live | No | Reconnected automatically and real-time updates still worked |
 
 ---
 
 ## Preliminary Interpretation
 
-The expected interpretation is:
+Based on the completed tests:
 
 - Manual refresh baseline behavior is simple and reliable, but not suitable for collaborative real-time use because another browser session does not update until the user explicitly refreshes activity.
 - HTTP polling can update automatically without manual refresh, but the visible delay depends on the polling interval and when the user action happens inside that interval.
@@ -383,16 +395,20 @@ Known limitations:
 Final conclusion:
 
 ```text
-TBD after measurements are recorded.
+The completed experiment shows that manual refresh is reliable but not suitable for collaborative real-time use because another browser session does not update until the user explicitly refreshes activity.
+
+HTTP polling improves the experience by updating automatically without manual refresh, but updates depend on the polling interval and repeated HTTP requests continue even when no activity occurs.
+
+WebSocket live mode provided the strongest collaborative experience in this local experiment. Activity events and board/task updates appeared almost instantly across browser tabs, and reconnect behavior worked after the backend was stopped and restarted.
+
+REST remains useful as the reliable source for persisted state, while WebSocket is more suitable for notifying connected clients when board activity changes.
 ```
 
 ---
 
 ## Next Steps
 
-1. Run Test D by stopping and restarting the backend to observe reconnect behavior.
-2. Fill in the remaining `TBD` fields for WebSocket reconnect behavior.
-3. Review the combined result table after all tests are complete.
-4. Write the experiment conclusion after Test D is recorded.
-5. Add screenshots or observation notes if useful.
-6. Write the final research report.
+1. Review the completed experiment results.
+2. Add screenshots or observation notes if useful.
+3. Use these results as evidence for the final research report.
+4. Write the final research report comparing manual refresh, HTTP polling, and WebSocket synchronization.
