@@ -58,9 +58,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Stronger frontend error handling
 - Full-stack Docker setup
 - Architecture diagrams
-- Research comparison between WebSockets and HTTP polling
 - Drag-and-drop task movement
-- Deeper WebSocket research measurements
 
 ## Main Technologies
 
@@ -109,6 +107,10 @@ The project includes detailed engineering documentation:
 - WebSocket design documentation: `docs/websocket-design.md`
 - Design decisions: `DESIGN_DECISIONS.md`
 - Research plan: `research/RESEARCH_PLAN.md`
+- Experiment plan: `research/EXPERIMENT_PLAN.md`
+- Experiment results: `research/EXPERIMENT_RESULTS.md`
+- Final research report: `research/RESEARCH_REPORT.md`
+- Research screenshot evidence: `research/evidence/README.md`
 
 ## Project Status
 
@@ -128,4 +130,4 @@ React frontend
 
 The research part of the project is also complete for the current scope. The project includes a research plan, experiment plan, experiment results, final synchronization research report, and screenshot evidence for manual refresh, HTTP polling, WebSocket live updates, and WebSocket reconnect behavior.
 
-The next milestones are running formal manual-refresh-versus-polling-versus-WebSocket comparison measurements, recording experiment results, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.
+The next coding milestones are improving task movement with a drag-and-drop experience, preparing the project for authentication and user-specific collaboration features, and continuing frontend/backend hardening.

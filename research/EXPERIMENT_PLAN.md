@@ -6,7 +6,7 @@ This experiment plan defines how the Real-Time Collaborative Engineering Board w
 
 The goal is to understand which approach is more suitable for keeping multiple browser sessions updated when board activity happens, such as creating tasks, moving tasks, creating columns, or creating boards.
 
-This document prepares the project for the later research report. It is not the final research report yet.
+This document prepared the project for the completed experiment and final research report. The measured results are recorded in `research/EXPERIMENT_RESULTS.md`, and the final report is documented in `research/RESEARCH_REPORT.md`.
 
 ---
 
@@ -296,7 +296,7 @@ Current known limitations:
 - no authentication yet
 - no board membership authorization yet
 - no production-grade external message broker yet
-- polling comparison mode is implemented, but formal measurements have not been recorded yet
+- formal measurements were recorded in the local development environment
 - timing measurements may be approximate unless browser performance tools or custom timestamps are added
 - WebSocket refresh currently uses REST clients to reload persisted board state after real-time events
 
@@ -314,11 +314,18 @@ This experiment preparation is successful when:
 
 ---
 
-## Next Steps
+## Current Outcome
 
-1. Run manual refresh, polling, and WebSocket scenarios.
-2. Record update delay and request behavior.
-3. Use the polling request count and last-checked time during polling tests.
-4. Fill in the result table.
-5. Write `research/EXPERIMENT_RESULTS.md`.
-6. Write the final research report.
+The planned experiment has been completed for the current project scope.
+
+Completed outputs:
+
+- manual refresh baseline result recorded
+- HTTP polling result recorded
+- WebSocket live update result recorded
+- WebSocket reconnect result recorded
+- combined experiment results documented in `research/EXPERIMENT_RESULTS.md`
+- final research report documented in `research/RESEARCH_REPORT.md`
+- screenshot evidence documented in `research/evidence/README.md`
+
+Future work may include deployed-environment measurements or larger multi-user synchronization scenarios if required.

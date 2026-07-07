@@ -22,7 +22,7 @@ React with TypeScript was chosen for the frontend because it provides a structur
 
 TypeScript adds static typing, which helps reduce mistakes as the frontend grows.
 
-The frontend has now been started with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board API, displays boards from PostgreSQL, and allows new boards to be created from the browser.
+The frontend has been implemented with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board, column, task, activity, and WebSocket APIs. The frontend supports board listing, board creation, selected board details, column loading, column creation, task loading, task creation, task movement, board-specific activity history, WebSocket live activity updates, HTTP polling comparison mode, and manual refresh baseline mode.
 
 ## Decision 4: PostgreSQL Database
 

@@ -197,8 +197,8 @@ It supports:
 - activity history
 - audit trail behavior
 - backend WebSocket broadcasting
-- future frontend real-time updates
-- research about synchronization strategies
+- frontend real-time activity updates
+- completed synchronization research comparing manual refresh, HTTP polling, and WebSocket updates
 
 ## Columns
 
@@ -257,7 +257,7 @@ Instead, it stores optional ID references.
 
 This keeps activity events lightweight and avoids loading large object graphs whenever activity history is requested.
 
-These events are now used for backend WebSocket broadcasting and can later support frontend real-time synchronization.
+These events are now used for backend WebSocket broadcasting, frontend real-time activity updates, and synchronization research evidence.
 
 ---
 

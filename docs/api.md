@@ -531,6 +531,5 @@ Planned improvements include:
 - task deletion
 - column reordering
 - stronger error response bodies
-- deeper WebSocket measurement and synchronization comparison
 - optional client-to-server WebSocket handlers
 - OpenAPI or Swagger documentation

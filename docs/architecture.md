@@ -12,7 +12,7 @@ The system is organized around three main parts:
 2. Java Spring Boot backend
 3. PostgreSQL database
 
-A backend WebSocket foundation has been added for real-time collaboration between multiple browser clients. The current frontend uses REST API integration first; frontend real-time WebSocket integration is planned for a later phase.
+A backend WebSocket foundation has been added for real-time collaboration between multiple browser clients. The current frontend uses REST APIs for persisted board state, WebSocket/STOMP subscriptions for live activity updates, HTTP polling mode for synchronization comparison, and manual refresh mode as a baseline for the completed research experiment.
 
 ---
 
@@ -350,7 +350,7 @@ During browser-based task movement testing, the backend returned HTTP 500 after 
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are running formal manual-refresh-versus-polling-versus-WebSocket comparison measurements, recording experiment results, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.
+The next frontend architecture milestones are improving task movement with a drag-and-drop experience, preparing the project for authentication and user-specific collaboration features, and continuing frontend/backend hardening.
 
 # Backend Architecture
 
@@ -677,7 +677,7 @@ Example flow for task creation:
         v
     API returns TaskResponse
 
-This event-driven foundation now supports backend WebSocket broadcasting and will later be connected to the frontend.
+This event-driven foundation now supports backend WebSocket broadcasting and is connected to the frontend through board-specific WebSocket activity subscriptions.
 
 ---
 
@@ -685,7 +685,7 @@ This event-driven foundation now supports backend WebSocket broadcasting and wil
 
 Backend WebSocket support is implemented as a real-time collaboration foundation.
 
-Future planned flow:
+Current implemented flow:
 
     User creates or moves a task
         |
@@ -701,7 +701,7 @@ Future planned flow:
         v
     Connected browser clients update automatically
 
-This will allow multiple users to collaborate on the same board and see changes without refreshing the page.
+This allows multiple browser sessions viewing the same board to receive activity updates without refreshing the page.
 
 ---
 
@@ -749,7 +749,7 @@ Current Docker setup:
 
 - PostgreSQL runs in Docker
 - Spring Boot backend runs locally during the current development phase
-- React frontend is planned for a later phase
+- React frontend runs locally with Vite during the current development phase
 
 The Docker Compose file is located at:
 
@@ -899,14 +899,15 @@ Implemented:
 - polling request count and last-checked activity metrics
 - browser-tested polling comparison UI
 - browser-tested manual refresh baseline UI
+- completed synchronization research comparison
+- final synchronization research report
+- research screenshot evidence
 
 Planned:
 
-- REST vs WebSocket synchronization comparison
 - drag-and-drop task movement improvement
 - authentication and authorization
 - user-specific boards
 - admin and user roles
 - full-stack Docker setup
 - architecture diagrams
-- research report comparing WebSockets and polling

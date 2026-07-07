@@ -416,9 +416,18 @@ REST remains useful as the reliable source for persisted state, while WebSocket 
 
 ---
 
-## Next Steps
+## Current Outcome
 
-1. Review the completed experiment results.
-2. Add screenshots or observation notes if useful.
-3. Use these results as evidence for the final research report.
-4. Write the final research report comparing manual refresh, HTTP polling, and WebSocket synchronization.
+The synchronization experiment is complete for the current project scope.
+
+Completed outputs:
+
+- manual refresh baseline result recorded
+- HTTP polling result recorded
+- WebSocket live update result recorded
+- WebSocket reconnect result recorded
+- combined result table completed
+- screenshot evidence added in `research/evidence/screenshots/`
+- final research report documented in `research/RESEARCH_REPORT.md`
+
+Future work may include deployed-environment measurements, more precise timestamp-based measurements, or larger multi-user synchronization scenarios if required.

@@ -145,7 +145,7 @@ Both approaches will be implemented or simulated under controlled conditions.
 
 The results will be compared using measured observations and engineering analysis.
 
-The final research report will include:
+The final research report includes:
 
 - research question
 - experiment setup
@@ -211,6 +211,14 @@ Implemented:
 - manual refresh baseline mode for synchronization comparison
 - browser-tested manual refresh baseline UI
 - three-mode synchronization comparison setup
+- completed manual-refresh, HTTP polling, and WebSocket synchronization experiment
+- recorded manual refresh baseline experiment result
+- recorded HTTP polling experiment result
+- recorded WebSocket live update experiment result
+- recorded WebSocket reconnect experiment result
+- final synchronization research report
+- research screenshot evidence
+- research evidence README
 - Spring Boot backend
 - PostgreSQL persistence
 - board API
@@ -237,7 +245,7 @@ Implemented:
 
 Planned:
 
-- REST polling-style comparison measurements
-- WebSocket activity update and reconnect measurement scenario
-- experimental comparison
-- final research report
+- drag-and-drop task movement improvement
+- authentication and authorization research follow-up if needed
+- deployed-environment synchronization measurements if the project is later hosted
+- larger multi-user synchronization scenarios if required

@@ -393,7 +393,7 @@ When a real-time activity event is received, the frontend updates the activity f
 
 This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, create new columns, load tasks inside columns, create new tasks, move tasks between columns, and display board-specific activity history through the Spring Boot backend.
 
-The current activity feed uses both REST and WebSocket behavior. REST loads persisted activity history when the selected board opens, while WebSocket subscriptions deliver new board activity events in real time across browser tabs.
+The current activity feed supports REST loading, WebSocket live updates, HTTP polling comparison mode, and manual refresh baseline mode. REST loads persisted activity history when the selected board opens, WebSocket subscriptions deliver new board activity events in real time across browser tabs, HTTP polling checks board activity every 5 seconds, and manual refresh reloads activity only after explicit user action.
 
 The same activity events are now delivered through WebSocket subscriptions so other browser sessions can receive board activity updates automatically.
 
@@ -530,36 +530,69 @@ The first WebSocket frontend implementation was later improved with clearer conn
 
 Unexpected WebSocket closes are treated as reconnecting states, while intentional component cleanup is treated as disconnected behavior. The subscription logic also unsubscribes any previous board activity subscription before creating a new one after reconnecting, reducing the risk of duplicate subscriptions.
 
-# Planned Research Connection
+# Completed Research Connection
 
-This WebSocket design supports the project’s research plan.
+This WebSocket design supported the completed synchronization research.
 
-The research compares:
+The completed research compared:
 
+- manual refresh baseline behavior
 - HTTP polling
-- WebSocket-based updates
+- WebSocket live updates
+- WebSocket reconnect behavior
 
-The activity event system makes this comparison easier because both approaches can observe the same event history.
+The activity event system made this comparison practical because all synchronization approaches could observe the same persisted activity history.
+
+## Manual Refresh Baseline
+
+Manual refresh mode reloads persisted activity only after explicit user action:
+
+```text
+GET /api/boards/{boardId}/activity
+```
 
 ## Polling Approach
 
-A polling client may repeatedly call:
+HTTP polling mode repeatedly calls the board activity endpoint every 5 seconds:
 
-    GET /api/boards/{boardId}/activity
+```text
+GET /api/boards/{boardId}/activity
+```
 
 ## WebSocket Approach
 
-A WebSocket client may subscribe to:
+WebSocket live mode subscribes to board-specific activity events:
 
-    /topic/boards/{boardId}/activity
+```text
+/topic/boards/{boardId}/activity
+```
 
-Both approaches can be compared using:
+The completed research compared:
 
 - update delay
-- number of network requests
-- backend workload
+- repeated request behavior
+- manual refresh requirement
+- reconnect behavior
 - implementation complexity
 - user experience
+
+The final research report is documented in:
+
+```text
+research/RESEARCH_REPORT.md
+```
+
+Experiment results are documented in:
+
+```text
+research/EXPERIMENT_RESULTS.md
+```
+
+Screenshot evidence is documented in:
+
+```text
+research/evidence/README.md
+```
 
 ---
 
@@ -578,8 +611,9 @@ This design keeps persistent history and real-time updates connected.
 
 It also keeps the project extensible for future features such as:
 
-- frontend live updates
-- WebSocket-powered activity feed updates
 - authenticated collaboration
-- board-specific subscriptions
-- research-based synchronization comparison
+- board membership authorization
+- user-specific boards
+- client-to-server WebSocket handlers
+- production-grade external message broker integration
+- conflict handling for simultaneous task movement
