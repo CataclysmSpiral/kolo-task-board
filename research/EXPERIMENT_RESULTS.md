@@ -359,18 +359,28 @@ Based on the completed tests:
 
 ---
 
-## Evidence to Collect
+## Screenshot Evidence
 
-During the experiment, collect:
+Screenshot evidence for the completed experiment is stored in:
 
-- screenshots of `WebSocket live` mode
-- screenshots of `HTTP polling` mode
-- polling request count values
-- last-checked timestamps
-- observed update delays
-- browser Network tab observations if useful
-- notes about whether manual refresh was needed
-- notes about reconnect behavior
+```text
+research/evidence/screenshots/
+```
+
+The screenshot evidence is documented in:
+
+```text
+research/evidence/README.md
+```
+
+The screenshots support the recorded observations for:
+
+- Test A manual refresh baseline
+- Test B HTTP polling
+- Test C WebSocket live updates
+- Test D WebSocket reconnect behavior
+
+The screenshots show the synchronization modes, polling metrics, manual refresh behavior, WebSocket live state, and reconnect states.
 
 ---
 

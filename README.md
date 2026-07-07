@@ -126,4 +126,6 @@ React frontend
   -> PostgreSQL database
 ```
 
+The research part of the project is also complete for the current scope. The project includes a research plan, experiment plan, experiment results, final synchronization research report, and screenshot evidence for manual refresh, HTTP polling, WebSocket live updates, and WebSocket reconnect behavior.
+
 The next milestones are running formal manual-refresh-versus-polling-versus-WebSocket comparison measurements, recording experiment results, improving task movement later with a drag-and-drop experience, and preparing the project for authentication and user-specific collaboration features.

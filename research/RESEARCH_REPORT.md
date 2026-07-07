@@ -421,7 +421,36 @@ This confirms an important architectural decision: REST should remain the reliab
 
 ---
 
-## 10. Limitations
+## 10. Screenshot Evidence
+
+Screenshot evidence for the experiment is stored in:
+
+```text
+research/evidence/screenshots/
+```
+
+The screenshot evidence is documented in:
+
+```text
+research/evidence/README.md
+```
+
+The screenshots show:
+
+- manual refresh baseline mode
+- manual refresh after clicking Refresh activity
+- HTTP polling metrics
+- HTTP polling update behavior
+- WebSocket live mode
+- WebSocket live update behavior
+- WebSocket Connecting state after backend stop
+- WebSocket Live state after backend restart
+
+These screenshots support the written observations in `research/EXPERIMENT_RESULTS.md`.
+
+---
+
+## 11. Limitations
 
 This experiment was performed in a local development environment.
 
@@ -438,7 +467,7 @@ Known limitations:
 
 ---
 
-## 11. Conclusion
+## 12. Conclusion
 
 The completed experiment shows that WebSocket-based synchronization is more suitable than manual refresh or HTTP polling for collaborative board activity updates in this project.
 
@@ -452,7 +481,7 @@ Therefore, the project should continue to use REST APIs for persisted board stat
 
 ---
 
-## 12. Future Work
+## 13. Future Work
 
 Future improvements include:
 
