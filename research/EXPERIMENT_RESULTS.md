@@ -1,0 +1,374 @@
+# Synchronization Experiment Results
+
+## Purpose
+
+This document records the results of the REST-versus-WebSocket synchronization experiment for the Real-Time Collaborative Engineering Board.
+
+The experiment compares how different synchronization approaches keep multiple browser sessions updated when board activity happens.
+
+The compared approaches are:
+
+1. Manual REST refresh
+2. HTTP polling
+3. WebSocket-based activity updates
+
+This document is connected to:
+
+```text
+research/RESEARCH_PLAN.md
+research/EXPERIMENT_PLAN.md
+```
+
+---
+
+## Research Question
+
+How does WebSocket-based synchronization compare with HTTP polling for keeping a collaborative engineering workflow board updated across multiple users?
+
+---
+
+## Current Implementation State Before Testing
+
+The project currently supports:
+
+- board listing and creation through REST
+- column listing and creation through REST
+- task listing and creation through REST
+- task movement through REST
+- board-specific activity history through REST
+- board-specific WebSocket activity updates
+- real-time activity feed updates across browser tabs
+- real-time board/task refresh after activity events
+- optional HTTP polling mode in the Activity Feed
+- polling request count metric
+- last-checked polling timestamp metric
+- real-time connection status labels:
+  - `Live`
+  - `Connecting`
+  - `Offline`
+  - `Connection issue`
+
+---
+
+## Test Environment
+
+The experiment is performed in the local development environment.
+
+```text
+React frontend:       http://localhost:5173
+Spring Boot backend:  http://localhost:8080
+Docker PostgreSQL:    localhost:5433
+WebSocket endpoint:   http://localhost:8080/ws
+Board topic:          /topic/boards/{boardId}/activity
+```
+
+Docker PostgreSQL is used for database consistency.
+
+---
+
+## Test Board
+
+The test board used for the experiment:
+
+```text
+Board: calculating
+```
+
+Known workflow columns:
+
+```text
+To Do
+In Progress
+Done
+Review
+```
+
+Test actions include:
+
+- moving a task between columns
+- creating a task
+- observing the activity feed
+- observing task position changes across browser tabs
+
+---
+
+## Measurement Criteria
+
+The experiment records the following criteria.
+
+### 1. Update Delay
+
+How long it takes for Tab 2 to show an update after an action happens in Tab 1.
+
+### 2. Request Behavior
+
+How many HTTP requests are made during the observation period.
+
+### 3. Manual Refresh Requirement
+
+Whether Tab 2 requires a manual browser refresh to show the latest data.
+
+### 4. User Experience
+
+Whether the update feels automatic and suitable for collaboration.
+
+### 5. Implementation Complexity
+
+How much frontend/backend logic is needed for the synchronization approach.
+
+### 6. Reconnect Behavior
+
+How well the synchronization approach behaves when the backend temporarily stops and restarts.
+
+---
+
+## Test A: Manual REST Refresh
+
+### Procedure
+
+1. Open the application in two browser tabs.
+2. Select the same board in both tabs.
+3. In Tab 1, move a task to another column.
+4. Observe Tab 2 without refreshing.
+5. Refresh Tab 2 manually.
+6. Record when the update becomes visible.
+
+### Expected Result
+
+```text
+Tab 2 does not update until the user manually refreshes or reloads board data.
+```
+
+### Actual Result
+
+```text
+TBD
+```
+
+### Observations
+
+```text
+TBD
+```
+
+### Result Summary
+
+| Scenario | Synchronization Method | Update Delay | Manual Refresh Needed | Notes |
+|---|---|---:|---|---|
+| Task moved | Manual REST refresh | TBD | TBD | TBD |
+
+---
+
+## Test B: HTTP Polling
+
+### Procedure
+
+1. Open the application in two browser tabs.
+2. Select the same board in both tabs.
+3. In Tab 2, set Activity Feed sync mode to `HTTP polling`.
+4. Observe the polling request counter.
+5. Observe the last-checked timestamp.
+6. In Tab 1, move or create a task.
+7. Observe when Tab 2 updates.
+8. Record polling request behavior.
+
+### Expected Result
+
+```text
+Tab 2 updates automatically after a polling check.
+The update delay depends on where the user action occurs inside the 5-second polling interval.
+Polling requests continue even when no activity occurs.
+```
+
+### Actual Result
+
+```text
+TBD
+```
+
+### Observations
+
+```text
+TBD
+```
+
+### Important Note
+
+Polling may sometimes appear almost instant if a polling request happens shortly after the user action.
+
+Example:
+
+```text
+Polling interval: every 5 seconds
+User action: shortly before next polling request
+Visible delay: very small
+```
+
+This does not mean polling is event-driven. It means the next scheduled polling request happened soon after the change.
+
+### Result Summary
+
+| Scenario | Synchronization Method | Update Delay | Polling Requests | Manual Refresh Needed | Notes |
+|---|---|---:|---:|---|---|
+| Task moved | HTTP polling | TBD | TBD | TBD | TBD |
+
+---
+
+## Test C: WebSocket-Based Activity Updates
+
+### Procedure
+
+1. Open the application in two browser tabs.
+2. Select the same board in both tabs.
+3. In both tabs, set Activity Feed sync mode to `WebSocket live`.
+4. Confirm both tabs show `Live`.
+5. In Tab 1, move or create a task.
+6. Observe Tab 2.
+7. Record whether activity feed updates immediately.
+8. Record whether task/column state updates without manual refresh.
+
+### Expected Result
+
+```text
+Tab 2 receives the activity event without manual refresh.
+Tab 2 refreshes relevant board state automatically.
+The activity feed and task board update across browser tabs.
+```
+
+### Actual Result
+
+```text
+TBD
+```
+
+### Observations
+
+```text
+TBD
+```
+
+### Result Summary
+
+| Scenario | Synchronization Method | Update Delay | Manual Refresh Needed | Notes |
+|---|---|---:|---|---|
+| Task moved | WebSocket live | TBD | TBD | TBD |
+
+---
+
+## Test D: WebSocket Reconnect Behavior
+
+### Procedure
+
+1. Open the application and select a board.
+2. Confirm the Activity Feed status shows `Live`.
+3. Stop the backend server.
+4. Observe the Activity Feed connection state.
+5. Restart the backend server.
+6. Observe whether the Activity Feed returns to `Live`.
+7. Perform a two-tab update test after reconnect.
+
+### Expected Result
+
+```text
+When the backend stops, the Activity Feed shows Connecting.
+When the backend starts again, the Activity Feed returns to Live.
+After reconnect, cross-tab real-time updates still work.
+```
+
+### Actual Result
+
+```text
+TBD
+```
+
+### Observations
+
+```text
+TBD
+```
+
+### Result Summary
+
+| Scenario | Connection Behavior | Result | Notes |
+|---|---|---|---|
+| Backend stopped | Live -> Connecting | TBD | TBD |
+| Backend restarted | Connecting -> Live | TBD | TBD |
+| Update after reconnect | Real-time update still works | TBD | TBD |
+
+---
+
+## Combined Result Table
+
+| Test | Synchronization Method | Update Delay | Requests/Connection Behavior | Manual Refresh Needed | User Experience |
+|---|---|---:|---|---|---|
+| A | Manual REST refresh | TBD | User-triggered only | TBD | TBD |
+| B | HTTP polling | TBD | Repeated HTTP requests every 5 seconds | TBD | TBD |
+| C | WebSocket live | TBD | Persistent WebSocket connection and pushed events | TBD | TBD |
+| D | WebSocket reconnect | TBD | Reconnect after backend restart | TBD | TBD |
+
+---
+
+## Preliminary Interpretation
+
+The expected interpretation is:
+
+- Manual REST refresh is simple but not suitable for collaborative real-time use.
+- HTTP polling can update automatically but depends on the polling interval.
+- HTTP polling creates repeated requests even when no activity happens.
+- WebSocket live updates are expected to provide the best collaborative experience because the backend sends events when changes occur.
+- WebSocket requires more engineering work, including connection status handling, reconnect behavior, and duplicate event protection.
+- REST remains useful as the reliable source for persisted state.
+- WebSocket is useful for notifying clients when state has changed.
+
+---
+
+## Evidence to Collect
+
+During the experiment, collect:
+
+- screenshots of `WebSocket live` mode
+- screenshots of `HTTP polling` mode
+- polling request count values
+- last-checked timestamps
+- observed update delays
+- browser Network tab observations if useful
+- notes about whether manual refresh was needed
+- notes about reconnect behavior
+
+---
+
+## Known Limitations
+
+The experiment is performed locally, not in a deployed production environment.
+
+Known limitations:
+
+- no authentication yet
+- no board membership authorization yet
+- no external production-grade WebSocket message broker yet
+- timing measurements may be approximate
+- HTTP polling mode currently uses a 5-second interval
+- WebSocket events trigger REST refreshes for persisted board state
+- drag-and-drop task movement is not implemented yet
+
+---
+
+## Conclusion
+
+Final conclusion:
+
+```text
+TBD after measurements are recorded.
+```
+
+---
+
+## Next Steps
+
+1. Run Test A: Manual REST refresh.
+2. Run Test B: HTTP polling.
+3. Run Test C: WebSocket live updates.
+4. Run Test D: WebSocket reconnect behavior.
+5. Fill in all `TBD` fields.
+6. Add screenshots or observation notes if useful.
+7. Write the final research report.
