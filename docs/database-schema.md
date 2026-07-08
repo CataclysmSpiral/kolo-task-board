@@ -19,7 +19,7 @@ These tables support the core task board structure:
       └── BoardColumn
             └── Task
 
-The activity_events table records important actions that happen in the system, such as board creation, column creation, task creation, and task movement.
+The activity_events table records important actions that happen in the system, such as board creation, column creation, task creation, task editing, task movement, and task deletion.
 
 ---
 
@@ -223,7 +223,9 @@ The backend currently records these event types:
 - BOARD_CREATED
 - COLUMN_CREATED
 - TASK_CREATED
+- TASK_UPDATED
 - TASK_MOVED
+- TASK_DELETED
 
 ## Example Activity Events
 
@@ -236,8 +238,14 @@ The backend currently records these event types:
     TASK_CREATED:
     Task "Compare WebSockets and polling" was created in column "Research Backlog".
 
+    TASK_UPDATED:
+    Task "Update backend API documentation" was updated in column "To Do".
+
     TASK_MOVED:
     Task "Create backend API" was moved from column "To Do" to column "In Progress".
+
+    TASK_DELETED:
+    Task "Remove outdated task" was deleted from column "Done".
 
 ## Important Design Decisions
 

@@ -56,7 +56,9 @@ Current event types include:
 - BOARD_CREATED
 - COLUMN_CREATED
 - TASK_CREATED
+- TASK_UPDATED
 - TASK_MOVED
+- TASK_DELETED
 
 This makes the project more than a basic CRUD task board.
 
@@ -249,3 +251,22 @@ The first drag-and-drop implementation moves a task to the bottom of the target 
 Viewport auto-scroll was added after the first drag-and-drop implementation. When a task is dragged near the top or bottom edge of the viewport, the page scrolls so users can reach columns that are off-screen. Auto-scroll stops when the drag operation ends, is cancelled, or the task is dropped.
 
 This decision improves the frontend interaction while keeping the backend contract stable and preserving the existing dropdown fallback.
+
+## Decision 15: Task Update and Delete APIs With Activity Events
+
+Task update and delete APIs were added to make the task workflow more complete before building the React frontend editing and deletion UI.
+
+The backend now supports:
+
+```text
+PATCH /api/tasks/{taskId}
+DELETE /api/tasks/{taskId}
+```
+
+Task updates record a `TASK_UPDATED` activity event. Task deletion records a `TASK_DELETED` activity event before the task is deleted.
+
+Recording the delete event before deletion is intentional because the service still needs access to task, column, and board information for the activity message.
+
+This keeps task editing and deletion consistent with the existing event-driven design. Task creation, task movement, task updates, and task deletion all produce activity events that can be stored in PostgreSQL and broadcast through WebSocket subscriptions.
+
+The frontend task editing and deletion UI is planned as the next step. The backend API and tests were implemented first so the frontend can integrate against a stable contract.

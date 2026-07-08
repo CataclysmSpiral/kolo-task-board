@@ -4,7 +4,7 @@
 
 The Real-Time Collaborative Engineering Board uses a full-stack architecture.
 
-The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task movement, activity event history, backend WebSocket/STOMP broadcasting, and a React TypeScript frontend that supports board, column, task, activity-feed, and real-time activity workflows through the backend API.
+The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task creation, task editing, task deletion, task movement, activity event history, backend WebSocket/STOMP broadcasting, and a React TypeScript frontend that supports board, column, task, activity-feed, and real-time activity workflows through the backend API.
 
 The system is organized around three main parts:
 
@@ -477,6 +477,8 @@ Service responsibilities include:
 - creating boards
 - creating columns
 - creating tasks
+- updating tasks
+- deleting tasks
 - moving tasks between columns
 - recording activity events
 - retrieving activity history
@@ -488,15 +490,16 @@ For example:
 
     BoardService creates a board
         -> ActivityEventService records BOARD_CREATED
-
     BoardColumnService creates a column
         -> ActivityEventService records COLUMN_CREATED
-
     TaskService creates a task
         -> ActivityEventService records TASK_CREATED
-
+    TaskService updates a task
+        -> ActivityEventService records TASK_UPDATED
     TaskService moves a task
         -> ActivityEventService records TASK_MOVED
+    TaskService deletes a task
+        -> ActivityEventService records TASK_DELETED
 
 ---
 
@@ -593,12 +596,14 @@ Examples:
 
 An activity event records an important action that happened in the system.
 
-Current event types:
+Current event types include:
 
 - BOARD_CREATED
 - COLUMN_CREATED
 - TASK_CREATED
+- TASK_UPDATED
 - TASK_MOVED
+- TASK_DELETED
 
 Activity events make the project more than a basic CRUD task board.
 
@@ -623,6 +628,8 @@ The backend currently exposes APIs for:
 - board management
 - board column management
 - task management
+- task editing
+- task deletion
 - task movement
 - activity history
 
@@ -658,7 +665,60 @@ Current flow:
         v
     API returns updated TaskResponse
 
-This prepares the system for future drag-and-drop movement in the frontend.
+This movement flow now supports both the Move to dropdown fallback and drag-and-drop task movement in the frontend.
+
+---
+
+# Task Editing and Deletion Flow
+
+Task editing and deletion are now supported by the backend REST API.
+
+Current task editing flow:
+
+```text
+Client sends PATCH /api/tasks/{taskId}
+    |
+    v
+TaskController receives request
+    |
+    v
+TaskService finds the task
+    |
+    v
+TaskService updates task title and description
+    |
+    v
+TaskRepository saves updated task
+    |
+    v
+ActivityEventService records TASK_UPDATED
+    |
+    v
+API returns updated TaskResponse
+```
+
+Current task deletion flow:
+
+```text
+Client sends DELETE /api/tasks/{taskId}
+    |
+    v
+TaskController receives request
+    |
+    v
+TaskService finds the task
+    |
+    v
+ActivityEventService records TASK_DELETED before deletion
+    |
+    v
+TaskRepository deletes task
+    |
+    v
+API returns HTTP 204 No Content
+```
+
+The TASK_DELETED event is recorded before deleting the task so the event can still include task title, column ID, board ID, and task ID.
 
 ---
 
@@ -746,6 +806,8 @@ Service tests verify business logic such as:
 - board creation
 - column creation
 - task creation
+- task editing
+- task deletion
 - task movement
 - activity-event recording
 - not-found behavior
@@ -865,11 +927,14 @@ Implemented:
 - board API
 - board column API
 - task API
+- task editing API
+- task deletion API
 - task movement API
 - activity history API
 - structured API error responses
 - backend WebSocket/STOMP foundation
 - backend activity event broadcasting
+- task update and delete activity events
 - CORS configuration for local frontend integration
 - Docker Compose PostgreSQL service
 - environment-based database configuration

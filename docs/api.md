@@ -11,6 +11,8 @@ The backend currently supports:
 - Board column management
 - Task management
 - Task movement between columns
+- Task editing
+- Task deletion
 - Activity history
 
 The API is implemented using Java Spring Boot and stores data in PostgreSQL.
@@ -58,7 +60,9 @@ GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}
 PATCH /api/tasks/{taskId}/move
+DELETE /api/tasks/{taskId}
 GET /api/activity
 GET /api/boards/{boardId}/activity
 ```
@@ -379,6 +383,53 @@ Creating a task records this activity event:
 
 ---
 
+## PATCH /api/tasks/{taskId}
+
+Updates an existing task title and description.
+
+Example request:
+
+```bash
+curl -i -X PATCH http://localhost:8080/api/tasks/1 \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Update backend API documentation","description":"Document task update and delete endpoints"}'
+```
+
+Request body:
+
+```json
+{
+  "title": "Update backend API documentation",
+  "description": "Document task update and delete endpoints"
+}
+```
+
+Example response:
+
+```json
+{
+  "id": 1,
+  "columnId": 1,
+  "title": "Update backend API documentation",
+  "description": "Document task update and delete endpoints",
+  "position": 0,
+  "createdAt": "2026-07-02T15:34:27.541911Z",
+  "updatedAt": "2026-07-08T18:20:00.000000Z"
+}
+```
+
+Updating a task records this activity event:
+
+```text
+TASK_UPDATED
+```
+
+If the task does not exist, the API returns:
+
+```text
+HTTP/1.1 404
+```
+
 ## PATCH /api/tasks/{taskId}/move
 
 Moves a task to another column and updates its position.
@@ -411,6 +462,36 @@ Example response:
 Moving a task records this activity event:
 
     TASK_MOVED
+
+---
+
+## DELETE /api/tasks/{taskId}
+
+Deletes an existing task.
+
+Example request:
+
+```bash
+curl -i -X DELETE http://localhost:8080/api/tasks/1
+```
+
+Successful response:
+
+```text
+HTTP/1.1 204 No Content
+```
+
+Deleting a task records this activity event before the task is deleted:
+
+```text
+TASK_DELETED
+```
+
+If the task does not exist, the API returns:
+
+```text
+HTTP/1.1 404
+```
 
 ---
 
@@ -489,7 +570,9 @@ The backend currently records these event types:
 - BOARD_CREATED
 - COLUMN_CREATED
 - TASK_CREATED
+- TASK_UPDATED
 - TASK_MOVED
+- TASK_DELETED
 
 These events are part of the event-driven foundation of the system.
 
@@ -527,8 +610,6 @@ Planned improvements include:
 
 - authentication and authorization
 - user-specific boards
-- task editing
-- task deletion
 - column reordering
 - stronger error response bodies
 - optional client-to-server WebSocket handlers

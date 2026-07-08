@@ -16,7 +16,7 @@ The purpose of WebSocket support is to enable real-time collaboration.
 
 In a collaborative board, multiple users may view the same board at the same time.
 
-When one user creates a board, creates a column, creates a task, or moves a task, other connected clients should eventually receive the update without refreshing the page.
+When one user creates a board, creates a column, creates a task, updates a task, moves a task, or deletes a task, other connected clients should eventually receive the update without refreshing the page.
 
 ---
 
@@ -103,7 +103,9 @@ Current event types include:
 - BOARD_CREATED
 - COLUMN_CREATED
 - TASK_CREATED
+- TASK_UPDATED
 - TASK_MOVED
+- TASK_DELETED
 
 When an important action happens, the backend records an ActivityEvent.
 
@@ -296,6 +298,52 @@ WebSocket destinations:
 
 ---
 
+## Updating a Task
+
+REST command:
+
+```text
+PATCH /api/tasks/{taskId}
+```
+
+Backend result:
+
+- task title and description are updated
+- TASK_UPDATED event is saved
+- TASK_UPDATED event is broadcast
+
+WebSocket destinations:
+
+```text
+/topic/activity
+/topic/boards/{boardId}/activity
+```
+
+## Deleting a Task
+
+REST command:
+
+```text
+DELETE /api/tasks/{taskId}
+```
+
+Backend result:
+
+- TASK_DELETED event is saved before deletion
+- task is deleted
+- TASK_DELETED event is broadcast
+
+WebSocket destinations:
+
+```text
+/topic/activity
+/topic/boards/{boardId}/activity
+```
+
+The delete event is recorded before the task is deleted so the event can still include the task title, task ID, column ID, and board ID.
+
+---
+
 # Current Runtime Verification
 
 The backend WebSocket/SockJS endpoint has been manually verified through:
@@ -397,7 +445,7 @@ The current activity feed supports REST loading, WebSocket live updates, HTTP po
 
 The same activity events are now delivered through WebSocket subscriptions so other browser sessions can receive board activity updates automatically.
 
-Task movement records `TASK_MOVED` activity events in the backend. The frontend now receives those events through WebSocket subscriptions, updates the activity feed immediately, and refreshes task lists through REST-based refresh behavior so task movement becomes visible across browser sessions without manual refresh.
+Task creation, task movement, task update, and task deletion can record activity events in the backend. The frontend currently receives board-specific activity events through WebSocket subscriptions, updates the activity feed immediately, and refreshes task lists through REST-based refresh behavior so relevant task changes become visible across browser sessions without manual refresh.
 
 The WebSocket design now supports real-time board-specific activity updates in the frontend. Multiple browser sessions can receive activity events without refreshing, while the frontend still uses REST API clients to refresh persisted board state after those events.
 
