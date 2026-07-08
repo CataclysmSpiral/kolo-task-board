@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, DragEvent as ReactDragEvent } from 'react'
-import { getColumnTasks, moveTask } from '../../api/tasks'
+import type {
+  ChangeEvent,
+  DragEvent as ReactDragEvent,
+  FormEvent,
+} from 'react'
+import {
+  deleteTask,
+  getColumnTasks,
+  moveTask,
+  updateTask,
+} from '../../api/tasks'
 import { CreateTaskForm } from './CreateTaskForm'
 import type { BoardColumn } from '../../types/column'
 import type { Task } from '../../types/task'
@@ -37,8 +46,13 @@ export function ColumnTasks({
   const [state, setState] = useState<TaskState>({ status: 'loading' })
   const [movingTaskId, setMovingTaskId] = useState<number | null>(null)
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null)
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
+  const [updatingTaskId, setUpdatingTaskId] = useState<number | null>(null)
+  const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDescription, setEditDescription] = useState('')
   const [isDragOverColumn, setIsDragOverColumn] = useState(false)
-  const [moveError, setMoveError] = useState<string | null>(null)
+  const [taskActionError, setTaskActionError] = useState<string | null>(null)
 
   function stopAutoScroll() {
     autoScrollEnabledRef.current = false
@@ -212,6 +226,114 @@ export function ColumnTasks({
     onActivityChanged()
   }
 
+  function beginEditingTask(task: Task) {
+    setEditingTaskId(task.id)
+    setEditTitle(task.title)
+    setEditDescription(task.description ?? '')
+    setTaskActionError(null)
+  }
+
+  function cancelEditingTask() {
+    setEditingTaskId(null)
+    setEditTitle('')
+    setEditDescription('')
+  }
+
+  async function handleUpdateTask(task: Task, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const trimmedTitle = editTitle.trim()
+    const trimmedDescription = editDescription.trim()
+
+    if (!trimmedTitle) {
+      setTaskActionError('Task title is required.')
+      return
+    }
+
+    setUpdatingTaskId(task.id)
+    setTaskActionError(null)
+
+    try {
+      const updatedTask = await updateTask(task.id, {
+        title: trimmedTitle,
+        description: trimmedDescription || null,
+      })
+
+      setState((currentState) => {
+        if (currentState.status !== 'success') {
+          return currentState
+        }
+
+        return {
+          status: 'success',
+          tasks: currentState.tasks
+            .map((currentTask) =>
+              currentTask.id === updatedTask.id ? updatedTask : currentTask,
+            )
+            .sort(
+              (firstTask, secondTask) =>
+                firstTask.position - secondTask.position,
+            ),
+        }
+      })
+
+      cancelEditingTask()
+      onActivityChanged()
+    } catch (error) {
+      setTaskActionError(
+        error instanceof Error
+          ? error.message
+          : 'An unknown error occurred while updating the task.',
+      )
+    } finally {
+      setUpdatingTaskId(null)
+    }
+  }
+
+  async function handleDeleteTask(task: Task) {
+    const shouldDelete = window.confirm(
+      `Delete task "${task.title}"? This action cannot be undone.`,
+    )
+
+    if (!shouldDelete) {
+      return
+    }
+
+    setDeletingTaskId(task.id)
+    setTaskActionError(null)
+
+    try {
+      await deleteTask(task.id)
+
+      setState((currentState) => {
+        if (currentState.status !== 'success') {
+          return currentState
+        }
+
+        return {
+          status: 'success',
+          tasks: currentState.tasks.filter(
+            (currentTask) => currentTask.id !== task.id,
+          ),
+        }
+      })
+
+      if (editingTaskId === task.id) {
+        cancelEditingTask()
+      }
+
+      onActivityChanged()
+    } catch (error) {
+      setTaskActionError(
+        error instanceof Error
+          ? error.message
+          : 'An unknown error occurred while deleting the task.',
+      )
+    } finally {
+      setDeletingTaskId(null)
+    }
+  }
+
   async function moveTaskToColumn(
     taskId: number,
     sourceColumnId: number,
@@ -222,7 +344,7 @@ export function ColumnTasks({
     }
 
     setMovingTaskId(taskId)
-    setMoveError(null)
+    setTaskActionError(null)
 
     try {
       const targetTasks = await getColumnTasks(targetColumnId)
@@ -238,7 +360,7 @@ export function ColumnTasks({
 
       onTaskMoved()
     } catch (error) {
-      setMoveError(
+      setTaskActionError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while moving the task.',
@@ -263,6 +385,11 @@ export function ColumnTasks({
     task: Task,
     event: ReactDragEvent<HTMLElement>,
   ): void {
+    if (editingTaskId === task.id) {
+      event.preventDefault()
+      return
+    }
+
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData(TASK_ID_TRANSFER_KEY, String(task.id))
     event.dataTransfer.setData(
@@ -341,9 +468,9 @@ export function ColumnTasks({
         onTaskCreated={handleTaskCreated}
       />
 
-      {moveError ? (
+      {taskActionError ? (
         <p className="form-error" role="alert">
-          {moveError}
+          {taskActionError}
         </p>
       ) : null}
 
@@ -365,52 +492,141 @@ export function ColumnTasks({
           </div>
         ) : (
           <div className="task-list">
-            {state.tasks.map((task) => (
-              <article
-                className={`task-card ${
-                  draggingTaskId === task.id ? 'dragging' : ''
-                }`}
-                draggable={movingTaskId !== task.id}
-                key={task.id}
-                onDragStart={(event) => handleTaskDragStart(task, event)}
-                onDragEnd={handleTaskDragEnd}
-              >
-                <h4>{task.title}</h4>
+            {state.tasks.map((task) => {
+              const isTaskBusy =
+                movingTaskId === task.id ||
+                updatingTaskId === task.id ||
+                deletingTaskId === task.id
+              const isEditing = editingTaskId === task.id
 
-                {task.description ? (
-                  <p>{task.description}</p>
-                ) : (
-                  <p className="muted-text">No description provided.</p>
-                )}
+              return (
+                <article
+                  className={`task-card ${
+                    draggingTaskId === task.id ? 'dragging' : ''
+                  }`}
+                  draggable={!isTaskBusy && !isEditing}
+                  key={task.id}
+                  onDragStart={(event) => handleTaskDragStart(task, event)}
+                  onDragEnd={handleTaskDragEnd}
+                >
+                  {isEditing ? (
+                    <form
+                      className="task-edit-form"
+                      onSubmit={(event) => void handleUpdateTask(task, event)}
+                    >
+                      <label>
+                        <span>Title</span>
+                        <input
+                          disabled={updatingTaskId === task.id}
+                          maxLength={160}
+                          value={editTitle}
+                          onChange={(event) =>
+                            setEditTitle(event.target.value)
+                          }
+                        />
+                      </label>
 
-                <span className="task-position">
-                  Position {task.position}
-                </span>
+                      <label>
+                        <span>Description</span>
+                        <textarea
+                          disabled={updatingTaskId === task.id}
+                          maxLength={1000}
+                          rows={3}
+                          value={editDescription}
+                          onChange={(event) =>
+                            setEditDescription(event.target.value)
+                          }
+                        />
+                      </label>
 
-                <label className="task-move-field">
-                  <span>Move to</span>
-                  <select
-                    disabled={movingTaskId === task.id}
-                    value=""
-                    onChange={(event) => void handleMoveTask(task, event)}
-                  >
-                    <option disabled value="">
-                      Choose column
-                    </option>
+                      <div className="task-card-actions">
+                        <button
+                          className="secondary-button small-button"
+                          disabled={updatingTaskId === task.id}
+                          type="submit"
+                        >
+                          {updatingTaskId === task.id ? 'Saving...' : 'Save'}
+                        </button>
 
-                    {allColumns
-                      .filter(
-                        (targetColumn) => targetColumn.id !== task.columnId,
-                      )
-                      .map((targetColumn) => (
-                        <option key={targetColumn.id} value={targetColumn.id}>
-                          {targetColumn.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </article>
-            ))}
+                        <button
+                          className="ghost-button small-button"
+                          disabled={updatingTaskId === task.id}
+                          type="button"
+                          onClick={cancelEditingTask}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="task-card-header">
+                        <h4>{task.title}</h4>
+
+                        <div className="task-card-actions">
+                          <button
+                            className="ghost-button small-button"
+                            disabled={isTaskBusy}
+                            type="button"
+                            onClick={() => beginEditingTask(task)}
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            className="danger-button small-button"
+                            disabled={isTaskBusy}
+                            type="button"
+                            onClick={() => void handleDeleteTask(task)}
+                          >
+                            {deletingTaskId === task.id
+                              ? 'Deleting...'
+                              : 'Delete'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {task.description ? (
+                        <p>{task.description}</p>
+                      ) : (
+                        <p className="muted-text">No description provided.</p>
+                      )}
+
+                      <span className="task-position">
+                        Position {task.position}
+                      </span>
+
+                      <label className="task-move-field">
+                        <span>Move to</span>
+                        <select
+                          disabled={isTaskBusy}
+                          value=""
+                          onChange={(event) => void handleMoveTask(task, event)}
+                        >
+                          <option disabled value="">
+                            Choose column
+                          </option>
+
+                          {allColumns
+                            .filter(
+                              (targetColumn) =>
+                                targetColumn.id !== task.columnId,
+                            )
+                            .map((targetColumn) => (
+                              <option
+                                key={targetColumn.id}
+                                value={targetColumn.id}
+                              >
+                                {targetColumn.name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    </>
+                  )}
+                </article>
+              )
+            })}
           </div>
         )}
       </div>

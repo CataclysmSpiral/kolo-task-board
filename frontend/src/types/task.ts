@@ -14,6 +14,11 @@ export type CreateTaskRequest = {
   position: number
 }
 
+export type UpdateTaskRequest = {
+  title: string
+  description?: string | null
+}
+
 export type MoveTaskRequest = {
   targetColumnId: number
   newPosition: number

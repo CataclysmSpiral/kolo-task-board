@@ -3,6 +3,7 @@ import type {
   CreateTaskRequest,
   MoveTaskRequest,
   Task,
+  UpdateTaskRequest,
 } from '../types/task'
 
 export async function getColumnTasks(columnId: number): Promise<Task[]> {
@@ -34,6 +35,25 @@ export async function createTask(
   return response.json() as Promise<Task>
 }
 
+export async function updateTask(
+  taskId: number,
+  request: UpdateTaskRequest,
+): Promise<Task> {
+  const response = await fetch(`${API_BASE_URL}/api/tasks/${taskId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Failed to update task. Status: ${response.status}`)
+  }
+
+  return response.json() as Promise<Task>
+}
+
 export async function moveTask(
   taskId: number,
   request: MoveTaskRequest,
@@ -51,4 +71,14 @@ export async function moveTask(
   }
 
   return response.json() as Promise<Task>
+}
+
+export async function deleteTask(taskId: number): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/tasks/${taskId}`, {
+    method: 'DELETE',
+  })
+
+  if (!response.ok) {
+    throw new Error(`Failed to delete task. Status: ${response.status}`)
+  }
 }

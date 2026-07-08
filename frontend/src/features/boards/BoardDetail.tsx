@@ -96,7 +96,12 @@ export function BoardDetail({ board }: BoardDetailProps) {
       return
     }
 
-    if (event.eventType === 'TASK_CREATED' || event.eventType === 'TASK_MOVED') {
+    if (
+      event.eventType === 'TASK_CREATED' ||
+      event.eventType === 'TASK_UPDATED' ||
+      event.eventType === 'TASK_MOVED' ||
+      event.eventType === 'TASK_DELETED'
+    ) {
       setTaskRefreshKey((currentKey) => currentKey + 1)
     }
   }, [])

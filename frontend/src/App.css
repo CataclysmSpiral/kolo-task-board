@@ -798,3 +798,96 @@ h2 {
   border-color: rgba(56, 189, 248, 0.7);
   box-shadow: 0 14px 30px rgba(15, 23, 42, 0.34);
 }
+
+.task-card-header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.task-card-header h4 {
+  margin: 0;
+}
+
+.task-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.small-button {
+  min-height: 0;
+  padding: 8px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+}
+
+.ghost-button {
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--text-strong);
+}
+
+.ghost-button:hover:not(:disabled),
+.ghost-button:focus-visible:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.danger-button {
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(127, 29, 29, 0.22);
+  color: #fecaca;
+}
+
+.danger-button:hover:not(:disabled),
+.danger-button:focus-visible:not(:disabled) {
+  border-color: rgba(248, 113, 113, 0.75);
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16);
+}
+
+.task-edit-form {
+  display: grid;
+  gap: 12px;
+}
+
+.task-edit-form label {
+  display: grid;
+  gap: 8px;
+}
+
+.task-edit-form span {
+  color: var(--text-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.task-edit-form input,
+.task-edit-form textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.82);
+  color: var(--text-strong);
+  padding: 10px 12px;
+  outline: none;
+  resize: vertical;
+}
+
+.task-edit-form input:focus,
+.task-edit-form textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.task-edit-form input:disabled,
+.task-edit-form textarea:disabled,
+.ghost-button:disabled,
+.danger-button:disabled,
+.small-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
