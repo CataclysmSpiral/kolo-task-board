@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { ChangeEvent, DragEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ChangeEvent, DragEvent as ReactDragEvent } from 'react'
 import { getColumnTasks, moveTask } from '../../api/tasks'
 import { CreateTaskForm } from './CreateTaskForm'
 import type { BoardColumn } from '../../types/column'
@@ -7,6 +7,8 @@ import type { Task } from '../../types/task'
 
 const TASK_ID_TRANSFER_KEY = 'application/x-task-id'
 const SOURCE_COLUMN_ID_TRANSFER_KEY = 'application/x-source-column-id'
+const AUTO_SCROLL_EDGE_THRESHOLD_PX = 300
+const MAX_AUTO_SCROLL_SPEED_PX = 650
 
 type ColumnTasksProps = {
   allColumns: BoardColumn[]
@@ -28,11 +30,98 @@ export function ColumnTasks({
   onActivityChanged,
   onTaskMoved,
 }: ColumnTasksProps) {
+  const autoScrollFrameRef = useRef<number | null>(null)
+  const autoScrollVelocityRef = useRef({ x: 0, y: 0 })
+  const autoScrollEnabledRef = useRef(false)
+
   const [state, setState] = useState<TaskState>({ status: 'loading' })
   const [movingTaskId, setMovingTaskId] = useState<number | null>(null)
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null)
   const [isDragOverColumn, setIsDragOverColumn] = useState(false)
   const [moveError, setMoveError] = useState<string | null>(null)
+
+  function stopAutoScroll() {
+    autoScrollEnabledRef.current = false
+    autoScrollVelocityRef.current = { x: 0, y: 0 }
+
+    if (autoScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(autoScrollFrameRef.current)
+      autoScrollFrameRef.current = null
+    }
+  }
+
+  function runAutoScroll() {
+    if (!autoScrollEnabledRef.current) {
+      autoScrollFrameRef.current = null
+      return
+    }
+
+    const { x, y } = autoScrollVelocityRef.current
+
+    if (x === 0 && y === 0) {
+      autoScrollFrameRef.current = null
+      return
+    }
+
+    window.scrollBy(x, y)
+    autoScrollFrameRef.current = window.requestAnimationFrame(runAutoScroll)
+  }
+
+  function scheduleAutoScroll(x: number, y: number) {
+    if (!autoScrollEnabledRef.current) {
+      return
+    }
+
+    autoScrollVelocityRef.current = { x, y }
+
+    if (x === 0 && y === 0) {
+      autoScrollVelocityRef.current = { x: 0, y: 0 }
+      return
+    }
+
+    if (autoScrollFrameRef.current === null) {
+      autoScrollFrameRef.current = window.requestAnimationFrame(runAutoScroll)
+    }
+  }
+
+  function getAutoScrollSpeed(distanceIntoEdge: number): number {
+    const edgeRatio = Math.min(
+      Math.max(distanceIntoEdge / AUTO_SCROLL_EDGE_THRESHOLD_PX, 0),
+      1,
+    )
+
+    return Math.ceil(edgeRatio * MAX_AUTO_SCROLL_SPEED_PX)
+  }
+
+  function updateAutoScroll(clientX: number, clientY: number) {
+    if (!autoScrollEnabledRef.current) {
+      return
+    }
+
+    const viewportWidth = window.innerWidth
+    const viewportHeight = window.innerHeight
+
+    let scrollX = 0
+    let scrollY = 0
+
+    if (clientY < AUTO_SCROLL_EDGE_THRESHOLD_PX) {
+      scrollY = -getAutoScrollSpeed(AUTO_SCROLL_EDGE_THRESHOLD_PX - clientY)
+    } else if (viewportHeight - clientY < AUTO_SCROLL_EDGE_THRESHOLD_PX) {
+      scrollY = getAutoScrollSpeed(
+        AUTO_SCROLL_EDGE_THRESHOLD_PX - (viewportHeight - clientY),
+      )
+    }
+
+    if (clientX < AUTO_SCROLL_EDGE_THRESHOLD_PX) {
+      scrollX = -getAutoScrollSpeed(AUTO_SCROLL_EDGE_THRESHOLD_PX - clientX)
+    } else if (viewportWidth - clientX < AUTO_SCROLL_EDGE_THRESHOLD_PX) {
+      scrollX = getAutoScrollSpeed(
+        AUTO_SCROLL_EDGE_THRESHOLD_PX - (viewportWidth - clientX),
+      )
+    }
+
+    scheduleAutoScroll(scrollX, scrollY)
+  }
 
   useEffect(() => {
     let ignoreResult = false
@@ -65,6 +154,38 @@ export function ColumnTasks({
       ignoreResult = true
     }
   }, [column.id, refreshKey])
+
+  useEffect(() => {
+    if (draggingTaskId === null) {
+      stopAutoScroll()
+      return undefined
+    }
+
+    function handleWindowDragOver(event: globalThis.DragEvent) {
+      updateAutoScroll(event.clientX, event.clientY)
+    }
+
+    function handleGlobalDragEnd() {
+      stopAutoScroll()
+      setDraggingTaskId(null)
+      setIsDragOverColumn(false)
+    }
+
+    window.addEventListener('dragover', handleWindowDragOver)
+    window.addEventListener('drop', handleGlobalDragEnd, true)
+    window.addEventListener('dragend', handleGlobalDragEnd, true)
+    window.addEventListener('mouseup', handleGlobalDragEnd, true)
+    window.addEventListener('blur', handleGlobalDragEnd)
+
+    return () => {
+      window.removeEventListener('dragover', handleWindowDragOver)
+      window.removeEventListener('drop', handleGlobalDragEnd, true)
+      window.removeEventListener('dragend', handleGlobalDragEnd, true)
+      window.removeEventListener('mouseup', handleGlobalDragEnd, true)
+      window.removeEventListener('blur', handleGlobalDragEnd)
+      stopAutoScroll()
+    }
+  }, [draggingTaskId])
 
   function getNextTaskPosition() {
     if (state.status !== 'success' || state.tasks.length === 0) {
@@ -123,6 +244,7 @@ export function ColumnTasks({
           : 'An unknown error occurred while moving the task.',
       )
     } finally {
+      stopAutoScroll()
       setMovingTaskId(null)
     }
   }
@@ -139,7 +261,7 @@ export function ColumnTasks({
 
   function handleTaskDragStart(
     task: Task,
-    event: DragEvent<HTMLElement>,
+    event: ReactDragEvent<HTMLElement>,
   ): void {
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData(TASK_ID_TRANSFER_KEY, String(task.id))
@@ -148,26 +270,29 @@ export function ColumnTasks({
       String(task.columnId),
     )
     event.dataTransfer.setData('text/plain', task.title)
+    autoScrollEnabledRef.current = true
     setDraggingTaskId(task.id)
   }
 
   function handleTaskDragEnd(): void {
+    stopAutoScroll()
     setDraggingTaskId(null)
     setIsDragOverColumn(false)
   }
 
-  function handleColumnDragEnter(event: DragEvent<HTMLDivElement>): void {
+  function handleColumnDragEnter(event: ReactDragEvent<HTMLDivElement>): void {
     event.preventDefault()
     setIsDragOverColumn(true)
   }
 
-  function handleColumnDragOver(event: DragEvent<HTMLDivElement>): void {
+  function handleColumnDragOver(event: ReactDragEvent<HTMLDivElement>): void {
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
+    updateAutoScroll(event.clientX, event.clientY)
     setIsDragOverColumn(true)
   }
 
-  function handleColumnDragLeave(event: DragEvent<HTMLDivElement>): void {
+  function handleColumnDragLeave(event: ReactDragEvent<HTMLDivElement>): void {
     const nextTarget = event.relatedTarget
 
     if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
@@ -177,8 +302,10 @@ export function ColumnTasks({
     setIsDragOverColumn(false)
   }
 
-  async function handleTaskDrop(event: DragEvent<HTMLDivElement>) {
+  async function handleTaskDrop(event: ReactDragEvent<HTMLDivElement>) {
     event.preventDefault()
+    stopAutoScroll()
+    setDraggingTaskId(null)
     setIsDragOverColumn(false)
 
     const taskId = Number(event.dataTransfer.getData(TASK_ID_TRANSFER_KEY))
