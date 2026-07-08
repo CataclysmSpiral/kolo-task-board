@@ -87,7 +87,8 @@ Current frontend responsibilities include:
 - creating board columns from the browser
 - loading tasks for each column from the Spring Boot REST API
 - creating tasks from the browser
-- moving tasks between columns from the browser
+- moving tasks between columns from the browser through drag-and-drop and the Move to dropdown fallback
+- supporting viewport auto-scroll while dragging tasks
 - displaying loading, error, empty, and success states
 - using TypeScript types that match backend board, column, task, task movement, and activity DTOs
 - loading board-specific activity history from the Spring Boot REST API
@@ -214,7 +215,11 @@ React task list updates inside the column
 Current frontend task movement flow:
 
 ```text
-Browser user chooses a target column from a task card
+Browser user moves a task
+    |
+    |-- Option A: drag task card into another column
+    |
+    |-- Option B: choose a target column from the Move to dropdown
     |
     v
 React ColumnTasks calculates the next position in the target column
@@ -231,6 +236,12 @@ Backend records a TASK_MOVED activity event
     v
 React refreshes task lists so the task appears in the target column
 ```
+
+Drag-and-drop movement uses the same backend API as the dropdown fallback. The moved task is currently placed at the bottom of the target column by sending the next available task position.
+
+Viewport auto-scroll is supported while dragging tasks. When the pointer moves near the top or bottom edge of the viewport during a drag operation, the page scrolls so users can reach off-screen columns more easily. Auto-scroll stops when the drag operation ends, is cancelled, or the task is dropped.
+
+Full same-column task reordering is not implemented yet because the backend currently updates the moved task position but does not rebalance positions for all other tasks in the same column.
 
 Current frontend activity feed flow:
 
@@ -350,7 +361,7 @@ During browser-based task movement testing, the backend returned HTTP 500 after 
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are improving task movement with a drag-and-drop experience, preparing the project for authentication and user-specific collaboration features, and continuing frontend/backend hardening.
+The next frontend architecture milestones are preparing the project for authentication and user-specific collaboration features, supporting task editing and deletion, and continuing frontend/backend hardening.
 
 # Backend Architecture
 
@@ -879,6 +890,9 @@ Implemented:
 - frontend task listing through REST API
 - frontend task creation through REST API
 - frontend task movement through REST API
+- drag-and-drop task movement in the React frontend
+- viewport auto-scroll while dragging tasks
+- Move to dropdown fallback for task movement
 - browser-tested frontend-backend board flow
 - browser-tested frontend-backend column flow
 - browser-tested frontend-backend task flow
@@ -905,7 +919,6 @@ Implemented:
 
 Planned:
 
-- drag-and-drop task movement improvement
 - authentication and authorization
 - user-specific boards
 - admin and user roles

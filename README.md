@@ -26,6 +26,9 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Task display in the React frontend
 - Task movement between columns through the REST API
 - Task movement from the React frontend
+- Drag-and-drop task movement in the React frontend
+- Viewport auto-scroll while dragging tasks
+- Move-to-column dropdown fallback for task movement
 - Backend WebSocket/STOMP foundation
 - Activity event broadcasting over WebSocket topics
 - Activity history
@@ -58,7 +61,6 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Stronger frontend error handling
 - Full-stack Docker setup
 - Architecture diagrams
-- Drag-and-drop task movement
 
 ## Main Technologies
 
@@ -118,7 +120,7 @@ The backend foundation is implemented and tested.
 
 The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
 
-The React TypeScript frontend has also been started. It currently connects to the backend board, column, task, activity, and WebSocket APIs. The frontend displays boards from PostgreSQL, allows new boards to be created from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, allows new tasks to be created from the browser, allows tasks to be moved between columns from the browser, displays board-specific activity history, receives real-time board activity updates through WebSocket subscriptions, shows clear real-time connection states during live, reconnecting, offline, and error scenarios, and includes optional HTTP polling and manual refresh modes with request-count and last-checked metrics for synchronization comparison.
+The React TypeScript frontend has also been started. It currently connects to the backend board, column, task, activity, and WebSocket APIs. The frontend displays boards from PostgreSQL, allows new boards to be created from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, allows new tasks to be created from the browser, allows tasks to be moved between columns from the browser using both a dropdown fallback and drag-and-drop with viewport auto-scroll, displays board-specific activity history, receives real-time board activity updates through WebSocket subscriptions, shows clear real-time connection states during live, reconnecting, offline, and error scenarios, and includes optional HTTP polling and manual refresh modes with request-count and last-checked metrics for synchronization comparison.
 
 Current frontend-backend flow:
 
@@ -130,4 +132,4 @@ React frontend
 
 The research part of the project is also complete for the current scope. The project includes a research plan, experiment plan, experiment results, final synchronization research report, and screenshot evidence for manual refresh, HTTP polling, WebSocket live updates, and WebSocket reconnect behavior.
 
-The next coding milestones are improving task movement with a drag-and-drop experience, preparing the project for authentication and user-specific collaboration features, and continuing frontend/backend hardening.
+The next coding milestones are preparing the project for authentication and user-specific collaboration features, supporting task editing and deletion, and continuing frontend/backend hardening.

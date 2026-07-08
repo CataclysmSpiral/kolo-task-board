@@ -17,7 +17,8 @@ The frontend provides the browser interface for:
 - creating columns
 - viewing tasks inside columns
 - creating tasks
-- moving tasks between columns
+- moving tasks between columns using drag-and-drop
+- moving tasks between columns using the Move to dropdown fallback
 - viewing board-specific activity history
 - receiving real-time activity updates
 - comparing manual refresh, HTTP polling, and WebSocket synchronization behavior for research
@@ -172,6 +173,27 @@ src/
 ├── index.css
 └── main.tsx
 ```
+
+---
+
+## Task Movement
+
+Tasks can be moved between columns in two ways:
+
+1. Drag a task card into another column.
+2. Use the `Move to` dropdown on the task card.
+
+Drag-and-drop movement uses the same backend API as the dropdown fallback:
+
+```text
+PATCH /api/tasks/{taskId}/move
+```
+
+The moved task is placed at the bottom of the target column by sending the next available task position.
+
+The drag-and-drop experience includes viewport auto-scroll. When a user drags a task near the top or bottom edge of the viewport, the page scrolls so off-screen columns can be reached more easily.
+
+The dropdown fallback should be kept because it provides a reliable non-drag movement path.
 
 ---
 
@@ -345,4 +367,4 @@ cd ../backend
 ./mvnw test
 ```
 
-Keep the current `Move to` dropdown task movement as a fallback if drag-and-drop task movement is added later.
+Drag-and-drop task movement is implemented for moving tasks between columns. The `Move to` dropdown remains available as a fallback movement path.

@@ -229,3 +229,23 @@ After the real-time connection resilience milestone, optional HTTP polling and m
 This makes the synchronization comparison more observable. Manual refresh provides the baseline behavior, polling shows periodic HTTP checks, and WebSocket shows backend-pushed real-time events. Polling can sometimes appear almost instant if a polling request happens shortly after a user action, but the request counter and last-checked timestamp show that updates are tied to periodic HTTP checks rather than backend-pushed events.
 
 This decision keeps the project moving toward real-time collaboration while still preserving REST APIs as the reliable source for persisted board state.
+
+## Decision 14: Drag-and-Drop Task Movement With Dropdown Fallback
+
+Drag-and-drop task movement was added to improve the board interaction experience. Users can now drag a task card into another column instead of only using the existing `Move to` dropdown.
+
+The existing dropdown movement path was intentionally kept as a fallback. This provides a reliable non-drag movement option and helps preserve accessibility and usability for cases where drag-and-drop is inconvenient.
+
+The drag-and-drop implementation reuses the existing backend task movement API:
+
+```text
+PATCH /api/tasks/{taskId}/move
+```
+
+This avoids adding a second backend movement path. Both drag-and-drop movement and dropdown movement use the same task movement contract, activity-event recording, and WebSocket update flow.
+
+The first drag-and-drop implementation moves a task to the bottom of the target column by calculating the next available task position. Full same-column task reordering was intentionally not implemented yet because the backend currently updates the moved task position but does not rebalance positions for all other tasks in the column.
+
+Viewport auto-scroll was added after the first drag-and-drop implementation. When a task is dragged near the top or bottom edge of the viewport, the page scrolls so users can reach columns that are off-screen. Auto-scroll stops when the drag operation ends, is cancelled, or the task is dropped.
+
+This decision improves the frontend interaction while keeping the backend contract stable and preserving the existing dropdown fallback.
