@@ -2,6 +2,7 @@ package io.github.cataclysmspiral.engineeringboard.controller;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -209,6 +210,113 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$.error").value("Not Found"))
                 .andExpect(jsonPath("$.message").value("Task or target column not found for task ID: 999"))
                 .andExpect(jsonPath("$.path").value("/api/tasks/999/move"))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    /**
+     * Verifies that PATCH /api/tasks/{taskId} returns HTTP 200
+     * and the updated task data when the task exists.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void updateTaskShouldReturnUpdatedTask() throws Exception {
+        Board board = createBoard();
+        BoardColumn column = createColumn(board, 10L, "To Do", 0);
+
+        Task updatedTask = new Task(
+                column,
+                "Update backend API",
+                "Document task update behavior",
+                0
+        );
+
+        ReflectionTestUtils.setField(updatedTask, "id", 100L);
+        ReflectionTestUtils.setField(updatedTask, "createdAt", Instant.parse("2026-07-02T10:10:00Z"));
+        ReflectionTestUtils.setField(updatedTask, "updatedAt", Instant.parse("2026-07-02T10:20:00Z"));
+
+        when(taskService.updateTask(
+                eq(100L),
+                eq("Update backend API"),
+                eq("Document task update behavior")
+        )).thenReturn(Optional.of(updatedTask));
+
+        Map<String, Object> requestBody = Map.of(
+                "title", "Update backend API",
+                "description", "Document task update behavior"
+        );
+
+        mockMvc.perform(patch("/api/tasks/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100))
+                .andExpect(jsonPath("$.columnId").value(10))
+                .andExpect(jsonPath("$.title").value("Update backend API"))
+                .andExpect(jsonPath("$.description").value("Document task update behavior"))
+                .andExpect(jsonPath("$.position").value(0));
+    }
+
+    /**
+     * Verifies that PATCH /api/tasks/{taskId} returns a structured
+     * HTTP 404 JSON response when the task does not exist.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void updateTaskShouldReturnStructuredNotFoundResponseWhenTaskDoesNotExist() throws Exception {
+        when(taskService.updateTask(
+                eq(999L),
+                eq("Update backend API"),
+                eq("Document task update behavior")
+        )).thenReturn(Optional.empty());
+
+        Map<String, Object> requestBody = Map.of(
+                "title", "Update backend API",
+                "description", "Document task update behavior"
+        );
+
+        mockMvc.perform(patch("/api/tasks/999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Task not found with ID: 999"))
+                .andExpect(jsonPath("$.path").value("/api/tasks/999"))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    /**
+     * Verifies that DELETE /api/tasks/{taskId} returns HTTP 204
+     * when the task exists and is deleted.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void deleteTaskShouldReturnNoContentWhenTaskExists() throws Exception {
+        when(taskService.deleteTask(100L)).thenReturn(true);
+
+        mockMvc.perform(delete("/api/tasks/100"))
+                .andExpect(status().isNoContent());
+    }
+
+    /**
+     * Verifies that DELETE /api/tasks/{taskId} returns a structured
+     * HTTP 404 JSON response when the task does not exist.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void deleteTaskShouldReturnStructuredNotFoundResponseWhenTaskDoesNotExist() throws Exception {
+        when(taskService.deleteTask(999L)).thenReturn(false);
+
+        mockMvc.perform(delete("/api/tasks/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Task not found with ID: 999"))
+                .andExpect(jsonPath("$.path").value("/api/tasks/999"))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 

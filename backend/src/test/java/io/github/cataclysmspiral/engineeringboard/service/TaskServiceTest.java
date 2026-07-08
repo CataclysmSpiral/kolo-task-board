@@ -167,6 +167,93 @@ class TaskServiceTest {
         assertThat(result).isEmpty();
     }
 
+    /**
+     * Verifies that updateTask updates task fields and records a TASK_UPDATED activity event.
+     */
+    @Test
+    void updateTaskShouldUpdateTaskAndRecordActivityEvent() {
+        Board board = createBoard();
+        BoardColumn column = createColumn(board, 10L, "To Do", 0);
+        Task existingTask = createTask(column, 100L, "Create backend API", 0);
+
+        when(taskRepository.findById(100L)).thenReturn(Optional.of(existingTask));
+        when(taskRepository.save(existingTask)).thenReturn(existingTask);
+
+        Optional<Task> result = taskService.updateTask(
+                100L,
+                "Update backend API",
+                "Document task update behavior"
+        );
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getId()).isEqualTo(100L);
+        assertThat(result.get().getTitle()).isEqualTo("Update backend API");
+        assertThat(result.get().getDescription()).isEqualTo("Document task update behavior");
+        assertThat(result.get().getColumn().getId()).isEqualTo(10L);
+
+        verify(activityEventService).recordEvent(
+                "TASK_UPDATED",
+                "Task \"Update backend API\" was updated in column \"To Do\".",
+                1L,
+                10L,
+                100L
+        );
+    }
+
+    /**
+     * Verifies that updateTask returns Optional.empty when the task does not exist.
+     */
+    @Test
+    void updateTaskShouldReturnEmptyWhenTaskDoesNotExist() {
+        when(taskRepository.findById(999L)).thenReturn(Optional.empty());
+
+        Optional<Task> result = taskService.updateTask(
+                999L,
+                "Update backend API",
+                "Document task update behavior"
+        );
+
+        assertThat(result).isEmpty();
+    }
+
+    /**
+     * Verifies that deleteTask records a TASK_DELETED activity event and deletes the task.
+     */
+    @Test
+    void deleteTaskShouldRecordActivityEventAndDeleteTask() {
+        Board board = createBoard();
+        BoardColumn column = createColumn(board, 10L, "To Do", 0);
+        Task existingTask = createTask(column, 100L, "Create backend API", 0);
+
+        when(taskRepository.findById(100L)).thenReturn(Optional.of(existingTask));
+
+        boolean result = taskService.deleteTask(100L);
+
+        assertThat(result).isTrue();
+
+        verify(activityEventService).recordEvent(
+                "TASK_DELETED",
+                "Task \"Create backend API\" was deleted from column \"To Do\".",
+                1L,
+                10L,
+                100L
+        );
+
+        verify(taskRepository).delete(existingTask);
+    }
+
+    /**
+     * Verifies that deleteTask returns false when the task does not exist.
+     */
+    @Test
+    void deleteTaskShouldReturnFalseWhenTaskDoesNotExist() {
+        when(taskRepository.findById(999L)).thenReturn(Optional.empty());
+
+        boolean result = taskService.deleteTask(999L);
+
+        assertThat(result).isFalse();
+    }
+
     private Board createBoard() {
         Board board = new Board(
                 "Engineering Workflow Board",

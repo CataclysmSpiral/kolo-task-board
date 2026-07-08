@@ -87,10 +87,51 @@ public class TaskService {
     }
 
     /**
+     * Updates an existing task title and description.
+     *
+     * This method records a TASK_UPDATED activity event so other clients can
+     * observe the update through the activity feed and WebSocket subscriptions.
+     *
+     * @param taskId the ID of the task being updated
+     * @param title the updated task title
+     * @param description the updated task description
+     * @return the updated task if it exists, otherwise Optional.empty()
+     */
+    @Transactional
+    public Optional<Task> updateTask(
+            Long taskId,
+            String title,
+            String description
+    ) {
+        Optional<Task> taskOptional = taskRepository.findById(taskId);
+
+        if (taskOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Task task = taskOptional.get();
+        task.setTitle(title);
+        task.setDescription(description);
+
+        Task updatedTask = taskRepository.save(task);
+        BoardColumn column = updatedTask.getColumn();
+
+        activityEventService.recordEvent(
+                "TASK_UPDATED",
+                "Task \"" + updatedTask.getTitle() + "\" was updated in column \"" + column.getName() + "\".",
+                column.getBoard().getId(),
+                column.getId(),
+                updatedTask.getId()
+        );
+
+        return Optional.of(updatedTask);
+    }
+
+    /**
      * Moves an existing task to a target column and position.
      *
      * This method also records a TASK_MOVED activity event. This event history
-     * will later support real-time WebSocket updates and activity feeds.
+     * supports real-time WebSocket updates and activity feeds.
      *
      * Optional.empty() is returned if either the task or target column does not exist.
      *
@@ -128,5 +169,38 @@ public class TaskService {
         );
 
         return Optional.of(movedTask);
+    }
+
+    /**
+     * Deletes an existing task.
+     *
+     * The TASK_DELETED activity event is recorded before deletion so the system
+     * can still include task, column, and board information in the event.
+     *
+     * @param taskId the ID of the task being deleted
+     * @return true if the task existed and was deleted, otherwise false
+     */
+    @Transactional
+    public boolean deleteTask(Long taskId) {
+        Optional<Task> taskOptional = taskRepository.findById(taskId);
+
+        if (taskOptional.isEmpty()) {
+            return false;
+        }
+
+        Task task = taskOptional.get();
+        BoardColumn column = task.getColumn();
+
+        activityEventService.recordEvent(
+                "TASK_DELETED",
+                "Task \"" + task.getTitle() + "\" was deleted from column \"" + column.getName() + "\".",
+                column.getBoard().getId(),
+                column.getId(),
+                task.getId()
+        );
+
+        taskRepository.delete(task);
+
+        return true;
     }
 }
