@@ -269,4 +269,4 @@ Recording the delete event before deletion is intentional because the service st
 
 This keeps task editing and deletion consistent with the existing event-driven design. Task creation, task movement, task updates, and task deletion all produce activity events that can be stored in PostgreSQL and broadcast through WebSocket subscriptions.
 
-The frontend task editing and deletion UI is planned as the next step. The backend API and tests were implemented first so the frontend can integrate against a stable contract.
+The backend API and tests were implemented first so the frontend could integrate against a stable contract. The React frontend now provides task editing and deletion controls directly on task cards. Task editing uses an inline edit form, while task deletion uses a browser confirmation step before calling the delete endpoint.

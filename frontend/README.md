@@ -17,6 +17,8 @@ The frontend provides the browser interface for:
 - creating columns
 - viewing tasks inside columns
 - creating tasks
+- editing tasks
+- deleting tasks
 - moving tasks between columns using drag-and-drop
 - moving tasks between columns using the Move to dropdown fallback
 - viewing board-specific activity history
@@ -176,7 +178,21 @@ src/
 
 ---
 
-## Task Movement
+## Task Editing, Deletion, and Movement
+
+Tasks can be edited directly from the task card using the `Edit` button. The edit form updates the task title and description through:
+
+```text
+PATCH /api/tasks/{taskId}
+```
+
+Tasks can also be deleted from the task card using the `Delete` button. The delete action asks for browser confirmation before calling:
+
+```text
+DELETE /api/tasks/{taskId}
+```
+
+Task updates and deletions record activity events in the backend and can update other browser tabs through the existing WebSocket activity flow.
 
 Tasks can be moved between columns in two ways:
 
@@ -208,7 +224,9 @@ GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}
 PATCH /api/tasks/{taskId}/move
+DELETE /api/tasks/{taskId}
 GET /api/boards/{boardId}/activity
 ```
 

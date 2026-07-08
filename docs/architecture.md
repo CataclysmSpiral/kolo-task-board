@@ -87,6 +87,8 @@ Current frontend responsibilities include:
 - creating board columns from the browser
 - loading tasks for each column from the Spring Boot REST API
 - creating tasks from the browser
+- editing tasks from the browser
+- deleting tasks from the browser
 - moving tasks between columns from the browser through drag-and-drop and the Move to dropdown fallback
 - supporting viewport auto-scroll while dragging tasks
 - displaying loading, error, empty, and success states
@@ -96,7 +98,7 @@ Current frontend responsibilities include:
 - connecting to the backend WebSocket endpoint `/ws`
 - subscribing to board-specific activity topic `/topic/boards/{boardId}/activity`
 - updating the activity feed in real time when WebSocket activity events arrive
-- refreshing task and column state after real-time activity events
+- refreshing task and column state after real-time activity events, including task creation, editing, movement, and deletion
 - switching the activity feed between WebSocket live mode, HTTP polling comparison mode, and manual refresh baseline mode
 - displaying polling request count and last-checked time for synchronization experiments
 - providing a manual refresh button for baseline synchronization comparison
@@ -210,6 +212,48 @@ Backend returns TaskResponse
     |
     v
 React task list updates inside the column
+```
+
+Current frontend task editing flow:
+
+```text
+Browser user clicks Edit on a task card
+    |
+    v
+React ColumnTasks shows an inline edit form
+    |
+    v
+User updates title or description
+    |
+    v
+Frontend API client sends PATCH /api/tasks/{taskId}
+    |
+    v
+Spring Boot backend updates the task
+    |
+    v
+Backend records a TASK_UPDATED activity event
+    |
+    v
+React updates the task card and refreshes activity history
+```
+
+Current frontend task deletion flow:
+
+```text
+Browser user clicks Delete on a task card
+    |
+    v
+Browser confirmation is shown
+    |
+    v
+Frontend API client sends DELETE /api/tasks/{taskId}
+    |
+    v
+Spring Boot backend records TASK_DELETED and deletes the task
+    |
+    v
+React removes the task card and refreshes activity history
 ```
 
 Current frontend task movement flow:
@@ -954,6 +998,8 @@ Implemented:
 - frontend column creation through REST API
 - frontend task listing through REST API
 - frontend task creation through REST API
+- frontend task editing through REST API
+- frontend task deletion through REST API
 - frontend task movement through REST API
 - drag-and-drop task movement in the React frontend
 - viewport auto-scroll while dragging tasks
