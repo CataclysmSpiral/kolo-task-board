@@ -245,7 +245,6 @@ Implemented:
 
 Planned:
 
-- task editing and deletion
 - authentication and authorization research follow-up if needed
 - deployed-environment synchronization measurements if the project is later hosted
 - larger multi-user synchronization scenarios if required

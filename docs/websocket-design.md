@@ -6,7 +6,7 @@ This document explains the WebSocket design for the Real-Time Collaborative Engi
 
 The backend now includes a WebSocket/STOMP foundation that allows activity events to be broadcast to connected clients.
 
-The current implementation supports backend-side broadcasting and frontend WebSocket/STOMP subscriptions. The React frontend currently uses REST API integration for persisted board state and WebSocket subscriptions for board-specific real-time activity updates.
+The current implementation supports backend-side broadcasting and frontend WebSocket/STOMP subscriptions. The React frontend currently uses REST API integration for persisted board state, a global WebSocket subscription for board-list refresh, and board-specific WebSocket subscriptions for selected-board activity updates.
 
 ---
 
@@ -29,7 +29,7 @@ The backend currently includes:
 - ActivityEventService integration
 - WebSocket broadcaster tests
 - runtime verification through the SockJS info endpoint
-- React frontend WebSocket/STOMP subscription to board-specific activity topics
+- React frontend WebSocket/STOMP subscription to the global activity topic and board-specific activity topics
 - real-time activity feed updates across browser tabs
 - real-time board refresh after activity events
 - real-time connection status display
@@ -313,6 +313,30 @@ WebSocket destinations:
 
 The delete event is recorded before the board is deleted so the event can still include the board ID and board name. Existing activity history remains stored because activity events keep ID values instead of entity relationships.
 
+## Board List Real-Time Refresh
+
+REST command used after create/update events:
+
+```text
+GET /api/boards
+```
+
+WebSocket events:
+
+1. BOARD_CREATED
+2. BOARD_UPDATED
+3. BOARD_DELETED
+
+Frontend behavior:
+
+1. BOARD_CREATED -> reload board list through REST
+2. BOARD_UPDATED -> reload board list through REST
+3. BOARD_DELETED -> remove board immediately using event.boardId
+
+The delete case is handled directly from the event payload because the backend records and broadcasts BOARD_DELETED before deleting the board and its child data.
+
+---
+
 ## Creating a Task
 
 REST command:
@@ -444,7 +468,7 @@ This test verifies that:
 
 # Current Limitations
 
-The current WebSocket implementation includes a backend broadcasting foundation and a first frontend board-specific activity subscription.
+The current WebSocket implementation includes a backend broadcasting foundation, a global frontend activity subscription for board-list updates, and a board-specific frontend activity subscription for selected-board activity updates.
 
 The following limitations still exist:
 
@@ -474,6 +498,8 @@ REST is used to load persisted board state:
 ```text
 GET /api/boards
 POST /api/boards
+PATCH /api/boards/{id}
+DELETE /api/boards/{id}
 GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
@@ -484,12 +510,38 @@ DELETE /api/tasks/{taskId}
 GET /api/boards/{boardId}/activity
 ```
 
-WebSocket/STOMP is used for board-specific real-time activity notifications:
+
+The frontend also subscribes to the global activity topic for board-list updates:
+
+```text
+/topic/activity
+```
+
+The selected board activity feed subscribes to:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+WebSocket/STOMP is used for both global board-list updates and board-specific real-time activity notifications:
 
 ```text
 /ws
+/topic/activity
 /topic/boards/{boardId}/activity
 ```
+
+The board list uses the global `/topic/activity` subscription to react to board-level events from other browser sessions.
+
+```text
+BOARD_CREATED
+BOARD_UPDATED
+BOARD_DELETED
+```
+
+For BOARD_CREATED and BOARD_UPDATED, the frontend reloads the board list through GET /api/boards.
+
+For BOARD_DELETED, the frontend removes the deleted board immediately from local board-list state using event.boardId. This avoids a stale board remaining visible in another browser tab if the delete event arrives before the board deletion is fully reflected in the board-list API response.
 
 When a real-time activity event is received, the frontend updates the activity feed immediately and refreshes relevant board task or column data through existing REST API clients.
 
@@ -579,7 +631,9 @@ The React frontend now connects to:
 
     /ws
 
-The React frontend now subscribes to `/topic/boards/{boardId}/activity` for the selected board.
+The React frontend now subscribes to `/topic/activity` for global board-list updates.
+
+The React frontend also subscribes to `/topic/boards/{boardId}/activity` for the selected board.
 
 Current client behavior:
 
@@ -592,7 +646,11 @@ Current client behavior:
     Frontend connects to /ws
         |
         v
-    Frontend subscribes to /topic/boards/1/activity
+    Frontend subscribes to /topic/activity for board-list updates
+        |
+        v
+    Frontend subscribes to /topic/boards/1/activity for selected-board activity
+
         |
         v
     Another user creates, updates, moves, or deletes board-related data
@@ -668,6 +726,8 @@ WebSocket live mode subscribes to board-specific activity events:
 ```text
 /topic/boards/{boardId}/activity
 ```
+
+The original synchronization research focused on board-specific activity subscriptions. The current product UI also uses the global activity topic for board-list refresh after board creation, editing, and deletion.
 
 The completed research compared:
 

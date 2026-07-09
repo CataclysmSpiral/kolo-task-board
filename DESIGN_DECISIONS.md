@@ -22,7 +22,7 @@ React with TypeScript was chosen for the frontend because it provides a structur
 
 TypeScript adds static typing, which helps reduce mistakes as the frontend grows.
 
-The frontend has been implemented with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board, column, task, activity, and WebSocket APIs. The frontend supports board listing, board creation, selected board details, column loading, column creation, task loading, task creation, task editing, task deletion, task movement through both drag-and-drop and a dropdown fallback, board-specific activity history, WebSocket live activity updates, HTTP polling comparison mode, and manual refresh baseline mode.
+The frontend has been implemented with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board, column, task, activity, and WebSocket APIs. The frontend supports board listing, board creation, board editing, board deletion, selected board details, real-time board-list refresh after board-level activity events, column loading, column creation, task loading, task creation, task editing, task deletion, task movement through both drag-and-drop and a dropdown fallback, board-specific activity history, WebSocket live activity updates, HTTP polling comparison mode, and manual refresh baseline mode.
 
 ## Decision 4: PostgreSQL Database
 
@@ -91,7 +91,7 @@ Board-specific activity events are also broadcast to:
 
 This design allows important backend events, such as board creation, board updates, board deletion, task creation, task updates, task movement, and task deletion, to be pushed to connected clients.
 
-Frontend WebSocket integration is now implemented for board-specific activity updates, while broader real-time collaboration features can still be expanded later.
+Frontend WebSocket integration is now implemented for both global board-list updates and board-specific activity updates, while broader real-time collaboration features can still be expanded later.
 
 This approach is more suitable for collaboration than making the frontend repeatedly ask the backend for updates through polling.
 
@@ -156,6 +156,8 @@ The frontend currently calls:
 ```text
 GET /api/boards
 POST /api/boards
+PATCH /api/boards/{id}
+DELETE /api/boards/{id}
 GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
@@ -167,9 +169,9 @@ GET /api/activity
 GET /api/boards/{boardId}/activity
 ```
 
-This allows the browser interface to display persisted board data, create new boards, show selected board details, display board columns, create new columns, display tasks inside columns, create new tasks, move tasks between columns, and display board-specific activity history through the backend instead of using mock data.
+This allows the browser interface to display persisted board data, create boards, edit boards, delete boards, show selected board details, display board columns, create new columns, display tasks inside columns, create tasks, edit tasks, delete tasks, move tasks between columns, and display board-specific activity history through the backend instead of using mock data.
 
-This decision keeps the frontend connected to the real backend contract early in development. It also prepares the project for WebSocket-based activity updates, authentication, multi-user collaboration features, and a more advanced drag-and-drop task movement experience later.
+This decision kept the frontend connected to the real backend contract early in development. It also prepared the project for WebSocket-based activity updates, authentication, multi-user collaboration features, and the completed drag-and-drop task movement experience.
 
 During browser-based task movement testing, the frontend exposed a backend issue in the task movement workflow.
 
@@ -203,6 +205,15 @@ For a selected board, the frontend subscribes to:
 ```text
 /topic/boards/{boardId}/activity
 ```
+
+The frontend now uses two WebSocket subscription patterns:
+
+```text
+/topic/activity
+/topic/boards/{boardId}/activity
+```
+
+The global /topic/activity subscription is used by the board list to refresh after board-level events. The board-specific /topic/boards/{boardId}/activity subscription is used by the selected board activity feed and selected board task/column refresh behavior.
 
 This allows activity events such as board changes, task creation, task editing, task movement, and task deletion to appear in another browser tab without requiring a manual refresh.
 
@@ -279,7 +290,7 @@ The backend API and tests were implemented first so the frontend could integrate
 
 ## Decision 16: Board Update and Delete APIs With Safe Child Cleanup
 
-Board update and delete APIs were added to make board management more complete before adding board editing and deletion controls to the React frontend.
+Board update and delete APIs were added to make board management more complete and to provide a stable backend contract for React frontend board editing and deletion controls.
 
 The backend now supports:
 
@@ -313,6 +324,36 @@ stateless security filter chain baseline
 
 The first security milestone intentionally keeps existing API routes public while authentication endpoints and user-owned board behavior are introduced incrementally. This avoids breaking the existing working application while preparing the project for register/login endpoints, JWT bearer tokens, user-owned boards, and board access control.
 
-Controller tests that focus on controller behavior disable security filters with @AutoConfigureMockMvc(addFilters = false). Security-specific behavior will be tested separately when authentication endpoints and protected routes are added.
+Controller tests that focus on controller behavior disable security filters with `@AutoConfigureMockMvc(addFilters = false)`. Security-specific behavior will be tested separately when authentication endpoints and protected routes are added.
 
 This approach keeps the authentication work middle-high in quality without over-engineering enterprise-level security too early.
+
+## Decision 18: Real-Time Board List Refresh
+
+After board editing and deletion were added to the React frontend, browser testing showed that board creation and board updates appeared correctly in another browser tab, but board deletion could leave stale board data visible until a manual refresh.
+
+The root cause was event timing. The backend records and broadcasts the `BOARD_DELETED` activity event before deleting the board and its child data. This is intentional because the activity message still needs access to the board ID and board name.
+
+For `BOARD_CREATED` and `BOARD_UPDATED`, the frontend can safely reload the board list through:
+
+```text
+GET /api/boards
+```
+
+For `BOARD_DELETED`, the frontend removes the board immediately from local board-list state using:
+
+```text
+event.boardId
+```
+
+This avoids showing stale board data in another browser tab if the delete event arrives before the board deletion is fully reflected in the board-list API response.
+
+The final board-list real-time behavior is:
+
+```text
+BOARD_CREATED -> reload board list through REST
+BOARD_UPDATED -> reload board list through REST
+BOARD_DELETED -> remove board immediately using event.boardId
+```
+
+This keeps REST as the source of truth for normal persisted state while using WebSocket events to make cross-tab collaboration feel immediate.

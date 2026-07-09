@@ -10,9 +10,12 @@ The frontend connects to the Spring Boot backend through REST APIs and WebSocket
 
 The frontend provides the browser interface for:
 
-- viewing boards
+- viewing boards from the backend
 - creating boards
-- selecting board details
+- editing boards
+- deleting boards
+- selecting a board
+- refreshing the board list in real time after board creation, editing, and deletion events
 - viewing board columns
 - creating columns
 - viewing tasks inside columns
@@ -178,6 +181,32 @@ src/
 
 ---
 
+## Board Editing and Deletion
+
+Boards can be edited directly from the board card using the `Edit` button. The inline edit form updates the board name and description through:
+
+```text
+PATCH /api/boards/{id}
+```
+
+Boards can also be deleted from the board card using the `Delete` button. The delete action asks for browser confirmation before calling:
+
+```text
+DELETE /api/boards/{id}
+```
+
+Deleting a board also deletes its columns and tasks on the backend.
+
+The board list refreshes in real time when board-level activity events arrive from another browser session:
+
+1. BOARD_CREATED
+2. BOARD_UPDATED
+3. BOARD_DELETED
+
+Board creation and board update events trigger a board-list reload from the REST API. Board deletion events remove the deleted board immediately from frontend state using the event board ID so the UI updates without waiting for a manual refresh.
+
+---
+
 ## Task Editing, Deletion, and Movement
 
 Tasks can be edited directly from the task card using the `Edit` button. The edit form updates the task title and description through:
@@ -220,6 +249,8 @@ The frontend uses typed REST API clients for:
 ```text
 GET /api/boards
 POST /api/boards
+PATCH /api/boards/{id}
+DELETE /api/boards/{id}
 GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
@@ -242,13 +273,27 @@ The frontend connects to the backend WebSocket/STOMP endpoint:
 /ws
 ```
 
+For global board-list updates, the frontend subscribes to:
+
+```text
+/topic/activity
+```
+
 For a selected board, the frontend subscribes to:
 
 ```text
 /topic/boards/{boardId}/activity
 ```
 
-When activity events arrive, the frontend:
+When global board-level events arrive, the frontend refreshes or updates the board list:
+
+1. BOARD_CREATED
+2. BOARD_UPDATED
+3. BOARD_DELETED
+
+Board creation and board update events trigger a board-list reload through REST. Board deletion events remove the deleted board immediately from frontend state using the event board ID, so another browser tab does not need a manual refresh.
+
+When selected-board activity events arrive, the frontend:
 
 1. updates the Activity Feed
 2. refreshes relevant board/task state through existing REST API clients

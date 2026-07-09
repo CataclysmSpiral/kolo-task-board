@@ -396,7 +396,6 @@ Known limitations:
 - timing measurements may be approximate
 - HTTP polling mode currently uses a 5-second interval
 - WebSocket events trigger REST refreshes for persisted board state
-- drag-and-drop task movement is not implemented yet
 
 ---
 

@@ -462,7 +462,6 @@ Known limitations:
 - timing measurements are approximate
 - HTTP polling mode uses a 5-second interval
 - WebSocket events currently trigger REST refreshes for persisted board state
-- drag-and-drop task movement is not implemented yet
 - results may differ in a deployed network environment
 
 ---
@@ -491,5 +490,4 @@ Future improvements include:
 - testing synchronization behavior in a deployed environment
 - adding more precise timestamp-based delay measurements
 - investigating a production-grade external message broker
-- improving task movement with drag-and-drop
 - expanding the research with larger multi-user scenarios

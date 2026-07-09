@@ -58,6 +58,8 @@ Current frontend API usage:
 ```text
 GET /api/boards
 POST /api/boards
+PATCH /api/boards/{id}
+DELETE /api/boards/{id}
 GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
@@ -73,6 +75,10 @@ The frontend uses `GET /api/boards` to display persisted boards from PostgreSQL.
 
 The frontend uses `POST /api/boards` to create new boards from the browser.
 
+The frontend uses `PATCH /api/boards/{id}` to edit board names and descriptions from the browser.
+
+The frontend uses `DELETE /api/boards/{id}` to delete boards from the browser.
+
 The frontend uses `GET /api/boards/{boardId}/columns` to display columns for the selected board.
 
 The frontend uses `POST /api/boards/{boardId}/columns` to create new columns from the browser.
@@ -81,28 +87,47 @@ The frontend uses `GET /api/columns/{columnId}/tasks` to display tasks inside th
 
 The frontend uses `POST /api/columns/{columnId}/tasks` to create new tasks from the browser.
 
-The frontend uses `PATCH /api/tasks/{taskId}/move` to move tasks between columns from the browser.
+The frontend uses `PATCH /api/tasks/{taskId}` to edit task titles and descriptions from the browser.
+
+The frontend uses `PATCH /api/tasks/{taskId}/move` to move tasks between columns from the browser through both drag-and-drop and the Move to dropdown fallback.
+
+The frontend uses `DELETE /api/tasks/{taskId}` to delete tasks from the browser.
 
 The frontend uses `GET /api/boards/{boardId}/activity` to display board-specific activity history in the selected board view.
 
 The global activity endpoint `GET /api/activity` remains available for future global activity dashboard features.
 
-The frontend also connects to the backend WebSocket/STOMP endpoint for real-time board activity updates.
+The frontend also connects to the backend WebSocket/STOMP endpoint for real-time board activity updates and real-time board-list refresh.
 
 Current frontend WebSocket usage:
 
 ```text
 /ws
+/topic/activity
 /topic/boards/{boardId}/activity
 ```
 
-The frontend connects to `/ws` and subscribes to `/topic/boards/{boardId}/activity` when a board is selected.
+The frontend connects to `/ws` and subscribes to `/topic/activity` for global board-list updates.
 
-When another browser session creates, updates, moves, or deletes board-related data, the backend broadcasts an activity event. The frontend receives that event, updates the activity feed immediately, and refreshes relevant board task or column data through the existing REST API clients.
+The frontend also subscribes to `/topic/boards/{boardId}/activity` when a board is selected.
+
+When another browser session creates, edits, or deletes a board, the backend broadcasts a board-level activity event through the global activity topic.
+
+The board list handles board-level real-time events as follows:
+
+```text
+BOARD_CREATED -> reload board list through GET /api/boards
+BOARD_UPDATED -> reload board list through GET /api/boards
+BOARD_DELETED -> remove the board immediately from frontend state using event.boardId
+```
+
+The BOARD_DELETED event is handled directly from the event payload because the backend records and broadcasts the delete event before the board deletion is fully reflected in the board-list API response. Removing the board immediately prevents another browser tab from showing stale board data until manual refresh.
+
+When another browser session creates, updates, moves, or deletes board-related task data, the backend broadcasts a board-specific activity event. The frontend receives that event, updates the activity feed immediately, and refreshes relevant board task or column data through the existing REST API clients.
 
 This means the REST API remains the reliable source for persisted state, while WebSocket events provide real-time notifications.
 
-This confirms that the board, column, task creation, task editing, task deletion, task movement, activity, and WebSocket activity integrations are now connected to the frontend application.
+This confirms that the board, board editing, board deletion, column, task creation, task editing, task deletion, task movement, activity, global board-list WebSocket refresh, and board-specific WebSocket activity integrations are now connected to the frontend application.
 
 ---
 
@@ -697,9 +722,10 @@ This keeps the database model separate from the public API structure.
 
 Planned improvements include:
 
-- authentication and authorization
+- register and login authentication endpoints
+- JWT bearer token authentication for protected API routes
 - user-specific boards
 - board ownership and access control
-- stronger error response bodies
+- board membership authorization
 - optional client-to-server WebSocket handlers
 - OpenAPI or Swagger documentation

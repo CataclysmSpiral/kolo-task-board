@@ -63,6 +63,9 @@ The frontend currently uses this integration for:
 
 - loading boards from `GET /api/boards`
 - creating boards through `POST /api/boards`
+- editing boards through `PATCH /api/boards/{id}`
+- deleting boards through `DELETE /api/boards/{id}`
+- refreshing the board list after global board activity events
 - loading board columns from `GET /api/boards/{boardId}/columns`
 - creating board columns through `POST /api/boards/{boardId}/columns`
 - loading column tasks from `GET /api/columns/{columnId}/tasks`
@@ -73,7 +76,7 @@ The frontend currently uses this integration for:
 - loading board activity from `GET /api/boards/{boardId}/activity`
 - displaying persisted activity history in the browser
 - displaying and updating persisted PostgreSQL board, column, and task data in the browser
-- updating board, column, and task lists after successful creation, task editing, task deletion, or task movement
+- updating board, column, and task lists after successful board creation, board editing, board deletion, task creation, task editing, task deletion, or task movement
 
 # Frontend Architecture
 
@@ -84,7 +87,10 @@ Current frontend responsibilities include:
 - rendering the project shell and engineering board interface
 - loading boards from the Spring Boot REST API
 - creating boards from the browser
+- editing boards from the browser
+- deleting boards from the browser
 - selecting a board in the browser
+- refreshing the board list in real time after board creation, editing, and deletion events
 - loading board columns from the Spring Boot REST API
 - creating board columns from the browser
 - loading tasks for each column from the Spring Boot REST API
@@ -136,6 +142,51 @@ Backend returns BoardResponse
     |
     v
 React board list updates in the browser
+```
+
+Current frontend board editing flow:
+
+```text
+Browser user clicks Edit on a board card
+    |
+    v
+React BoardList shows an inline edit form
+    |
+    v
+User updates board name or description
+    |
+    v
+Frontend API client sends PATCH /api/boards/{id}
+    |
+    v
+Spring Boot backend updates the board
+    |
+    v
+Backend records a BOARD_UPDATED activity event
+    |
+    v
+React updates the board card and selected board details
+```
+
+Current frontend board deletion flow:
+
+```text
+Browser user clicks Delete on a board card
+    |
+    v
+Browser confirmation is shown
+    |
+    v
+Frontend API client sends DELETE /api/boards/{id}
+    |
+    v
+Spring Boot backend records BOARD_DELETED and deletes board child tasks, child columns, and the board
+    |
+    v
+React removes the board card
+    |
+    v
+If the deleted board was selected, React clears the selected board details
 ```
 
 Current frontend column flow:
@@ -331,7 +382,33 @@ Subscribed browser receives the event instantly
 React updates the activity feed and refreshes board task state
 ```
 
-The first WebSocket frontend implementation focuses on board-specific activity events. When a real-time event is received, the activity feed is updated immediately and the board view refreshes relevant task or column data through the existing REST API clients.
+The selected-board WebSocket frontend implementation focuses on board-specific activity events. When a real-time event is received, the activity feed is updated immediately and the board view refreshes relevant task or column data through the existing REST API clients.
+
+Current frontend board-list real-time refresh flow:
+
+```text
+Browser opens the board list
+    |
+    v
+React BoardList subscribes to /topic/activity
+    |
+    v
+Another browser creates, edits, or deletes a board
+    |
+    v
+Spring Boot records and broadcasts a board-level activity event
+    |
+    v
+BoardList receives BOARD_CREATED, BOARD_UPDATED, or BOARD_DELETED
+    |
+    v
+For BOARD_CREATED and BOARD_UPDATED, BoardList reloads boards through GET /api/boards
+    |
+    v
+For BOARD_DELETED, BoardList immediately removes the board using event.boardId
+```
+
+`BOARD_DELETED` is handled directly from the event payload because the backend records and broadcasts the deletion event before the board deletion is fully reflected in the board list API response. Removing the deleted board immediately from frontend state prevents another browser tab from showing stale board data until manual refresh.
 
 Current frontend polling comparison flow:
 
@@ -407,7 +484,7 @@ During browser-based task movement testing, the backend returned HTTP 500 after 
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are adding board editing and deletion controls, preparing authentication and user-specific collaboration features, improving board ownership and access control, and continuing frontend/backend hardening.
+The next architecture milestones are implementing register/login authentication, adding user-specific boards, improving board ownership and access control, and continuing frontend/backend hardening.
 
 # Security Foundation
 
@@ -1120,6 +1197,11 @@ Implemented:
 - frontend board listing through REST API
 - frontend board creation through REST API
 - frontend board detail selection
+- frontend board editing through REST API
+- frontend board deletion through REST API
+- real-time board list refresh after board creation, editing, and deletion
+- global frontend activity subscription for board-list updates
+- immediate frontend removal for BOARD_DELETED events
 - frontend column listing through REST API
 - frontend column creation through REST API
 - frontend task listing through REST API
