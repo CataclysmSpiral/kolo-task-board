@@ -22,7 +22,7 @@ React with TypeScript was chosen for the frontend because it provides a structur
 
 TypeScript adds static typing, which helps reduce mistakes as the frontend grows.
 
-The frontend has been implemented with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board, column, task, activity, and WebSocket APIs. The frontend supports board listing, board creation, selected board details, column loading, column creation, task loading, task creation, task movement, board-specific activity history, WebSocket live activity updates, HTTP polling comparison mode, and manual refresh baseline mode.
+The frontend has been implemented with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board, column, task, activity, and WebSocket APIs. The frontend supports board listing, board creation, selected board details, column loading, column creation, task loading, task creation, task editing, task deletion, task movement through both drag-and-drop and a dropdown fallback, board-specific activity history, WebSocket live activity updates, HTTP polling comparison mode, and manual refresh baseline mode.
 
 ## Decision 4: PostgreSQL Database
 
@@ -39,10 +39,12 @@ This keeps the internal database model separate from the public API contract.
 Examples include:
 
 - CreateBoardRequest
+- UpdateBoardRequest
 - BoardResponse
 - CreateBoardColumnRequest
 - BoardColumnResponse
 - CreateTaskRequest
+- UpdateTaskRequest
 - MoveTaskRequest
 - TaskResponse
 - ActivityEventResponse
@@ -54,6 +56,8 @@ The system records important actions as activity events.
 Current event types include:
 
 - BOARD_CREATED
+- BOARD_UPDATED
+- BOARD_DELETED
 - COLUMN_CREATED
 - TASK_CREATED
 - TASK_UPDATED
@@ -85,7 +89,7 @@ Board-specific activity events are also broadcast to:
 
     /topic/boards/{boardId}/activity
 
-This design allows important backend events, such as task creation and task movement, to be pushed to connected clients.
+This design allows important backend events, such as board creation, board updates, board deletion, task creation, task updates, task movement, and task deletion, to be pushed to connected clients.
 
 Frontend WebSocket integration is now implemented for board-specific activity updates, while broader real-time collaboration features can still be expanded later.
 
@@ -109,7 +113,7 @@ The backend includes automated controller and service tests.
 
 Controller tests verify API behavior.
 
-Service tests verify business logic, including activity-event recording and task movement.
+Service tests verify business logic, including activity-event recording, board updates, board deletion with child task and column cleanup, task editing, task deletion, and task movement.
 
 ## Decision 10: Step-by-Step Incremental Development
 
@@ -156,7 +160,9 @@ GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}
 PATCH /api/tasks/{taskId}/move
+DELETE /api/tasks/{taskId}
 GET /api/activity
 GET /api/boards/{boardId}/activity
 ```
@@ -198,7 +204,7 @@ For a selected board, the frontend subscribes to:
 /topic/boards/{boardId}/activity
 ```
 
-This allows activity events such as task creation and task movement to appear in another browser tab without requiring a manual refresh.
+This allows activity events such as board changes, task creation, task editing, task movement, and task deletion to appear in another browser tab without requiring a manual refresh.
 
 The first implementation uses WebSocket events to update the activity feed and trigger REST-based refresh behavior for board task lists. This keeps the UI consistent while avoiding complex client-side synchronization logic too early.
 
@@ -270,3 +276,43 @@ Recording the delete event before deletion is intentional because the service st
 This keeps task editing and deletion consistent with the existing event-driven design. Task creation, task movement, task updates, and task deletion all produce activity events that can be stored in PostgreSQL and broadcast through WebSocket subscriptions.
 
 The backend API and tests were implemented first so the frontend could integrate against a stable contract. The React frontend now provides task editing and deletion controls directly on task cards. Task editing uses an inline edit form, while task deletion uses a browser confirmation step before calling the delete endpoint.
+
+## Decision 16: Board Update and Delete APIs With Safe Child Cleanup
+
+Board update and delete APIs were added to make board management more complete before adding board editing and deletion controls to the React frontend.
+
+The backend now supports:
+
+```text
+PATCH /api/boards/{id}
+DELETE /api/boards/{id}
+```
+
+Board updates record a `BOARD_UPDATED` activity event. Board deletion records a `BOARD_DELETED` activity event before the board is deleted.
+
+Recording the delete event before deletion is intentional because the service still needs access to the board ID and board name for the activity message.
+
+Board deletion is handled carefully because board columns reference boards, and tasks reference board columns. Instead of directly deleting the board and risking database constraint issues, the service manually deletes child tasks, then child columns, and then the board.
+
+This keeps board deletion explicit, testable, and consistent with the existing event-driven design. Existing activity events remain stored because activity events keep ID values instead of JPA entity relationships.
+
+---
+
+## Decision 17: Spring Security and JWT Authentication Foundation
+
+Spring Security and JJWT dependencies were added as the authentication foundation for the project.
+
+The backend now includes:
+
+```text
+spring-boot-starter-security
+JJWT dependencies
+BCrypt password encoder
+stateless security filter chain baseline
+```
+
+The first security milestone intentionally keeps existing API routes public while authentication endpoints and user-owned board behavior are introduced incrementally. This avoids breaking the existing working application while preparing the project for register/login endpoints, JWT bearer tokens, user-owned boards, and board access control.
+
+Controller tests that focus on controller behavior disable security filters with @AutoConfigureMockMvc(addFilters = false). Security-specific behavior will be tested separately when authentication endpoints and protected routes are added.
+
+This approach keeps the authentication work middle-high in quality without over-engineering enterprise-level security too early.

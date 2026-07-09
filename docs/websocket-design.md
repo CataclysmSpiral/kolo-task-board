@@ -16,7 +16,7 @@ The purpose of WebSocket support is to enable real-time collaboration.
 
 In a collaborative board, multiple users may view the same board at the same time.
 
-When one user creates a board, creates a column, creates a task, updates a task, moves a task, or deletes a task, other connected clients should eventually receive the update without refreshing the page.
+When one user creates a board, updates a board, deletes a board, creates a column, creates a task, updates a task, moves a task, or deletes a task, other connected clients should eventually receive the update without refreshing the page.
 
 ---
 
@@ -101,6 +101,8 @@ The activity event system is the foundation for real-time updates.
 Current event types include:
 
 - BOARD_CREATED
+- BOARD_UPDATED
+- BOARD_DELETED
 - COLUMN_CREATED
 - TASK_CREATED
 - TASK_UPDATED
@@ -260,6 +262,56 @@ The database becomes the durable source of activity history.
 The current system uses REST APIs for commands and WebSockets for notifications.
 
 Examples:
+
+## Updating a Board
+
+REST command:
+
+```text
+PATCH /api/boards/{id}
+```
+
+Backend result:
+
+```text
+board name and description are updated
+BOARD_UPDATED event is saved
+BOARD_UPDATED event is broadcast
+```
+
+WebSocket destinations:
+
+```text
+/topic/activity
+/topic/boards/{boardId}/activity
+```
+
+## Deleting a Board
+
+REST command:
+
+```text
+DELETE /api/boards/{id}
+```
+
+Backend result:
+
+```text
+BOARD_DELETED event is saved before deletion
+child tasks are deleted
+child columns are deleted
+board is deleted
+BOARD_DELETED event is broadcast
+```
+
+WebSocket destinations:
+
+```text
+/topic/activity
+/topic/boards/{boardId}/activity
+```
+
+The delete event is recorded before the board is deleted so the event can still include the board ID and board name. Existing activity history remains stored because activity events keep ID values instead of entity relationships.
 
 ## Creating a Task
 
@@ -426,7 +478,9 @@ GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
+PATCH /api/tasks/{taskId}
 PATCH /api/tasks/{taskId}/move
+DELETE /api/tasks/{taskId}
 GET /api/boards/{boardId}/activity
 ```
 
@@ -439,13 +493,13 @@ WebSocket/STOMP is used for board-specific real-time activity notifications:
 
 When a real-time activity event is received, the frontend updates the activity feed immediately and refreshes relevant board task or column data through existing REST API clients.
 
-This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, create new columns, load tasks inside columns, create new tasks, move tasks between columns, and display board-specific activity history through the Spring Boot backend.
+This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, create new columns, load tasks inside columns, create new tasks, edit tasks, delete tasks, move tasks between columns, and display board-specific activity history through the Spring Boot backend.
 
 The current activity feed supports REST loading, WebSocket live updates, HTTP polling comparison mode, and manual refresh baseline mode. REST loads persisted activity history when the selected board opens, WebSocket subscriptions deliver new board activity events in real time across browser tabs, HTTP polling checks board activity every 5 seconds, and manual refresh reloads activity only after explicit user action.
 
 The same activity events are now delivered through WebSocket subscriptions so other browser sessions can receive board activity updates automatically.
 
-Task creation, task movement, task update, and task deletion can record activity events in the backend. The frontend currently receives board-specific activity events through WebSocket subscriptions, updates the activity feed immediately, and refreshes task lists through REST-based refresh behavior so relevant task changes become visible across browser sessions without manual refresh.
+Board creation, board update, board deletion, task creation, task movement, task update, and task deletion can record activity events in the backend. The frontend currently receives board-specific activity events through WebSocket subscriptions, updates the activity feed immediately, and refreshes task lists through REST-based refresh behavior so relevant task changes become visible across browser sessions without manual refresh.
 
 The WebSocket design now supports real-time board-specific activity updates in the frontend. Multiple browser sessions can receive activity events without refreshing, while the frontend still uses REST API clients to refresh persisted board state after those events.
 
@@ -496,7 +550,7 @@ User selects Manual refresh mode
 Automatic WebSocket and polling updates are disabled for the activity feed
     |
     v
-Another browser creates or moves board data
+Another browser creates, updates, moves, or deletes board-related data
     |
     v
 The selected browser does not update automatically
@@ -541,7 +595,7 @@ Current client behavior:
     Frontend subscribes to /topic/boards/1/activity
         |
         v
-    Another user creates or moves a task
+    Another user creates, updates, moves, or deletes board-related data
         |
         v
     Backend broadcasts activity event

@@ -19,7 +19,7 @@ These tables support the core task board structure:
       └── BoardColumn
             └── Task
 
-The activity_events table records important actions that happen in the system, such as board creation, column creation, task creation, task editing, task movement, and task deletion.
+The activity_events table records important actions that happen in the system, such as board creation, board editing, board deletion, column creation, task creation, task editing, task movement, and task deletion.
 
 ---
 
@@ -221,6 +221,8 @@ It supports:
 The backend currently records these event types:
 
 - BOARD_CREATED
+- BOARD_UPDATED
+- BOARD_DELETED
 - COLUMN_CREATED
 - TASK_CREATED
 - TASK_UPDATED
@@ -231,6 +233,12 @@ The backend currently records these event types:
 
     BOARD_CREATED:
     Board "Engineering Workflow Demo" was created.
+
+    BOARD_UPDATED:
+    Board "Updated Engineering Board" was updated.
+
+    BOARD_DELETED:
+    Board "Old Engineering Board" was deleted.
 
     COLUMN_CREATED:
     Column "Research Backlog" was created in board "Engineering Workflow Demo".
@@ -264,6 +272,8 @@ The event table does not currently enforce foreign key relationships through JPA
 Instead, it stores optional ID references.
 
 This keeps activity events lightweight and avoids loading large object graphs whenever activity history is requested.
+
+This also allows activity history to remain available after a board, column, or task is deleted. For example, a `BOARD_DELETED` event can keep the deleted board ID and message even after the board row itself has been removed.
 
 These events are now used for backend WebSocket broadcasting, frontend real-time activity updates, and synchronization research evidence.
 

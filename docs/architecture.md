@@ -4,7 +4,7 @@
 
 The Real-Time Collaborative Engineering Board uses a full-stack architecture.
 
-The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, task creation, task editing, task deletion, task movement, activity event history, backend WebSocket/STOMP broadcasting, and a React TypeScript frontend that supports board, column, task, activity-feed, and real-time activity workflows through the backend API.
+The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, board creation, board editing, board deletion, task creation, task editing, task deletion, task movement, activity event history, Spring Security/JWT authentication foundation, backend WebSocket/STOMP broadcasting, and a React TypeScript frontend that supports board, column, task, activity-feed, and real-time activity workflows through the backend API.
 
 The system is organized around three main parts:
 
@@ -67,11 +67,13 @@ The frontend currently uses this integration for:
 - creating board columns through `POST /api/boards/{boardId}/columns`
 - loading column tasks from `GET /api/columns/{columnId}/tasks`
 - creating column tasks through `POST /api/columns/{columnId}/tasks`
+- editing tasks through `PATCH /api/tasks/{taskId}`
+- deleting tasks through `DELETE /api/tasks/{taskId}`
 - moving tasks through `PATCH /api/tasks/{taskId}/move`
 - loading board activity from `GET /api/boards/{boardId}/activity`
 - displaying persisted activity history in the browser
 - displaying and updating persisted PostgreSQL board, column, and task data in the browser
-- updating board, column, and task lists after successful creation or task movement
+- updating board, column, and task lists after successful creation, task editing, task deletion, or task movement
 
 # Frontend Architecture
 
@@ -405,7 +407,43 @@ During browser-based task movement testing, the backend returned HTTP 500 after 
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next frontend architecture milestones are preparing the project for authentication and user-specific collaboration features, supporting task editing and deletion, and continuing frontend/backend hardening.
+The next frontend architecture milestones are adding board editing and deletion controls, preparing authentication and user-specific collaboration features, improving board ownership and access control, and continuing frontend/backend hardening.
+
+# Security Foundation
+
+The backend now includes a Spring Security and JWT authentication foundation.
+
+Implemented security foundation:
+
+- `spring-boot-starter-security`
+- JJWT dependencies
+- BCrypt password encoder bean
+- stateless security filter chain baseline
+- controller test isolation from security filters where tests are focused on controller behavior
+
+The current security milestone intentionally keeps existing API routes public while authentication endpoints and user-owned board behavior are introduced incrementally.
+
+Current security direction:
+
+```text
+Spring Security foundation
+    |
+    v
+Register and login endpoints
+    |
+    v
+JWT bearer token authentication
+    |
+    v
+User-owned boards
+    |
+    v
+Board ownership and access control
+```
+
+This approach avoids breaking the existing working application while preparing the backend for authenticated collaboration.
+
+---
 
 # Backend Architecture
 
@@ -470,9 +508,13 @@ This improves frontend integration because client applications can display usefu
 Current structured not-found responses are used by:
 
 - GET /api/boards/{id}
+- PATCH /api/boards/{id}
+- DELETE /api/boards/{id}
 - POST /api/boards/{boardId}/columns
 - POST /api/columns/{columnId}/tasks
+- PATCH /api/tasks/{taskId}
 - PATCH /api/tasks/{taskId}/move
+- DELETE /api/tasks/{taskId}
 
 The global exception handler converts ResourceNotFoundException into HTTP 404 responses with structured JSON bodies.
 
@@ -483,8 +525,10 @@ The DTO layer separates API input/output from database entities.
 Current request DTOs:
 
 - CreateBoardRequest
+- UpdateBoardRequest
 - CreateBoardColumnRequest
 - CreateTaskRequest
+- UpdateTaskRequest
 - MoveTaskRequest
 
 Current response DTOs:
@@ -519,6 +563,8 @@ Current services:
 Service responsibilities include:
 
 - creating boards
+- updating boards
+- deleting boards and their child columns/tasks safely
 - creating columns
 - creating tasks
 - updating tasks
@@ -534,6 +580,10 @@ For example:
 
     BoardService creates a board
         -> ActivityEventService records BOARD_CREATED
+    BoardService updates a board
+        -> ActivityEventService records BOARD_UPDATED
+    BoardService deletes a board
+        -> ActivityEventService records BOARD_DELETED
     BoardColumnService creates a column
         -> ActivityEventService records COLUMN_CREATED
     TaskService creates a task
@@ -643,6 +693,8 @@ An activity event records an important action that happened in the system.
 Current event types include:
 
 - BOARD_CREATED
+- BOARD_UPDATED
+- BOARD_DELETED
 - COLUMN_CREATED
 - TASK_CREATED
 - TASK_UPDATED
@@ -670,6 +722,8 @@ The backend currently exposes APIs for:
 
 - health checking
 - board management
+- board editing
+- board deletion
 - board column management
 - task management
 - task editing
@@ -680,6 +734,70 @@ The backend currently exposes APIs for:
 Detailed API documentation is available in:
 
     docs/api.md
+
+---
+
+# Board Editing and Deletion Flow
+
+Board editing and deletion are now supported by the backend REST API.
+
+Current board editing flow:
+
+```text
+Client sends PATCH /api/boards/{id}
+    |
+    v
+BoardController receives request
+    |
+    v
+BoardService finds the board
+    |
+    v
+BoardService updates board name and description
+    |
+    v
+BoardRepository saves updated board
+    |
+    v
+ActivityEventService records BOARD_UPDATED
+    |
+    v
+API returns updated BoardResponse
+```
+
+Current board deletion flow:
+
+```text
+Client sends DELETE /api/boards/{id}
+    |
+    v
+BoardController receives request
+    |
+    v
+BoardService finds the board
+    |
+    v
+ActivityEventService records BOARD_DELETED before deletion
+    |
+    v
+BoardService loads child columns
+    |
+    v
+BoardService deletes tasks inside each column
+    |
+    v
+BoardService deletes board columns
+    |
+    v
+BoardService deletes board
+    |
+    v
+API returns HTTP 204 No Content
+```
+
+The BOARD_DELETED event is recorded before deleting the board so the event can still include the board ID and board name.
+
+Board deletion manually deletes child tasks and columns before deleting the board. This avoids database constraint issues because board columns reference boards, and tasks reference board columns.
 
 ---
 
@@ -802,7 +920,7 @@ Backend WebSocket support is implemented as a real-time collaboration foundation
 
 Current implemented flow:
 
-    User creates or moves a task
+    User creates, updates, moves, or deletes board-related data
         |
         v
     REST API updates database
@@ -848,6 +966,8 @@ Current service tests:
 Service tests verify business logic such as:
 
 - board creation
+- board editing
+- board deletion with child task/column cleanup
 - column creation
 - task creation
 - task editing
@@ -980,6 +1100,12 @@ Implemented:
 - backend activity event broadcasting
 - task update and delete activity events
 - CORS configuration for local frontend integration
+- Spring Security and JWT foundation
+- BCrypt password hashing foundation
+- board editing API
+- board deletion API
+- board update and delete activity events
+- safe board deletion with child task and column cleanup
 - Docker Compose PostgreSQL service
 - environment-based database configuration
 - controller tests
@@ -1032,6 +1158,6 @@ Planned:
 
 - authentication and authorization
 - user-specific boards
-- admin and user roles
+- board ownership and access control
 - full-stack Docker setup
 - architecture diagrams

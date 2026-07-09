@@ -16,6 +16,8 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Board listing in the React frontend
 - Board detail selection in the React frontend
 - Board lookup by ID
+- Board editing through the REST API
+- Board deletion through the REST API
 - Column creation inside boards through the REST API
 - Column creation from the React frontend
 - Column listing by board through the REST API
@@ -36,6 +38,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Backend WebSocket/STOMP foundation
 - Activity event broadcasting over WebSocket topics
 - Activity history
+- Board update and board delete activity events
 - Task update and task delete activity events
 - Activity feed display in the React frontend
 - Board-specific activity history in the browser
@@ -49,6 +52,8 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - PostgreSQL persistence
 - CORS configuration for local frontend integration
 - Docker Compose PostgreSQL service
+- Spring Security and JWT authentication foundation
+- BCrypt password hashing foundation
 - Environment-based database configuration
 - REST API documentation
 - Automated backend controller tests
@@ -59,8 +64,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 
 - Authentication and authorization
 - User-specific boards
-- Admin and user roles
-- Column reordering
+- Board ownership and access control
 - Stronger frontend error handling
 - Full-stack Docker setup
 - Architecture diagrams
@@ -96,6 +100,8 @@ The backend currently includes APIs for:
 
 - Health checking
 - Boards
+- Board editing
+- Board deletion
 - Board columns
 - Tasks
 - Task editing
@@ -123,7 +129,7 @@ The project includes detailed engineering documentation:
 
 The backend foundation is implemented and tested.
 
-The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, task creation, task editing, task deletion, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
+The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, activity event history, board creation, board editing, board deletion, task creation, task editing, task deletion, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
 
 The React TypeScript frontend is implemented and currently connects to the backend board, column, task, activity, and WebSocket APIs. The frontend displays boards from PostgreSQL, allows new boards to be created from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, allows new tasks to be created from the browser, allows tasks to be edited and deleted from the browser, allows tasks to be moved between columns from the browser using both a dropdown fallback and drag-and-drop with viewport auto-scroll, displays board-specific activity history, receives real-time board activity updates through WebSocket subscriptions, shows clear real-time connection states during live, reconnecting, offline, and error scenarios, and includes optional HTTP polling and manual refresh modes with request-count and last-checked metrics for synchronization comparison.
 

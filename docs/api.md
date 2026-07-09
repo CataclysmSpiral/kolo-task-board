@@ -8,6 +8,8 @@ The backend currently supports:
 
 - Health checking
 - Board management
+- Board editing
+- Board deletion
 - Board column management
 - Task management
 - Task movement between columns
@@ -96,11 +98,11 @@ Current frontend WebSocket usage:
 
 The frontend connects to `/ws` and subscribes to `/topic/boards/{boardId}/activity` when a board is selected.
 
-When another browser session creates or moves board data, the backend broadcasts an activity event. The frontend receives that event, updates the activity feed immediately, and refreshes relevant board task or column data through the existing REST API clients.
+When another browser session creates, updates, moves, or deletes board-related data, the backend broadcasts an activity event. The frontend receives that event, updates the activity feed immediately, and refreshes relevant board task or column data through the existing REST API clients.
 
 This means the REST API remains the reliable source for persisted state, while WebSocket events provide real-time notifications.
 
-This confirms that the board, column, task, task movement, activity, and WebSocket activity integrations are now connected to the frontend application.
+This confirms that the board, column, task creation, task editing, task deletion, task movement, activity, and WebSocket activity integrations are now connected to the frontend application.
 
 ---
 
@@ -121,9 +123,13 @@ Example HTTP 404 response:
 Current structured not-found responses are used by:
 
 - GET /api/boards/{id}
+- PATCH /api/boards/{id}
+- DELETE /api/boards/{id}
 - POST /api/boards/{boardId}/columns
 - POST /api/columns/{columnId}/tasks
+- PATCH /api/tasks/{taskId}
 - PATCH /api/tasks/{taskId}/move
+- DELETE /api/tasks/{taskId}
 
 The error response fields are:
 
@@ -251,6 +257,85 @@ Example response:
 Creating a board records this activity event:
 
     BOARD_CREATED
+
+---
+
+## PATCH /api/boards/{id}
+
+Updates an existing board name and description.
+
+Example request:
+
+```bash
+curl -i -X PATCH http://localhost:8080/api/boards/1 \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Updated Engineering Board","description":"Updated board description"}'
+```
+
+Request body:
+
+```json
+{
+  "name": "Updated Engineering Board",
+  "description": "Updated board description"
+}
+```
+
+Example response:
+
+```json
+{
+  "id": 1,
+  "name": "Updated Engineering Board",
+  "description": "Updated board description",
+  "createdAt": "2026-07-02T10:00:00Z",
+  "updatedAt": "2026-07-09T17:45:00Z"
+}
+```
+
+Updating a board records this activity event:
+
+```text
+BOARD_UPDATED
+```
+
+If the board does not exist, the API returns:
+
+```text
+HTTP/1.1 404
+```
+
+---
+
+## DELETE /api/boards/{id}
+
+Deletes an existing board.
+
+Deleting a board also deletes its columns and tasks. Existing activity events remain stored because activity events keep ID values instead of entity relationships.
+
+Example request:
+
+```bash
+curl -i -X DELETE http://localhost:8080/api/boards/1
+```
+
+Successful response:
+
+```text
+HTTP/1.1 204 No Content
+```
+
+Deleting a board records this activity event before deletion:
+
+```text
+BOARD_DELETED
+```
+
+If the board does not exist, the API returns:
+
+```text
+HTTP/1.1 404
+```
 
 ---
 
@@ -568,6 +653,8 @@ Example response:
 The backend currently records these event types:
 
 - BOARD_CREATED
+- BOARD_UPDATED
+- BOARD_DELETED
 - COLUMN_CREATED
 - TASK_CREATED
 - TASK_UPDATED
@@ -593,6 +680,8 @@ Current DTO examples:
 
 - CreateBoardRequest
 - BoardResponse
+- UpdateBoardRequest
+- UpdateTaskRequest
 - CreateBoardColumnRequest
 - BoardColumnResponse
 - CreateTaskRequest
@@ -610,7 +699,7 @@ Planned improvements include:
 
 - authentication and authorization
 - user-specific boards
-- column reordering
+- board ownership and access control
 - stronger error response bodies
 - optional client-to-server WebSocket handlers
 - OpenAPI or Swagger documentation
