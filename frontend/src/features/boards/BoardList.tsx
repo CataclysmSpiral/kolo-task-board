@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { deleteBoard, getBoards, updateBoard } from '../../api/boards'
+import { subscribeToGlobalActivity } from '../../api/realtimeActivity'
 import { CreateBoardForm } from './CreateBoardForm'
 import { BoardDetail } from './BoardDetail'
+import type { ActivityEvent } from '../../types/activity'
 import type { Board } from '../../types/board'
 
 type BoardListState =
   | { status: 'loading' }
   | { status: 'success'; boards: Board[] }
   | { status: 'error'; message: string }
+
+const BOARD_LIST_REFRESH_EVENTS = new Set([
+  'BOARD_CREATED',
+  'BOARD_UPDATED',
+  'BOARD_DELETED',
+])
 
 function formatDateTime(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -27,6 +35,25 @@ export function BoardList() {
   const [editDescription, setEditDescription] = useState('')
   const [boardActionError, setBoardActionError] = useState<string | null>(null)
 
+  const applyLoadedBoards = useCallback((boards: Board[]) => {
+    setState({ status: 'success', boards })
+
+    setSelectedBoard((currentSelectedBoard) => {
+      if (!currentSelectedBoard) {
+        return null
+      }
+
+      return (
+        boards.find((board) => board.id === currentSelectedBoard.id) ?? null
+      )
+    })
+  }, [])
+
+  const refreshBoards = useCallback(async () => {
+    const boards = await getBoards()
+    applyLoadedBoards(boards)
+  }, [applyLoadedBoards])
+
   useEffect(() => {
     let ignoreResult = false
 
@@ -35,7 +62,7 @@ export function BoardList() {
         const boards = await getBoards()
 
         if (!ignoreResult) {
-          setState({ status: 'success', boards })
+          applyLoadedBoards(boards)
         }
       } catch (error) {
         if (!ignoreResult) {
@@ -55,7 +82,44 @@ export function BoardList() {
     return () => {
       ignoreResult = true
     }
-  }, [])
+  }, [applyLoadedBoards])
+
+  useEffect(() => {
+    const unsubscribe = subscribeToGlobalActivity({
+      onActivityEvent: (event: ActivityEvent) => {
+        if (!BOARD_LIST_REFRESH_EVENTS.has(event.eventType)) {
+          return
+        }
+
+        if (event.eventType === 'BOARD_DELETED' && event.boardId !== null) {
+          setState((currentState) => {
+            if (currentState.status !== 'success') {
+              return currentState
+            }
+
+            return {
+              status: 'success',
+              boards: currentState.boards.filter(
+                (board) => board.id !== event.boardId,
+              ),
+            }
+          })
+
+          setSelectedBoard((currentSelectedBoard) =>
+            currentSelectedBoard?.id === event.boardId
+              ? null
+              : currentSelectedBoard,
+          )
+
+          return
+        }
+
+        void refreshBoards()
+      },
+    })
+
+    return unsubscribe
+  }, [refreshBoards])
 
   function handleBoardCreated(board: Board) {
     setSelectedBoard(board)
