@@ -2,7 +2,10 @@ package io.github.cataclysmspiral.engineeringboard.controller;
 
 import java.util.List;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -11,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.cataclysmspiral.engineeringboard.dto.BoardResponse;
 import io.github.cataclysmspiral.engineeringboard.dto.CreateBoardRequest;
+import io.github.cataclysmspiral.engineeringboard.dto.UpdateBoardRequest;
 import io.github.cataclysmspiral.engineeringboard.error.ResourceNotFoundException;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.service.BoardService;
@@ -81,5 +85,55 @@ public class BoardController {
         );
 
         return BoardResponse.fromEntity(createdBoard);
+    }
+
+    /**
+     * Handles PATCH /api/boards/{id}.
+     *
+     * This endpoint updates an existing board name and description.
+     * The service layer also records a BOARD_UPDATED activity event.
+     *
+     * If the board does not exist, this throws ResourceNotFoundException.
+     *
+     * @param id the board ID from the URL
+     * @param request JSON request body containing updated board name and description
+     * @return updated board response
+     */
+    @PatchMapping("/{id}")
+    public BoardResponse updateBoard(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateBoardRequest request
+    ) {
+        return boardService.updateBoard(
+                        id,
+                        request.getName(),
+                        request.getDescription()
+                )
+                .map(BoardResponse::fromEntity)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Board not found with ID: " + id
+                ));
+    }
+
+    /**
+     * Handles DELETE /api/boards/{id}.
+     *
+     * This endpoint deletes an existing board and its columns/tasks.
+     * The service layer also records a BOARD_DELETED activity event before deletion.
+     *
+     * If the board does not exist, this throws ResourceNotFoundException.
+     *
+     * @param id the board ID from the URL
+     * @return HTTP 204 when the board was deleted
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteBoard(@PathVariable Long id) {
+        boolean deleted = boardService.deleteBoard(id);
+
+        if (!deleted) {
+            throw new ResourceNotFoundException("Board not found with ID: " + id);
+        }
+
+        return ResponseEntity.noContent().build();
     }
 }

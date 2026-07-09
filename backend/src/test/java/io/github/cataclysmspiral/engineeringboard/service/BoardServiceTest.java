@@ -5,10 +5,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import io.github.cataclysmspiral.engineeringboard.model.Board;
+import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.model.Task;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,13 +26,20 @@ import org.springframework.test.util.ReflectionTestUtils;
  * BoardServiceTest verifies business logic inside BoardService.
  *
  * Unlike controller tests, this test does not test HTTP endpoints.
- * It tests whether the service correctly saves boards and records activity events.
+ * It tests whether the service correctly saves, updates, deletes boards,
+ * and records activity events.
  */
 @ExtendWith(MockitoExtension.class)
 class BoardServiceTest {
 
     @Mock
     private BoardRepository boardRepository;
+
+    @Mock
+    private BoardColumnRepository boardColumnRepository;
+
+    @Mock
+    private TaskRepository taskRepository;
 
     @Mock
     private ActivityEventService activityEventService;
@@ -40,14 +52,11 @@ class BoardServiceTest {
      */
     @Test
     void createBoardShouldSaveBoardAndRecordActivityEvent() {
-        Board savedBoard = new Board(
+        Board savedBoard = createBoard(
+                1L,
                 "Engineering Workflow Board",
                 "A board for managing software engineering tasks"
         );
-
-        ReflectionTestUtils.setField(savedBoard, "id", 1L);
-        ReflectionTestUtils.setField(savedBoard, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
-        ReflectionTestUtils.setField(savedBoard, "updatedAt", Instant.parse("2026-07-02T10:00:00Z"));
 
         when(boardRepository.save(org.mockito.ArgumentMatchers.any(Board.class)))
                 .thenReturn(savedBoard);
@@ -75,12 +84,11 @@ class BoardServiceTest {
      */
     @Test
     void getBoardByIdShouldReturnBoardWhenBoardExists() {
-        Board board = new Board(
+        Board board = createBoard(
+                1L,
                 "Engineering Workflow Board",
                 "A board for managing software engineering tasks"
         );
-
-        ReflectionTestUtils.setField(board, "id", 1L);
 
         when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
 
@@ -101,5 +109,138 @@ class BoardServiceTest {
         Optional<Board> result = boardService.getBoardById(999L);
 
         assertThat(result).isEmpty();
+    }
+
+    /**
+     * Verifies that updateBoard updates board fields and records a BOARD_UPDATED activity event.
+     */
+    @Test
+    void updateBoardShouldUpdateBoardAndRecordActivityEvent() {
+        Board board = createBoard(
+                1L,
+                "Engineering Workflow Board",
+                "A board for managing software engineering tasks"
+        );
+
+        when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
+        when(boardRepository.save(board)).thenReturn(board);
+
+        Optional<Board> result = boardService.updateBoard(
+                1L,
+                "Updated Engineering Board",
+                "Updated board description"
+        );
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getId()).isEqualTo(1L);
+        assertThat(result.get().getName()).isEqualTo("Updated Engineering Board");
+        assertThat(result.get().getDescription()).isEqualTo("Updated board description");
+
+        verify(activityEventService).recordEvent(
+                "BOARD_UPDATED",
+                "Board \"Updated Engineering Board\" was updated.",
+                1L,
+                null,
+                null
+        );
+    }
+
+    /**
+     * Verifies that updateBoard returns Optional.empty when the board does not exist.
+     */
+    @Test
+    void updateBoardShouldReturnEmptyWhenBoardDoesNotExist() {
+        when(boardRepository.findById(999L)).thenReturn(Optional.empty());
+
+        Optional<Board> result = boardService.updateBoard(
+                999L,
+                "Updated Engineering Board",
+                "Updated board description"
+        );
+
+        assertThat(result).isEmpty();
+    }
+
+    /**
+     * Verifies that deleteBoard records BOARD_DELETED and deletes child tasks, columns, and the board.
+     */
+    @Test
+    void deleteBoardShouldDeleteBoardColumnsAndTasksAndRecordActivityEvent() {
+        Board board = createBoard(
+                1L,
+                "Engineering Workflow Board",
+                "A board for managing software engineering tasks"
+        );
+        BoardColumn column = createColumn(board, 10L, "To Do", 0);
+        Task task = createTask(column, 100L, "Create backend API", 0);
+
+        when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
+        when(boardColumnRepository.findByBoardIdOrderByPositionAsc(1L))
+                .thenReturn(List.of(column));
+        when(taskRepository.findByColumnIdOrderByPositionAsc(10L))
+                .thenReturn(List.of(task));
+
+        boolean result = boardService.deleteBoard(1L);
+
+        assertThat(result).isTrue();
+
+        verify(activityEventService).recordEvent(
+                "BOARD_DELETED",
+                "Board \"Engineering Workflow Board\" was deleted.",
+                1L,
+                null,
+                null
+        );
+
+        verify(taskRepository).deleteAll(List.of(task));
+        verify(boardColumnRepository).deleteAll(List.of(column));
+        verify(boardRepository).delete(board);
+    }
+
+    /**
+     * Verifies that deleteBoard returns false when the board does not exist.
+     */
+    @Test
+    void deleteBoardShouldReturnFalseWhenBoardDoesNotExist() {
+        when(boardRepository.findById(999L)).thenReturn(Optional.empty());
+
+        boolean result = boardService.deleteBoard(999L);
+
+        assertThat(result).isFalse();
+    }
+
+    private Board createBoard(Long id, String name, String description) {
+        Board board = new Board(name, description);
+
+        ReflectionTestUtils.setField(board, "id", id);
+        ReflectionTestUtils.setField(board, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
+        ReflectionTestUtils.setField(board, "updatedAt", Instant.parse("2026-07-02T10:00:00Z"));
+
+        return board;
+    }
+
+    private BoardColumn createColumn(Board board, Long id, String name, Integer position) {
+        BoardColumn column = new BoardColumn(board, name, position);
+
+        ReflectionTestUtils.setField(column, "id", id);
+        ReflectionTestUtils.setField(column, "createdAt", Instant.parse("2026-07-02T10:05:00Z"));
+        ReflectionTestUtils.setField(column, "updatedAt", Instant.parse("2026-07-02T10:05:00Z"));
+
+        return column;
+    }
+
+    private Task createTask(BoardColumn column, Long id, String title, Integer position) {
+        Task task = new Task(
+                column,
+                title,
+                "Build REST endpoints for boards, columns, and tasks",
+                position
+        );
+
+        ReflectionTestUtils.setField(task, "id", id);
+        ReflectionTestUtils.setField(task, "createdAt", Instant.parse("2026-07-02T10:10:00Z"));
+        ReflectionTestUtils.setField(task, "updatedAt", Instant.parse("2026-07-02T10:10:00Z"));
+
+        return task;
     }
 }

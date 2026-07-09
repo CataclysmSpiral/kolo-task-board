@@ -4,9 +4,14 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cataclysmspiral.engineeringboard.model.Board;
+import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.model.Task;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
 
 /**
  * BoardService contains business logic related to boards.
@@ -20,13 +25,19 @@ import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 public class BoardService {
 
     private final BoardRepository boardRepository;
+    private final BoardColumnRepository boardColumnRepository;
+    private final TaskRepository taskRepository;
     private final ActivityEventService activityEventService;
 
     public BoardService(
             BoardRepository boardRepository,
+            BoardColumnRepository boardColumnRepository,
+            TaskRepository taskRepository,
             ActivityEventService activityEventService
     ) {
         this.boardRepository = boardRepository;
+        this.boardColumnRepository = boardColumnRepository;
+        this.taskRepository = taskRepository;
         this.activityEventService = activityEventService;
     }
 
@@ -74,5 +85,81 @@ public class BoardService {
         );
 
         return savedBoard;
+    }
+
+    /**
+     * Updates an existing board name and description.
+     *
+     * This method records a BOARD_UPDATED activity event so clients can see
+     * board-level changes in the activity feed and through WebSocket updates.
+     *
+     * @param id the board ID
+     * @param name the updated board name
+     * @param description the updated board description
+     * @return the updated board if it exists, otherwise Optional.empty()
+     */
+    @Transactional
+    public Optional<Board> updateBoard(Long id, String name, String description) {
+        Optional<Board> boardOptional = boardRepository.findById(id);
+
+        if (boardOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Board board = boardOptional.get();
+        board.setName(name);
+        board.setDescription(description);
+
+        Board updatedBoard = boardRepository.save(board);
+
+        activityEventService.recordEvent(
+                "BOARD_UPDATED",
+                "Board \"" + updatedBoard.getName() + "\" was updated.",
+                updatedBoard.getId(),
+                null,
+                null
+        );
+
+        return Optional.of(updatedBoard);
+    }
+
+    /**
+     * Deletes an existing board and its columns/tasks.
+     *
+     * Existing activity events are intentionally kept because they store ID
+     * values instead of entity relationships. This preserves historical activity.
+     *
+     * @param id the board ID
+     * @return true if the board existed and was deleted, otherwise false
+     */
+    @Transactional
+    public boolean deleteBoard(Long id) {
+        Optional<Board> boardOptional = boardRepository.findById(id);
+
+        if (boardOptional.isEmpty()) {
+            return false;
+        }
+
+        Board board = boardOptional.get();
+
+        activityEventService.recordEvent(
+                "BOARD_DELETED",
+                "Board \"" + board.getName() + "\" was deleted.",
+                board.getId(),
+                null,
+                null
+        );
+
+        List<BoardColumn> columns = boardColumnRepository.findByBoardIdOrderByPositionAsc(board.getId());
+
+        for (BoardColumn column : columns) {
+            List<Task> tasks = taskRepository.findByColumnIdOrderByPositionAsc(column.getId());
+            taskRepository.deleteAll(tasks);
+        }
+
+        boardColumnRepository.deleteAll(columns);
+        boardRepository.delete(board);
+
+        return true;
     }
 }
