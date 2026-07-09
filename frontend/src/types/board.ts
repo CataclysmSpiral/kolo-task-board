@@ -10,3 +10,8 @@ export type CreateBoardRequest = {
   name: string
   description?: string | null
 }
+
+export type UpdateBoardRequest = {
+  name: string
+  description?: string | null
+}

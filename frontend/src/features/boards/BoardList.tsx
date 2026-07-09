@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getBoards } from '../../api/boards'
+import type { FormEvent } from 'react'
+import { deleteBoard, getBoards, updateBoard } from '../../api/boards'
 import { CreateBoardForm } from './CreateBoardForm'
 import { BoardDetail } from './BoardDetail'
 import type { Board } from '../../types/board'
@@ -19,6 +20,12 @@ function formatDateTime(value: string): string {
 export function BoardList() {
   const [state, setState] = useState<BoardListState>({ status: 'loading' })
   const [selectedBoard, setSelectedBoard] = useState<Board | null>(null)
+  const [editingBoardId, setEditingBoardId] = useState<number | null>(null)
+  const [updatingBoardId, setUpdatingBoardId] = useState<number | null>(null)
+  const [deletingBoardId, setDeletingBoardId] = useState<number | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [boardActionError, setBoardActionError] = useState<string | null>(null)
 
   useEffect(() => {
     let ignoreResult = false
@@ -65,6 +72,129 @@ export function BoardList() {
     })
   }
 
+  function beginEditingBoard(board: Board) {
+    setEditingBoardId(board.id)
+    setEditName(board.name)
+    setEditDescription(board.description ?? '')
+    setBoardActionError(null)
+  }
+
+  function cancelEditingBoard() {
+    setEditingBoardId(null)
+    setEditName('')
+    setEditDescription('')
+  }
+
+  async function handleUpdateBoard(
+    board: Board,
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault()
+
+    const trimmedName = editName.trim()
+    const trimmedDescription = editDescription.trim()
+
+    if (!trimmedName) {
+      setBoardActionError('Board name is required.')
+      return
+    }
+
+    if (trimmedName.length > 120) {
+      setBoardActionError('Board name must be at most 120 characters.')
+      return
+    }
+
+    if (trimmedDescription.length > 500) {
+      setBoardActionError('Description must be at most 500 characters.')
+      return
+    }
+
+    setUpdatingBoardId(board.id)
+    setBoardActionError(null)
+
+    try {
+      const updatedBoard = await updateBoard(board.id, {
+        name: trimmedName,
+        description: trimmedDescription || null,
+      })
+
+      setState((currentState) => {
+        if (currentState.status !== 'success') {
+          return currentState
+        }
+
+        return {
+          status: 'success',
+          boards: currentState.boards.map((currentBoard) =>
+            currentBoard.id === updatedBoard.id ? updatedBoard : currentBoard,
+          ),
+        }
+      })
+
+      setSelectedBoard((currentSelectedBoard) =>
+        currentSelectedBoard?.id === updatedBoard.id
+          ? updatedBoard
+          : currentSelectedBoard,
+      )
+
+      cancelEditingBoard()
+    } catch (error) {
+      setBoardActionError(
+        error instanceof Error
+          ? error.message
+          : 'An unknown error occurred while updating the board.',
+      )
+    } finally {
+      setUpdatingBoardId(null)
+    }
+  }
+
+  async function handleDeleteBoard(board: Board) {
+    const shouldDelete = window.confirm(
+      `Delete board "${board.name}"? This also deletes its columns and tasks.`,
+    )
+
+    if (!shouldDelete) {
+      return
+    }
+
+    setDeletingBoardId(board.id)
+    setBoardActionError(null)
+
+    try {
+      await deleteBoard(board.id)
+
+      setState((currentState) => {
+        if (currentState.status !== 'success') {
+          return currentState
+        }
+
+        return {
+          status: 'success',
+          boards: currentState.boards.filter(
+            (currentBoard) => currentBoard.id !== board.id,
+          ),
+        }
+      })
+
+      setSelectedBoard((currentSelectedBoard) =>
+        currentSelectedBoard?.id === board.id ? null : currentSelectedBoard,
+      )
+
+      if (editingBoardId === board.id) {
+        cancelEditingBoard()
+      }
+    } catch (error) {
+      setBoardActionError(
+        error instanceof Error
+          ? error.message
+          : 'An unknown error occurred while deleting the board.',
+      )
+    } finally {
+      setDeletingBoardId(null)
+    }
+  }
+
   if (state.status === 'loading') {
     return (
       <section className="board-section" aria-label="Boards">
@@ -103,50 +233,140 @@ export function BoardList() {
 
       <CreateBoardForm onBoardCreated={handleBoardCreated} />
 
+      {boardActionError ? (
+        <p className="form-error" role="alert">
+          {boardActionError}
+        </p>
+      ) : null}
+
       {state.boards.length === 0 ? (
         <p className="state-message">
           No boards exist yet. Create one from the backend API to see it here.
         </p>
       ) : (
         <div className="board-grid">
-          {state.boards.map((board) => (
-            <article
-           className={
-           selectedBoard?.id === board.id ? 'board-card selected' : 'board-card'
-           }
-           key={board.id}>
-              <h3>{board.name}</h3>
+          {state.boards.map((board) => {
+            const isEditing = editingBoardId === board.id
+            const isBoardBusy =
+              updatingBoardId === board.id || deletingBoardId === board.id
 
-              {board.description ? (
-                <p>{board.description}</p>
-              ) : (
-                <p className="muted-text">No description provided.</p>
-              )}
+            return (
+              <article
+                className={
+                  selectedBoard?.id === board.id
+                    ? 'board-card selected'
+                    : 'board-card'
+                }
+                key={board.id}
+              >
+                {isEditing ? (
+                  <form
+                    className="board-edit-form"
+                    onSubmit={(event) => void handleUpdateBoard(board, event)}
+                  >
+                    <label>
+                      <span>Board name</span>
+                      <input
+                        disabled={updatingBoardId === board.id}
+                        maxLength={120}
+                        value={editName}
+                        onChange={(event) => setEditName(event.target.value)}
+                      />
+                    </label>
 
-              <dl className="board-metadata">
-                <div>
-                  <dt>Created</dt>
-                  <dd>{formatDateTime(board.createdAt)}</dd>
-                </div>
+                    <label>
+                      <span>Description</span>
+                      <textarea
+                        disabled={updatingBoardId === board.id}
+                        maxLength={500}
+                        rows={3}
+                        value={editDescription}
+                        onChange={(event) =>
+                          setEditDescription(event.target.value)
+                        }
+                      />
+                    </label>
 
-                <div>
-                  <dt>Updated</dt>
-                  <dd>{formatDateTime(board.updatedAt)}</dd>
-                </div>
-              </dl>
+                    <div className="board-card-actions">
+                      <button
+                        className="secondary-button small-button"
+                        disabled={updatingBoardId === board.id}
+                        type="submit"
+                      >
+                        {updatingBoardId === board.id ? 'Saving...' : 'Save'}
+                      </button>
 
-             <button
-            className="select-board-button"
-              type="button"
-             onClick={() => setSelectedBoard(board)}
-               >
-              View board details
-             </button>
-            </article>
-          ))}
+                      <button
+                        className="ghost-button small-button"
+                        disabled={updatingBoardId === board.id}
+                        type="button"
+                        onClick={cancelEditingBoard}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="board-card-header">
+                      <h3>{board.name}</h3>
+
+                      <div className="board-card-actions">
+                        <button
+                          className="ghost-button small-button"
+                          disabled={isBoardBusy}
+                          type="button"
+                          onClick={() => beginEditingBoard(board)}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          className="danger-button small-button"
+                          disabled={isBoardBusy}
+                          type="button"
+                          onClick={() => void handleDeleteBoard(board)}
+                        >
+                          {deletingBoardId === board.id
+                            ? 'Deleting...'
+                            : 'Delete'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {board.description ? (
+                      <p>{board.description}</p>
+                    ) : (
+                      <p className="muted-text">No description provided.</p>
+                    )}
+
+                    <dl className="board-metadata">
+                      <div>
+                        <dt>Created</dt>
+                        <dd>{formatDateTime(board.createdAt)}</dd>
+                      </div>
+                      <div>
+                        <dt>Updated</dt>
+                        <dd>{formatDateTime(board.updatedAt)}</dd>
+                      </div>
+                    </dl>
+
+                    <button
+                      className="select-board-button"
+                      type="button"
+                      onClick={() => setSelectedBoard(board)}
+                    >
+                      View board details
+                    </button>
+                  </>
+                )}
+              </article>
+            )
+          })}
         </div>
       )}
-        {selectedBoard ? <BoardDetail board={selectedBoard} /> : null}
+
+      {selectedBoard ? <BoardDetail board={selectedBoard} /> : null}
     </section>
   )
 }
