@@ -19,6 +19,7 @@ import io.github.cataclysmspiral.engineeringboard.service.BoardColumnService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
@@ -31,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * These tests focus on the controller layer and mock the service layer.
  * This keeps the tests fast and focused.
  */
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(BoardColumnController.class)
 class BoardColumnControllerTest {
 
