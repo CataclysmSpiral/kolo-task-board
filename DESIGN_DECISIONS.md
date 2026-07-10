@@ -415,11 +415,76 @@ The current authentication milestone does not yet make all board APIs private. E
 The next authentication-related milestones are:
 
 ```text
-Frontend register/login UI
-JWT token handling in frontend API clients
+JWT token handling for protected board API requests
 JWT-protected board APIs
 User-specific boards
 Board ownership and membership access control
 ```
 
 This incremental approach keeps the application working while moving it toward real authenticated collaboration.
+
+## Decision 20: Frontend Register/Login Integration
+
+Frontend register/login integration was added after the backend authentication API was implemented.
+
+The frontend now uses:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+```
+
+The authentication UI is implemented in:
+
+```text
+frontend/src/features/auth/AuthPanel.tsx
+```
+
+The frontend authentication API client is implemented in:
+
+```text
+frontend/src/api/auth.ts
+```
+
+The authentication types are implemented in:
+
+```text
+frontend/src/types/auth.ts
+```
+
+The app stores the authenticated session in `localStorage` so a user remains signed in after refreshing the browser page.
+
+During browser testing, one issue was found: logging out in one browser tab did not immediately update another open tab. The second tab only noticed the logout after a manual refresh.
+
+This was fixed by listening for the browser `storage` event in `App.tsx`. The final behavior is:
+
+```text
+Login in one tab -> other tabs update automatically
+Logout in one tab -> other tabs update automatically
+Refresh page -> auth session is restored from localStorage
+```
+
+Manual browser testing verified:
+
+```text
+Register works
+Login works
+Invalid login shows the backend error message
+Duplicate email registration shows the backend error message
+Logout works
+Refresh keeps the user signed in
+Cross-tab login/logout synchronization works
+Existing board, task, drag-and-drop, and real-time workflows still work after login
+```
+
+This keeps the authentication milestone practical and visible without over-engineering. The frontend now has a working authentication experience, while backend access control remains a separate next milestone.
+
+The current limitation is intentional:
+
+```text
+Board, column, task, and activity APIs are not JWT-protected yet.
+User-specific boards are not implemented yet.
+Board ownership and membership are not implemented yet.
+```
+
+The next step is to connect the authenticated session to protected backend APIs and user-owned board data.

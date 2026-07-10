@@ -10,7 +10,11 @@ The frontend connects to the Spring Boot backend through REST APIs and WebSocket
 
 The frontend provides the browser interface for:
 
-- viewing boards from the backend
+- registering a user account through the backend authentication API
+- logging in through the backend authentication API
+- persisting the auth session in localStorage
+- synchronizing login/logout state across browser tabs
+- viewing boards from the backend after login
 - creating boards
 - editing boards
 - deleting boards
@@ -154,12 +158,15 @@ Current source structure:
 src/
 ├── api/
 │   ├── activity.ts
+│   ├── auth.ts
 │   ├── boards.ts
 │   ├── columns.ts
 │   ├── config.ts
 │   ├── realtimeActivity.ts
 │   └── tasks.ts
 ├── features/
+│   ├── auth/
+│   │   └── AuthPanel.tsx
 │   └── boards/
 │       ├── ActivityFeed.tsx
 │       ├── BoardDetail.tsx
@@ -170,6 +177,7 @@ src/
 │       └── CreateTaskForm.tsx
 ├── types/
 │   ├── activity.ts
+│   ├── auth.ts
 │   ├── board.ts
 │   ├── column.ts
 │   └── task.ts
@@ -177,6 +185,67 @@ src/
 ├── App.tsx
 ├── index.css
 └── main.tsx
+```
+
+---
+
+## Authentication UI
+
+The frontend now includes a register/login interface backed by the Spring Boot authentication API.
+
+Authentication endpoints used by the frontend:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+```
+
+The authentication UI is implemented in:
+
+```text
+src/features/auth/AuthPanel.tsx
+```
+
+The typed authentication API client is implemented in:
+
+```text
+src/api/auth.ts
+```
+
+The authentication types are implemented in:
+
+```text
+src/types/auth.ts
+```
+
+Current frontend authentication behavior:
+
+1. When no auth session exists, the app shows the register/login panel instead of the board list.
+2. A successful registration signs the user in immediately.
+3. A successful login signs the user in.
+4. The signed-in panel shows the user's display name and email.
+5. The auth session is stored in localStorage.
+6. Refreshing the page keeps the user signed in.
+7. Logging out removes the auth session.
+8. Login/logout changes synchronize across browser tabs through the browser storage event.
+
+Manual browser testing verified:
+
+- invalid login shows `Invalid email or password`
+- duplicate registration shows `Email is already registered`
+- registered users can sign in again
+- refresh preserves the auth session
+- logout returns the app to the auth panel
+- cross-tab login/logout updates without manual refresh
+- existing board, task, drag-and-drop, and real-time workflows still work after login
+
+Current scope note:
+
+```text
+Frontend register/login UI is implemented.
+Backend register/login authentication is implemented.
+Board, column, task, and activity APIs are not JWT-protected yet.
+User-specific boards and ownership access control are planned next.
 ```
 
 ---

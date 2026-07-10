@@ -246,7 +246,8 @@ Important current scope note:
 
 ```text
 Backend register/login endpoints are implemented.
-Frontend register/login UI is planned next.
+Frontend register/login UI is implemented.
+The frontend stores the auth session locally and syncs login/logout across browser tabs.
 Existing board, column, task, and activity APIs are not JWT-protected yet.
 User-specific boards and ownership access control are planned next.
 ```
@@ -866,7 +867,6 @@ This keeps the database model separate from the public API structure.
 Planned improvements include:
 
 - JWT bearer token authentication for protected board, column, task, and activity routes
-- frontend integration with the backend register/login endpoints
 - user-specific boards
 - board ownership and access control
 - board membership authorization

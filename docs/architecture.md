@@ -111,15 +111,117 @@ Current frontend responsibilities include:
 - displaying polling request count and last-checked time for synchronization experiments
 - providing a manual refresh button for baseline synchronization comparison
 
-Current frontend structure includes:
+Current frontend source structure includes:
 
 ```text
-frontend/src/api
-frontend/src/features/boards
-frontend/src/types
+frontend/src/
+├── api/
+│   ├── activity.ts
+│   ├── auth.ts
+│   ├── boards.ts
+│   ├── columns.ts
+│   ├── config.ts
+│   ├── realtimeActivity.ts
+│   └── tasks.ts
+├── features/
+│   ├── auth/
+│   │   └── AuthPanel.tsx
+│   └── boards/
+├── types/
+│   ├── activity.ts
+│   ├── auth.ts
+│   ├── board.ts
+│   ├── column.ts
+│   └── task.ts
+├── App.css
+├── App.tsx
+├── index.css
+└── main.tsx
 ```
 
-The frontend currently has typed REST API clients for board, column, task, and activity data, plus a WebSocket/STOMP client for board-specific activity events. The activity feed can run in WebSocket live mode, HTTP polling mode, or manual refresh mode to support synchronization comparison work.
+Current backend main source structure includes:
+
+```text
+backend/src/main/java/io/github/cataclysmspiral/engineeringboard/
+├── TaskboardApplication.java
+├── config/
+│   ├── CorsConfig.java
+│   ├── SecurityConfig.java
+│   └── WebSocketConfig.java
+├── controller/
+│   ├── ActivityEventController.java
+│   ├── AuthController.java
+│   ├── BoardColumnController.java
+│   ├── BoardController.java
+│   ├── HealthController.java
+│   └── TaskController.java
+├── dto/
+│   ├── ActivityEventResponse.java
+│   ├── AuthResponse.java
+│   ├── BoardColumnResponse.java
+│   ├── BoardResponse.java
+│   ├── CreateBoardColumnRequest.java
+│   ├── CreateBoardRequest.java
+│   ├── CreateTaskRequest.java
+│   ├── LoginRequest.java
+│   ├── MoveTaskRequest.java
+│   ├── RegisterRequest.java
+│   ├── TaskResponse.java
+│   ├── UpdateBoardRequest.java
+│   ├── UpdateTaskRequest.java
+│   └── UserAccountResponse.java
+├── error/
+│   ├── ApiErrorResponse.java
+│   ├── AuthenticationFailedException.java
+│   ├── GlobalExceptionHandler.java
+│   ├── ResourceConflictException.java
+│   └── ResourceNotFoundException.java
+├── model/
+│   ├── ActivityEvent.java
+│   ├── Board.java
+│   ├── BoardColumn.java
+│   ├── Task.java
+│   └── UserAccount.java
+├── repository/
+│   ├── ActivityEventRepository.java
+│   ├── BoardColumnRepository.java
+│   ├── BoardRepository.java
+│   ├── TaskRepository.java
+│   └── UserAccountRepository.java
+└── service/
+    ├── ActivityEventBroadcaster.java
+    ├── ActivityEventService.java
+    ├── AuthService.java
+    ├── BoardColumnService.java
+    ├── BoardService.java
+    ├── JwtService.java
+    └── TaskService.java
+```
+
+Current backend test source structure includes:
+
+```text
+backend/src/test/java/io/github/cataclysmspiral/engineeringboard/
+├── TaskboardApplicationTests.java
+├── controller/
+│   ├── ActivityEventControllerTest.java
+│   ├── AuthControllerTest.java
+│   ├── BoardColumnControllerTest.java
+│   ├── BoardControllerTest.java
+│   ├── HealthControllerTest.java
+│   └── TaskControllerTest.java
+└── service/
+    ├── ActivityEventBroadcasterTest.java
+    ├── ActivityEventServiceTest.java
+    ├── AuthServiceTest.java
+    ├── BoardColumnServiceTest.java
+    ├── BoardServiceTest.java
+    └── TaskServiceTest.java
+```
+
+The frontend currently has typed REST API clients for authentication, board, column, task, and activity data, plus a WebSocket/STOMP client for board-specific activity events. The activity feed can run in WebSocket live mode, HTTP polling mode, or manual refresh mode to support synchronization comparison work.
+
+The backend keeps controllers, DTOs, errors, entities, repositories, services, configuration, and tests separated by responsibility.
 
 The first frontend API integration focused on board data. The next completed integrations added selected board details, column loading, browser-based column creation, task loading, browser-based task creation, browser-based task movement, and board-specific activity feed display.
 
@@ -484,7 +586,7 @@ During browser-based task movement testing, the backend returned HTTP 500 after 
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next architecture milestones are connecting frontend register/login to the backend authentication API, adding user-specific boards, protecting board APIs with JWT access control, improving board ownership and membership, and continuing frontend/backend hardening.
+The next architecture milestones are adding user-specific boards, protecting board APIs with JWT access control, improving board ownership and membership, and continuing frontend/backend hardening.
 
 # Security Foundation
 
@@ -519,9 +621,11 @@ Current security scope:
 
 ```text
 Backend register/login endpoints are implemented.
+Frontend register/login UI is implemented.
 JWT tokens are issued after successful authentication.
+The frontend persists the auth session in localStorage.
+Login/logout state synchronizes across browser tabs.
 Existing board, column, task, and activity APIs are still public.
-Frontend register/login UI is planned next.
 User-specific boards and API access control are planned next.
 ```
 
@@ -545,6 +649,8 @@ User-owned boards
     v
 Board ownership, membership, and access control
 ```
+
+Backend register/login and frontend register/login integration are now implemented. The next step is connecting the authenticated session to protected board APIs and user-owned board data.
 
 This approach avoids breaking the existing working application while moving the project toward authenticated collaboration incrementally.
 
@@ -1237,6 +1343,9 @@ Implemented:
 - Docker documentation
 - WebSocket design documentation
 - React TypeScript frontend app shell
+- frontend register/login authentication UI
+- frontend auth session persistence with localStorage
+- cross-tab login/logout synchronization through browser storage events
 - frontend board listing through REST API
 - frontend board creation through REST API
 - frontend board detail selection
@@ -1281,7 +1390,6 @@ Implemented:
 
 Planned:
 
-- frontend register/login authentication UI
 - JWT-protected board, column, task, and activity APIs
 - user-specific boards
 - board ownership and access control

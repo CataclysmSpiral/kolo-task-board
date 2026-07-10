@@ -58,7 +58,10 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Spring Security and JWT authentication foundation
 - Backend user registration through the REST API
 - Backend user login through the REST API
+- Frontend register/login authentication UI
 - JWT bearer token generation for successful register/login
+- Frontend auth session persistence with localStorage
+- Cross-tab login/logout synchronization for auth session changes
 - BCrypt password hashing for registered accounts
 - Structured authentication error responses for invalid credentials and duplicate emails
 - Environment-based database configuration
@@ -69,7 +72,6 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 
 ## Planned Features
 
-- Frontend register/login authentication UI
 - JWT-protected API routes
 - User-specific boards
 - Board ownership and access control
@@ -141,7 +143,7 @@ The backend foundation is implemented and tested.
 
 The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, backend register/login authentication, JWT bearer token generation, BCrypt password hashing, persisted user accounts, activity event history, board creation, board editing, board deletion, task creation, task editing, task deletion, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
 
-The React TypeScript frontend is implemented and currently connects to the backend board, column, task, activity, and WebSocket APIs. The frontend displays boards from PostgreSQL, allows new boards to be created from the browser, allows boards to be edited and deleted from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, allows new tasks to be created from the browser, allows tasks to be edited and deleted from the browser, allows tasks to be moved between columns from the browser using both a dropdown fallback and drag-and-drop with viewport auto-scroll, displays board-specific activity history, receives real-time board activity updates through WebSocket subscriptions, refreshes the board list after board creation, editing, and deletion events, shows clear real-time connection states during live, reconnecting, offline, and error scenarios, and includes optional HTTP polling and manual refresh modes with request-count and last-checked metrics for synchronization comparison.
+The React TypeScript frontend is implemented and currently connects to the backend authentication, board, column, task, activity, and WebSocket APIs. The frontend provides register/login UI, persists the auth session in localStorage, synchronizes login/logout across browser tabs, displays boards from PostgreSQL after login, allows new boards to be created from the browser, allows boards to be edited and deleted from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, allows new tasks to be created from the browser, allows tasks to be edited and deleted from the browser, allows tasks to be moved between columns from the browser using both a dropdown fallback and drag-and-drop with viewport auto-scroll, displays board-specific activity history, receives real-time board activity updates through WebSocket subscriptions, refreshes the board list after board creation, editing, and deletion events, shows clear real-time connection states during live, reconnecting, offline, and error scenarios, and includes optional HTTP polling and manual refresh modes with request-count and last-checked metrics for synchronization comparison.
 
 Current frontend-backend flow:
 
@@ -153,4 +155,4 @@ React frontend
 
 The research part of the project is also complete for the current scope. The project includes a research plan, experiment plan, experiment results, final synchronization research report, and screenshot evidence for manual refresh, HTTP polling, WebSocket live updates, and WebSocket reconnect behavior.
 
-The next coding milestones are connecting frontend register/login to the backend authentication API, adding user-specific boards, protecting board APIs with JWT access control, improving board ownership and membership, and continuing frontend/backend hardening.
+The next coding milestones are adding user-specific boards, protecting board APIs with JWT access control, improving board ownership and membership, and continuing frontend/backend hardening.
