@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './config'
+import { authenticatedFetch } from './authenticatedFetch'
 import type {
   CreateTaskRequest,
   MoveTaskRequest,
@@ -7,7 +8,7 @@ import type {
 } from '../types/task'
 
 export async function getColumnTasks(columnId: number): Promise<Task[]> {
-  const response = await fetch(`${API_BASE_URL}/api/columns/${columnId}/tasks`)
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/columns/${columnId}/tasks`)
 
   if (!response.ok) {
     throw new Error(`Failed to fetch column tasks. Status: ${response.status}`)
@@ -20,7 +21,7 @@ export async function createTask(
   columnId: number,
   request: CreateTaskRequest,
 ): Promise<Task> {
-  const response = await fetch(`${API_BASE_URL}/api/columns/${columnId}/tasks`, {
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/columns/${columnId}/tasks`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -39,7 +40,7 @@ export async function updateTask(
   taskId: number,
   request: UpdateTaskRequest,
 ): Promise<Task> {
-  const response = await fetch(`${API_BASE_URL}/api/tasks/${taskId}`, {
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/tasks/${taskId}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -58,7 +59,7 @@ export async function moveTask(
   taskId: number,
   request: MoveTaskRequest,
 ): Promise<Task> {
-  const response = await fetch(`${API_BASE_URL}/api/tasks/${taskId}/move`, {
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/tasks/${taskId}/move`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -74,7 +75,7 @@ export async function moveTask(
 }
 
 export async function deleteTask(taskId: number): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/tasks/${taskId}`, {
+  const response = await authenticatedFetch(`${API_BASE_URL}/api/tasks/${taskId}`, {
     method: 'DELETE',
   })
 

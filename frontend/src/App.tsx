@@ -1,29 +1,16 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import {
+  AUTH_SESSION_STORAGE_KEY,
+  getStoredAuthSession,
+} from './api/authenticatedFetch'
 import { AuthPanel } from './features/auth/AuthPanel'
 import { BoardList } from './features/boards/BoardList'
 import type { AuthSession } from './types/auth'
 
-const AUTH_SESSION_STORAGE_KEY = 'engineering-board-auth-session'
-
-function loadStoredAuthSession(): AuthSession | null {
-  const storedSession = window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)
-
-  if (!storedSession) {
-    return null
-  }
-
-  try {
-    return JSON.parse(storedSession) as AuthSession
-  } catch {
-    window.localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
-    return null
-  }
-}
-
 function App() {
   const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
-    loadStoredAuthSession(),
+    getStoredAuthSession(),
   )
 
   useEffect(() => {
