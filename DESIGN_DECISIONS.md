@@ -322,9 +322,9 @@ BCrypt password encoder
 stateless security filter chain baseline
 ```
 
-The first security milestone intentionally keeps existing API routes public while authentication endpoints and user-owned board behavior are introduced incrementally. This avoids breaking the existing working application while preparing the project for register/login endpoints, JWT bearer tokens, user-owned boards, and board access control.
+The first security milestone intentionally kept existing API routes public while authentication endpoints and user-owned board behavior were introduced incrementally. This avoided breaking the existing working application while preparing the project for register/login endpoints, JWT bearer tokens, user-owned boards, and board access control.
 
-Controller tests that focus on controller behavior disable security filters with `@AutoConfigureMockMvc(addFilters = false)`. Security-specific behavior will be tested separately when authentication endpoints and protected routes are added.
+Controller tests that focus on controller behavior disable security filters with `@AutoConfigureMockMvc(addFilters = false)`. Security-specific behavior will continue to be tested separately as protected routes and access-control rules are added.
 
 This approach keeps the authentication work middle-high in quality without over-engineering enterprise-level security too early.
 
@@ -357,3 +357,69 @@ BOARD_DELETED -> remove board immediately using event.boardId
 ```
 
 This keeps REST as the source of truth for normal persisted state while using WebSocket events to make cross-tab collaboration feel immediate.
+
+## Decision 19: Backend Register/Login Authentication
+
+Backend register/login authentication was added as the next step after the Spring Security and JWT foundation.
+
+The backend now supports:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+```
+
+The authentication design intentionally stays practical and middle-high in scope.
+
+Users register with:
+
+```text
+displayName
+email
+password
+```
+
+Email was chosen as the login identity because it is familiar, easy to validate, and suitable for a portfolio-level collaborative board.
+
+The persistence entity is named `UserAccount` instead of `User`. This avoids confusion with Spring Security's own user classes and avoids possible ambiguity with database naming.
+
+Passwords are hashed with BCrypt before being stored. Plain-text passwords are never persisted and are never returned by API responses.
+
+Successful registration and login return an `AuthResponse` containing:
+
+```text
+JWT bearer token
+token type
+safe user account response
+```
+
+The safe user response intentionally excludes the password hash.
+
+The backend also now returns structured authentication-related errors:
+
+```text
+401 Unauthorized -> invalid login credentials
+409 Conflict -> duplicate registration email
+```
+
+The login failure message is intentionally generic:
+
+```text
+Invalid email or password
+```
+
+This avoids revealing whether the email address or password was incorrect.
+
+The current authentication milestone does not yet make all board APIs private. Existing board, column, task, and activity routes remain public until the next access-control milestone.
+
+The next authentication-related milestones are:
+
+```text
+Frontend register/login UI
+JWT token handling in frontend API clients
+JWT-protected board APIs
+User-specific boards
+Board ownership and membership access control
+```
+
+This incremental approach keeps the application working while moving it toward real authenticated collaboration.

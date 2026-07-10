@@ -390,7 +390,7 @@ The experiment is performed locally, not in a deployed production environment.
 
 Known limitations:
 
-- no authentication yet
+- backend register/login authentication exists, but the synchronization experiment was performed before authenticated multi-user board access was added
 - no board membership authorization yet
 - no external production-grade WebSocket message broker yet
 - timing measurements may be approximate

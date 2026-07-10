@@ -4,7 +4,7 @@
 
 The Real-Time Collaborative Engineering Board uses a full-stack architecture.
 
-The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, board creation, board editing, board deletion, task creation, task editing, task deletion, task movement, activity event history, Spring Security/JWT authentication foundation, backend WebSocket/STOMP broadcasting, and a React TypeScript frontend that supports board, column, task, activity-feed, and real-time activity workflows through the backend API.
+The current implementation includes a tested Spring Boot backend with PostgreSQL persistence, REST APIs, backend register/login authentication, JWT bearer token generation, BCrypt password hashing, persisted user accounts, board creation, board editing, board deletion, task creation, task editing, task deletion, task movement, activity event history, Spring Security/JWT authentication foundation, backend WebSocket/STOMP broadcasting, and a React TypeScript frontend that supports board, column, task, activity-feed, and real-time activity workflows through the backend API.
 
 The system is organized around three main parts:
 
@@ -484,21 +484,46 @@ During browser-based task movement testing, the backend returned HTTP 500 after 
 
 The fix was to make task creation and task movement service methods transactional with `@Transactional`, keeping the persistence context available during the full service operation.
 
-The next architecture milestones are implementing register/login authentication, adding user-specific boards, improving board ownership and access control, and continuing frontend/backend hardening.
+The next architecture milestones are connecting frontend register/login to the backend authentication API, adding user-specific boards, protecting board APIs with JWT access control, improving board ownership and membership, and continuing frontend/backend hardening.
 
 # Security Foundation
 
-The backend now includes a Spring Security and JWT authentication foundation.
+The backend includes a Spring Security and JWT authentication foundation, and backend register/login authentication is now implemented.
 
-Implemented security foundation:
+Implemented security features:
 
 - `spring-boot-starter-security`
 - JJWT dependencies
 - BCrypt password encoder bean
 - stateless security filter chain baseline
-- controller test isolation from security filters where tests are focused on controller behavior
+- persisted `UserAccount` entity
+- `UserAccountRepository`
+- `AuthController`
+- `AuthService`
+- `JwtService`
+- backend user registration endpoint
+- backend user login endpoint
+- JWT bearer token generation after successful register/login
+- structured HTTP 401 responses for invalid login credentials
+- structured HTTP 409 responses for duplicate registration emails
+- controller and service tests for authentication behavior
 
-The current security milestone intentionally keeps existing API routes public while authentication endpoints and user-owned board behavior are introduced incrementally.
+Current authentication endpoints:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+```
+
+Current security scope:
+
+```text
+Backend register/login endpoints are implemented.
+JWT tokens are issued after successful authentication.
+Existing board, column, task, and activity APIs are still public.
+Frontend register/login UI is planned next.
+User-specific boards and API access control are planned next.
+```
 
 Current security direction:
 
@@ -506,19 +531,22 @@ Current security direction:
 Spring Security foundation
     |
     v
-Register and login endpoints
+Backend register and login endpoints
     |
     v
-JWT bearer token authentication
+Frontend register/login integration
+    |
+    v
+JWT-protected API routes
     |
     v
 User-owned boards
     |
     v
-Board ownership and access control
+Board ownership, membership, and access control
 ```
 
-This approach avoids breaking the existing working application while preparing the backend for authenticated collaboration.
+This approach avoids breaking the existing working application while moving the project toward authenticated collaboration incrementally.
 
 ---
 
@@ -541,6 +569,7 @@ The controller layer receives HTTP requests and returns API responses.
 Current controllers:
 
 - HealthController
+- AuthController
 - BoardController
 - BoardColumnController
 - TaskController
@@ -568,6 +597,8 @@ Current error-handling classes:
 
 - ApiErrorResponse
 - ResourceNotFoundException
+- AuthenticationFailedException
+- ResourceConflictException
 - GlobalExceptionHandler
 
 The structured error response format includes:
@@ -601,6 +632,8 @@ The DTO layer separates API input/output from database entities.
 
 Current request DTOs:
 
+- RegisterRequest
+- LoginRequest
 - CreateBoardRequest
 - UpdateBoardRequest
 - CreateBoardColumnRequest
@@ -610,6 +643,8 @@ Current request DTOs:
 
 Current response DTOs:
 
+- AuthResponse
+- UserAccountResponse
 - BoardResponse
 - BoardColumnResponse
 - TaskResponse
@@ -632,6 +667,8 @@ The service layer contains business logic.
 
 Current services:
 
+- AuthService
+- JwtService
 - BoardService
 - BoardColumnService
 - TaskService
@@ -680,6 +717,7 @@ The repository layer handles database access through Spring Data JPA.
 
 Current repositories:
 
+- UserAccountRepository
 - BoardRepository
 - BoardColumnRepository
 - TaskRepository
@@ -711,6 +749,7 @@ The model layer contains JPA entities that map to PostgreSQL tables.
 
 Current entities:
 
+- UserAccount
 - Board
 - BoardColumn
 - Task
@@ -1178,7 +1217,11 @@ Implemented:
 - task update and delete activity events
 - CORS configuration for local frontend integration
 - Spring Security and JWT foundation
-- BCrypt password hashing foundation
+- BCrypt password hashing for registered accounts
+- backend register/login authentication API
+- persisted user accounts
+- JWT bearer token generation after successful authentication
+- structured authentication and duplicate-email error responses
 - board editing API
 - board deletion API
 - board update and delete activity events
@@ -1238,8 +1281,10 @@ Implemented:
 
 Planned:
 
-- authentication and authorization
+- frontend register/login authentication UI
+- JWT-protected board, column, task, and activity APIs
 - user-specific boards
 - board ownership and access control
+- board membership support
 - full-stack Docker setup
 - architecture diagrams

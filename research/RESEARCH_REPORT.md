@@ -456,7 +456,7 @@ This experiment was performed in a local development environment.
 
 Known limitations:
 
-- no authentication yet
+- backend register/login authentication exists, but the synchronization experiment was performed before authenticated multi-user board access was added
 - no board membership authorization yet
 - no production-grade external message broker yet
 - timing measurements are approximate
@@ -484,7 +484,8 @@ Therefore, the project should continue to use REST APIs for persisted board stat
 
 Future improvements include:
 
-- adding authentication and authorization
+- connecting frontend register/login to the backend authentication API
+- adding JWT-protected API access control
 - adding user-specific boards
 - adding board membership checks for WebSocket subscriptions
 - testing synchronization behavior in a deployed environment

@@ -293,7 +293,7 @@ The experiment will be performed in a local development environment, not a produ
 
 Current known limitations:
 
-- no authentication yet
+- backend register/login authentication exists, but the synchronization experiment did not test authenticated multi-user sessions
 - no board membership authorization yet
 - no production-grade external message broker yet
 - formal measurements were recorded in the local development environment

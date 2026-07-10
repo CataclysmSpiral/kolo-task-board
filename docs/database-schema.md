@@ -6,14 +6,17 @@ This document describes the database schema for the Real-Time Collaborative Engi
 
 The backend uses PostgreSQL as the relational database.
 
-The current schema is based on four main tables:
+The current schema is based on five main tables:
 
+- user_accounts
 - boards
 - board_columns
 - tasks
 - activity_events
 
-These tables support the core task board structure:
+These tables support authentication and the core task board structure:
+
+    UserAccount
 
     Board
       └── BoardColumn
@@ -27,6 +30,8 @@ The activity_events table records important actions that happen in the system, s
 
 ## High-Level Relationship Model
 
+    user_accounts
+
     boards
       └── board_columns
             └── tasks
@@ -38,11 +43,52 @@ The activity_events table records important actions that happen in the system, s
 
 ## Relationship Summary
 
+- One user account represents one registered application user.
+- User accounts currently support backend register/login authentication.
 - One board can have many board columns.
 - One board column belongs to one board.
 - One board column can have many tasks.
 - One task belongs to one board column.
 - One activity event may reference a board, column, task, or a combination of them.
+- Board ownership and board membership relationships are planned next.
+
+---
+
+# Table: user_accounts
+
+The user_accounts table stores registered application users.
+
+Example users:
+
+- Portfolio Student
+- Engineering Board User
+
+## Columns
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| id | BIGSERIAL / Long | No | Primary key |
+| display_name | VARCHAR(120) | No | Human-readable user display name |
+| email | VARCHAR(254) | No | Unique email address used for login |
+| password_hash | VARCHAR(100) | No | BCrypt password hash |
+| created_at | TIMESTAMP | No | When the user account was created |
+| updated_at | TIMESTAMP | No | When the user account was last updated |
+
+## Java Entity
+
+    UserAccount.java
+
+## Important Design Decisions
+
+The entity is named UserAccount instead of User to avoid confusion with Spring Security's own User type and possible SQL naming ambiguity.
+
+The email field is unique because it is used as the login identity.
+
+Emails are normalized by the authentication service before registration and login lookup.
+
+The password_hash field stores a BCrypt hash. Plain-text passwords are never stored or returned by the API.
+
+The current authentication milestone stores users independently. Board ownership and membership relationships are planned next.
 
 ---
 
@@ -455,14 +501,14 @@ This configuration makes the backend easier to run in different environments, in
 Planned database improvements include:
 
 - controlled schema migrations using Flyway or Liquibase
-- user table for authentication
-- board ownership and membership tables
+- board owner relationship connected to user_accounts
+- board membership table for shared boards
 - task priority field
 - task category field
 - task blocked status
 - stronger constraints for ordering
-- indexes for frequently queried columns
-- improved activity event metadata
+- indexes for frequently queried columns, including user-owned board lookup
+- improved activity event metadata, possibly including actor/user information
 - possible optimistic locking for concurrent updates
 
 ---
@@ -481,4 +527,4 @@ This database schema demonstrates:
 - separation between domain entities and API DTOs
 - preparation for real-time collaboration and concurrency handling
 
-The schema is intentionally designed to support future features such as authentication, WebSocket updates, and research-based synchronization experiments.
+The schema now supports backend authentication through persisted user accounts and remains intentionally designed for future features such as user-owned boards, board membership, WebSocket updates, and research-based synchronization experiments.

@@ -7,6 +7,9 @@ This document describes the REST API for the Real-Time Collaborative Engineering
 The backend currently supports:
 
 - Health checking
+- Backend user registration
+- Backend user login
+- JWT bearer token generation after successful authentication
 - Board management
 - Board editing
 - Board deletion
@@ -133,7 +136,7 @@ This confirms that the board, board editing, board deletion, column, task creati
 
 ## Error Response Format
 
-The API returns structured JSON error responses for not-found resources.
+The API returns structured JSON error responses for not-found resources, authentication failures, duplicate-resource conflicts, and validation errors.
 
 Example HTTP 404 response:
 
@@ -155,6 +158,11 @@ Current structured not-found responses are used by:
 - PATCH /api/tasks/{taskId}
 - PATCH /api/tasks/{taskId}/move
 - DELETE /api/tasks/{taskId}
+
+Current structured authentication and conflict responses are used by:
+
+- POST /api/auth/login
+- POST /api/auth/register
 
 The error response fields are:
 
@@ -185,6 +193,30 @@ Each key is the invalid field name.
 
 Each value is the validation message for that field.
 
+Invalid login credentials return a structured HTTP 401 response.
+
+Example HTTP 401 response:
+
+    {
+      "status": 401,
+      "error": "Unauthorized",
+      "message": "Invalid email or password",
+      "path": "/api/auth/login",
+      "timestamp": "2026-07-10T15:30:00Z"
+    }
+
+Duplicate registration attempts return a structured HTTP 409 response.
+
+Example HTTP 409 response:
+
+    {
+      "status": 409,
+      "error": "Conflict",
+      "message": "Email is already registered",
+      "path": "/api/auth/register",
+      "timestamp": "2026-07-10T15:31:00Z"
+    }
+
 # Health API
 
 ## GET /api/health
@@ -201,6 +233,113 @@ Example response:
       "status": "UP",
       "service": "taskboard-backend"
     }
+
+---
+
+# Authentication API
+
+The backend now supports register and login endpoints.
+
+These endpoints are implemented in the backend and return JWT bearer tokens after successful authentication.
+
+Important current scope note:
+
+```text
+Backend register/login endpoints are implemented.
+Frontend register/login UI is planned next.
+Existing board, column, task, and activity APIs are not JWT-protected yet.
+User-specific boards and ownership access control are planned next.
+```
+
+---
+
+## POST /api/auth/register
+
+Registers a new user account.
+
+Example request:
+
+    curl -i -X POST http://localhost:8080/api/auth/register \
+      -H "Content-Type: application/json" \
+      -d '{"displayName":"Portfolio Student","email":"student@example.com","password":"strong-password"}'
+
+Request body:
+
+    {
+      "displayName": "Portfolio Student",
+      "email": "student@example.com",
+      "password": "strong-password"
+    }
+
+Successful response:
+
+    {
+      "token": "eyJhbGciOiJIUzI1NiJ9...",
+      "tokenType": "Bearer",
+      "user": {
+        "id": 1,
+        "displayName": "Portfolio Student",
+        "email": "student@example.com",
+        "createdAt": "2026-07-10T10:00:00Z",
+        "updatedAt": "2026-07-10T10:00:00Z"
+      }
+    }
+
+Registration behavior:
+
+- The submitted email is normalized before being stored.
+- The password is hashed with BCrypt before being stored.
+- Plain-text passwords are never returned by the API.
+- The response includes safe user information only.
+- The response includes a JWT bearer token.
+
+If the email is already registered, the API returns:
+
+    HTTP/1.1 409 Conflict
+
+---
+
+## POST /api/auth/login
+
+Authenticates an existing user account.
+
+Example request:
+
+    curl -i -X POST http://localhost:8080/api/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{"email":"student@example.com","password":"strong-password"}'
+
+Request body:
+
+    {
+      "email": "student@example.com",
+      "password": "strong-password"
+    }
+
+Successful response:
+
+    {
+      "token": "eyJhbGciOiJIUzI1NiJ9...",
+      "tokenType": "Bearer",
+      "user": {
+        "id": 1,
+        "displayName": "Portfolio Student",
+        "email": "student@example.com",
+        "createdAt": "2026-07-10T10:00:00Z",
+        "updatedAt": "2026-07-10T10:00:00Z"
+      }
+    }
+
+Login behavior:
+
+- The submitted email is normalized before lookup.
+- The submitted password is compared against the stored BCrypt hash.
+- The API returns a generic login failure message so it does not reveal whether the email or password was incorrect.
+- The response includes a JWT bearer token after successful authentication.
+
+If credentials are invalid, the API returns:
+
+    HTTP/1.1 401 Unauthorized
 
 ---
 
@@ -703,6 +842,10 @@ The backend uses DTOs instead of exposing database entities directly.
 
 Current DTO examples:
 
+- RegisterRequest
+- LoginRequest
+- AuthResponse
+- UserAccountResponse
 - CreateBoardRequest
 - BoardResponse
 - UpdateBoardRequest
@@ -722,8 +865,8 @@ This keeps the database model separate from the public API structure.
 
 Planned improvements include:
 
-- register and login authentication endpoints
-- JWT bearer token authentication for protected API routes
+- JWT bearer token authentication for protected board, column, task, and activity routes
+- frontend integration with the backend register/login endpoints
 - user-specific boards
 - board ownership and access control
 - board membership authorization
