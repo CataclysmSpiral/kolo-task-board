@@ -1,6 +1,7 @@
 package io.github.cataclysmspiral.engineeringboard.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -30,4 +31,28 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
      * @return tasks belonging to the column, sorted by position
      */
     List<Task> findByColumnIdOrderByPositionAsc(Long columnId);
+
+    /**
+     * Finds tasks only when their column's board belongs to the owner.
+     *
+     * @param columnId column ID
+     * @param ownerId authenticated owner's user-account ID
+     * @return owned tasks ordered from top to bottom
+     */
+    List<Task> findByColumnIdAndColumnBoardOwnerIdOrderByPositionAsc(
+            Long columnId,
+            Long ownerId
+    );
+
+    /**
+     * Finds one task only when its board belongs to the specified owner.
+     *
+     * @param id task ID
+     * @param ownerId authenticated owner's user-account ID
+     * @return owned task, or empty when missing or inaccessible
+     */
+    Optional<Task> findByIdAndColumnBoardOwnerId(
+            Long id,
+            Long ownerId
+    );
 }

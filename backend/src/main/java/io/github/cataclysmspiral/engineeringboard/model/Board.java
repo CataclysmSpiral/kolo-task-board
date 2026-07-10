@@ -4,15 +4,22 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /**
  * Board represents the top-level container in the task board system.
+ *
+ * Every board belongs to one registered user account. The owner relationship
+ * provides the foundation for user-specific board lists and backend access
+ * control.
  *
  * Example:
  * A board named "Saxion Portfolio Plan" can contain multiple columns such as
@@ -25,6 +32,15 @@ public class Board {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Registered user account that owns this board.
+     *
+     * Many boards can belong to one user account.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private UserAccount owner;
 
     /**
      * The human-readable name of the board.
@@ -56,7 +72,15 @@ public class Board {
         // Required by JPA.
     }
 
-    public Board(String name, String description) {
+    /**
+     * Creates a board owned by a registered user account.
+     *
+     * @param owner registered user who owns the board
+     * @param name board name
+     * @param description optional board description
+     */
+    public Board(UserAccount owner, String name, String description) {
+        this.owner = owner;
         this.name = name;
         this.description = description;
     }
@@ -75,6 +99,14 @@ public class Board {
 
     public Long getId() {
         return id;
+    }
+
+    public UserAccount getOwner() {
+        return owner;
+    }
+
+    public void setOwner(UserAccount owner) {
+        this.owner = owner;
     }
 
     public String getName() {

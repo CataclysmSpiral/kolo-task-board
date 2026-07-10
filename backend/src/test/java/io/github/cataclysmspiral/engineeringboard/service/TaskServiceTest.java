@@ -11,9 +11,11 @@ import java.util.Optional;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 import io.github.cataclysmspiral.engineeringboard.model.Task;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -38,8 +40,16 @@ class TaskServiceTest {
     @Mock
     private ActivityEventService activityEventService;
 
+    @Mock
+    private CurrentUserService currentUserService;
+
     @InjectMocks
     private TaskService taskService;
+
+    @BeforeEach
+    void configureAuthenticatedUser() {
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+    }
 
     /**
      * Verifies that getTasksForColumn returns tasks ordered by position.
@@ -52,7 +62,7 @@ class TaskServiceTest {
         Task firstTask = createTask(column, 100L, "Create backend API", 0);
         Task secondTask = createTask(column, 101L, "Write backend tests", 1);
 
-        when(taskRepository.findByColumnIdOrderByPositionAsc(10L))
+        when(taskRepository.findByColumnIdAndColumnBoardOwnerIdOrderByPositionAsc(10L, 1L))
                 .thenReturn(List.of(firstTask, secondTask));
 
         List<Task> result = taskService.getTasksForColumn(10L);
@@ -71,7 +81,7 @@ class TaskServiceTest {
         BoardColumn column = createColumn(board, 10L, "To Do", 0);
         Task savedTask = createTask(column, 100L, "Create backend API", 0);
 
-        when(boardColumnRepository.findById(10L)).thenReturn(Optional.of(column));
+        when(boardColumnRepository.findByIdAndBoardOwnerId(10L, 1L)).thenReturn(Optional.of(column));
         when(taskRepository.save(org.mockito.ArgumentMatchers.any(Task.class)))
                 .thenReturn(savedTask);
 
@@ -101,7 +111,7 @@ class TaskServiceTest {
      */
     @Test
     void createTaskShouldReturnEmptyWhenColumnDoesNotExist() {
-        when(boardColumnRepository.findById(999L)).thenReturn(Optional.empty());
+        when(boardColumnRepository.findByIdAndBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
 
         Optional<Task> result = taskService.createTask(
                 999L,
@@ -126,8 +136,8 @@ class TaskServiceTest {
         Task existingTask = createTask(originalColumn, 100L, "Create backend API", 0);
         Task movedTask = createTask(targetColumn, 100L, "Create backend API", 0);
 
-        when(taskRepository.findById(100L)).thenReturn(Optional.of(existingTask));
-        when(boardColumnRepository.findById(20L)).thenReturn(Optional.of(targetColumn));
+        when(taskRepository.findByIdAndColumnBoardOwnerId(100L, 1L)).thenReturn(Optional.of(existingTask));
+        when(boardColumnRepository.findByIdAndBoardOwnerId(20L, 1L)).thenReturn(Optional.of(targetColumn));
         when(taskRepository.save(existingTask)).thenReturn(movedTask);
 
         Optional<Task> result = taskService.moveTask(
@@ -155,8 +165,8 @@ class TaskServiceTest {
      */
     @Test
     void moveTaskShouldReturnEmptyWhenTaskDoesNotExist() {
-        when(taskRepository.findById(999L)).thenReturn(Optional.empty());
-        when(boardColumnRepository.findById(20L)).thenReturn(Optional.of(createColumn(createBoard(), 20L, "In Progress", 1)));
+        when(taskRepository.findByIdAndColumnBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
+        when(boardColumnRepository.findByIdAndBoardOwnerId(20L, 1L)).thenReturn(Optional.of(createColumn(createBoard(), 20L, "In Progress", 1)));
 
         Optional<Task> result = taskService.moveTask(
                 999L,
@@ -176,7 +186,7 @@ class TaskServiceTest {
         BoardColumn column = createColumn(board, 10L, "To Do", 0);
         Task existingTask = createTask(column, 100L, "Create backend API", 0);
 
-        when(taskRepository.findById(100L)).thenReturn(Optional.of(existingTask));
+        when(taskRepository.findByIdAndColumnBoardOwnerId(100L, 1L)).thenReturn(Optional.of(existingTask));
         when(taskRepository.save(existingTask)).thenReturn(existingTask);
 
         Optional<Task> result = taskService.updateTask(
@@ -205,7 +215,7 @@ class TaskServiceTest {
      */
     @Test
     void updateTaskShouldReturnEmptyWhenTaskDoesNotExist() {
-        when(taskRepository.findById(999L)).thenReturn(Optional.empty());
+        when(taskRepository.findByIdAndColumnBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
 
         Optional<Task> result = taskService.updateTask(
                 999L,
@@ -225,7 +235,7 @@ class TaskServiceTest {
         BoardColumn column = createColumn(board, 10L, "To Do", 0);
         Task existingTask = createTask(column, 100L, "Create backend API", 0);
 
-        when(taskRepository.findById(100L)).thenReturn(Optional.of(existingTask));
+        when(taskRepository.findByIdAndColumnBoardOwnerId(100L, 1L)).thenReturn(Optional.of(existingTask));
 
         boolean result = taskService.deleteTask(100L);
 
@@ -247,7 +257,7 @@ class TaskServiceTest {
      */
     @Test
     void deleteTaskShouldReturnFalseWhenTaskDoesNotExist() {
-        when(taskRepository.findById(999L)).thenReturn(Optional.empty());
+        when(taskRepository.findByIdAndColumnBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
 
         boolean result = taskService.deleteTask(999L);
 
@@ -255,14 +265,31 @@ class TaskServiceTest {
     }
 
     private Board createBoard() {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
         Board board = new Board(
+                owner,
                 "Engineering Workflow Board",
                 "A board for managing software engineering tasks"
         );
 
         ReflectionTestUtils.setField(board, "id", 1L);
-        ReflectionTestUtils.setField(board, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
-        ReflectionTestUtils.setField(board, "updatedAt", Instant.parse("2026-07-02T10:00:00Z"));
+        ReflectionTestUtils.setField(
+                board,
+                "createdAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
+        ReflectionTestUtils.setField(
+                board,
+                "updatedAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
 
         return board;
     }

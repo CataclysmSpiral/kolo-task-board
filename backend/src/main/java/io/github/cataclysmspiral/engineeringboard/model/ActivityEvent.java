@@ -4,9 +4,12 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
@@ -33,6 +36,16 @@ public class ActivityEvent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Registered user account that owns this activity event.
+     *
+     * Activity ownership is stored directly so event history remains available
+     * even after the related board is deleted.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private UserAccount owner;
 
     /**
      * The type of event that happened.
@@ -81,13 +94,25 @@ public class ActivityEvent {
         // Required by JPA.
     }
 
+    /**
+     * Creates an activity event owned by a registered user account.
+     *
+     * @param owner authenticated user who owns the event
+     * @param eventType event type
+     * @param message human-readable event description
+     * @param boardId optional related board ID
+     * @param columnId optional related column ID
+     * @param taskId optional related task ID
+     */
     public ActivityEvent(
+            UserAccount owner,
             String eventType,
             String message,
             Long boardId,
             Long columnId,
             Long taskId
     ) {
+        this.owner = owner;
         this.eventType = eventType;
         this.message = message;
         this.boardId = boardId;
@@ -102,6 +127,10 @@ public class ActivityEvent {
 
     public Long getId() {
         return id;
+    }
+
+    public UserAccount getOwner() {
+        return owner;
     }
 
     public String getEventType() {

@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 import io.github.cataclysmspiral.engineeringboard.model.Task;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.service.TaskService;
 
 import org.junit.jupiter.api.Test;
@@ -323,14 +324,31 @@ class TaskControllerTest {
     }
 
     private Board createBoard() {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
         Board board = new Board(
+                owner,
                 "Engineering Workflow Board",
                 "A board for managing software engineering tasks"
         );
 
         ReflectionTestUtils.setField(board, "id", 1L);
-        ReflectionTestUtils.setField(board, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
-        ReflectionTestUtils.setField(board, "updatedAt", Instant.parse("2026-07-02T10:00:00Z"));
+        ReflectionTestUtils.setField(
+                board,
+                "createdAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
+        ReflectionTestUtils.setField(
+                board,
+                "updatedAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
 
         return board;
     }

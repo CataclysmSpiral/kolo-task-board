@@ -1,14 +1,19 @@
 package io.github.cataclysmspiral.engineeringboard.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
 
+import io.github.cataclysmspiral.engineeringboard.error.ResourceNotFoundException;
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.ActivityEventRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +39,12 @@ class ActivityEventServiceTest {
     @Mock
     private ActivityEventBroadcaster activityEventBroadcaster;
 
+    @Mock
+    private BoardRepository boardRepository;
+
+    @Mock
+    private CurrentUserService currentUserService;
+
     @InjectMocks
     private ActivityEventService activityEventService;
 
@@ -42,7 +53,16 @@ class ActivityEventServiceTest {
      */
     @Test
     void recordEventShouldSaveAndBroadcastActivityEvent() {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
         ActivityEvent savedEvent = new ActivityEvent(
+                owner,
                 "TASK_CREATED",
                 "Task \"Create backend API\" was created in column \"To Do\".",
                 1L,
@@ -53,8 +73,12 @@ class ActivityEventServiceTest {
         ReflectionTestUtils.setField(savedEvent, "id", 1L);
         ReflectionTestUtils.setField(savedEvent, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
 
-        when(activityEventRepository.save(org.mockito.ArgumentMatchers.any(ActivityEvent.class)))
-                .thenReturn(savedEvent);
+        when(currentUserService.requireCurrentUser()).thenReturn(owner);
+        when(
+                activityEventRepository.save(
+                        org.mockito.ArgumentMatchers.any(ActivityEvent.class)
+                )
+        ).thenReturn(savedEvent);
 
         ActivityEvent result = activityEventService.recordEvent(
                 "TASK_CREATED",
@@ -65,6 +89,7 @@ class ActivityEventServiceTest {
         );
 
         assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getOwner()).isSameAs(owner);
         assertThat(result.getEventType()).isEqualTo("TASK_CREATED");
         assertThat(result.getMessage()).isEqualTo("Task \"Create backend API\" was created in column \"To Do\".");
         assertThat(result.getBoardId()).isEqualTo(1L);
@@ -88,14 +113,19 @@ class ActivityEventServiceTest {
                 100L
         );
 
-        when(activityEventRepository.findAllByOrderByCreatedAtDesc())
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(activityEventRepository.findByOwnerIdOrderByCreatedAtDesc(1L))
                 .thenReturn(List.of(event));
 
         List<ActivityEvent> result = activityEventService.getAllEvents();
 
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getEventType()).isEqualTo("TASK_MOVED");
-        assertThat(result.get(0).getBoardId()).isEqualTo(1L);
+        assertThat(result).containsExactly(event);
+        assertThat(result.getFirst().getEventType())
+                .isEqualTo("TASK_MOVED");
+        assertThat(result.getFirst().getBoardId()).isEqualTo(1L);
+
+        verify(activityEventRepository)
+                .findByOwnerIdOrderByCreatedAtDesc(1L);
     }
 
     /**
@@ -112,16 +142,52 @@ class ActivityEventServiceTest {
                 null
         );
 
-        when(activityEventRepository.findByBoardIdOrderByCreatedAtDesc(1L))
-                .thenReturn(List.of(event));
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.existsByIdAndOwnerId(1L, 1L))
+                .thenReturn(true);
+        when(
+                activityEventRepository
+                        .findByBoardIdAndOwnerIdOrderByCreatedAtDesc(
+                                1L,
+                                1L
+                        )
+        ).thenReturn(List.of(event));
 
         List<ActivityEvent> result = activityEventService.getEventsForBoard(1L);
 
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getEventType()).isEqualTo("COLUMN_CREATED");
-        assertThat(result.get(0).getBoardId()).isEqualTo(1L);
-        assertThat(result.get(0).getColumnId()).isEqualTo(10L);
-        assertThat(result.get(0).getTaskId()).isNull();
+        assertThat(result).containsExactly(event);
+        assertThat(result.getFirst().getEventType())
+                .isEqualTo("COLUMN_CREATED");
+        assertThat(result.getFirst().getBoardId()).isEqualTo(1L);
+        assertThat(result.getFirst().getColumnId()).isEqualTo(10L);
+        assertThat(result.getFirst().getTaskId()).isNull();
+
+        verify(boardRepository).existsByIdAndOwnerId(1L, 1L);
+        verify(activityEventRepository)
+                .findByBoardIdAndOwnerIdOrderByCreatedAtDesc(
+                        1L,
+                        1L
+                );
+    }
+
+    /**
+     * Verifies that activity history is hidden when the board is missing or
+     * belongs to another user.
+     */
+    @Test
+    void getEventsForBoardShouldRejectMissingOrInaccessibleBoard() {
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.existsByIdAndOwnerId(999L, 1L))
+                .thenReturn(false);
+
+        assertThatThrownBy(
+                () -> activityEventService.getEventsForBoard(999L)
+        )
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Board not found with ID: 999");
+
+        verify(boardRepository).existsByIdAndOwnerId(999L, 1L);
+        verifyNoInteractions(activityEventRepository);
     }
 
     private ActivityEvent createActivityEvent(
@@ -132,7 +198,16 @@ class ActivityEventServiceTest {
             Long columnId,
             Long taskId
     ) {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
         ActivityEvent event = new ActivityEvent(
+                owner,
                 eventType,
                 message,
                 boardId,

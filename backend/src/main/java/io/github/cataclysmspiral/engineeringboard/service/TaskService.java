@@ -15,7 +15,8 @@ import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
  * TaskService contains business logic related to tasks.
  *
  * A task belongs to one board column and has a position so tasks can be
- * displayed from top to bottom inside that column.
+ * displayed from top to bottom inside that column. Every operation is
+ * restricted to boards owned by the authenticated user.
  */
 @Service
 public class TaskService {
@@ -23,15 +24,18 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final BoardColumnRepository boardColumnRepository;
     private final ActivityEventService activityEventService;
+    private final CurrentUserService currentUserService;
 
     public TaskService(
             TaskRepository taskRepository,
             BoardColumnRepository boardColumnRepository,
-            ActivityEventService activityEventService
+            ActivityEventService activityEventService,
+            CurrentUserService currentUserService
     ) {
         this.taskRepository = taskRepository;
         this.boardColumnRepository = boardColumnRepository;
         this.activityEventService = activityEventService;
+        this.currentUserService = currentUserService;
     }
 
     /**
@@ -41,7 +45,13 @@ public class TaskService {
      * @return a list of tasks sorted by position
      */
     public List<Task> getTasksForColumn(Long columnId) {
-        return taskRepository.findByColumnIdOrderByPositionAsc(columnId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        return taskRepository
+                .findByColumnIdAndColumnBoardOwnerIdOrderByPositionAsc(
+                        columnId,
+                        ownerId
+                );
     }
 
     /**
@@ -65,7 +75,13 @@ public class TaskService {
             String description,
             Integer position
     ) {
-        Optional<BoardColumn> columnOptional = boardColumnRepository.findById(columnId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        Optional<BoardColumn> columnOptional =
+                boardColumnRepository.findByIdAndBoardOwnerId(
+                        columnId,
+                        ownerId
+                );
 
         if (columnOptional.isEmpty()) {
             return Optional.empty();
@@ -103,7 +119,13 @@ public class TaskService {
             String title,
             String description
     ) {
-        Optional<Task> taskOptional = taskRepository.findById(taskId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        Optional<Task> taskOptional =
+                taskRepository.findByIdAndColumnBoardOwnerId(
+                        taskId,
+                        ownerId
+                );
 
         if (taskOptional.isEmpty()) {
             return Optional.empty();
@@ -142,8 +164,19 @@ public class TaskService {
      */
     @Transactional
     public Optional<Task> moveTask(Long taskId, Long targetColumnId, Integer newPosition) {
-        Optional<Task> taskOptional = taskRepository.findById(taskId);
-        Optional<BoardColumn> targetColumnOptional = boardColumnRepository.findById(targetColumnId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        Optional<Task> taskOptional =
+                taskRepository.findByIdAndColumnBoardOwnerId(
+                        taskId,
+                        ownerId
+                );
+
+        Optional<BoardColumn> targetColumnOptional =
+                boardColumnRepository.findByIdAndBoardOwnerId(
+                        targetColumnId,
+                        ownerId
+                );
 
         if (taskOptional.isEmpty() || targetColumnOptional.isEmpty()) {
             return Optional.empty();
@@ -182,7 +215,13 @@ public class TaskService {
      */
     @Transactional
     public boolean deleteTask(Long taskId) {
-        Optional<Task> taskOptional = taskRepository.findById(taskId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        Optional<Task> taskOptional =
+                taskRepository.findByIdAndColumnBoardOwnerId(
+                        taskId,
+                        ownerId
+                );
 
         if (taskOptional.isEmpty()) {
             return false;

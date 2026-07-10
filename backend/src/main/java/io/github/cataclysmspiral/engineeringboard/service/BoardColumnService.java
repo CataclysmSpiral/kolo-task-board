@@ -14,7 +14,8 @@ import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
  * BoardColumnService contains business logic related to columns inside boards.
  *
  * A board column belongs to one board and has a position so columns can be
- * displayed from left to right.
+ * displayed from left to right. Reads and creation are restricted to boards
+ * owned by the authenticated user.
  */
 @Service
 public class BoardColumnService {
@@ -22,15 +23,18 @@ public class BoardColumnService {
     private final BoardColumnRepository boardColumnRepository;
     private final BoardRepository boardRepository;
     private final ActivityEventService activityEventService;
+    private final CurrentUserService currentUserService;
 
     public BoardColumnService(
             BoardColumnRepository boardColumnRepository,
             BoardRepository boardRepository,
-            ActivityEventService activityEventService
+            ActivityEventService activityEventService,
+            CurrentUserService currentUserService
     ) {
         this.boardColumnRepository = boardColumnRepository;
         this.boardRepository = boardRepository;
         this.activityEventService = activityEventService;
+        this.currentUserService = currentUserService;
     }
 
     /**
@@ -40,7 +44,13 @@ public class BoardColumnService {
      * @return a list of columns sorted by position
      */
     public List<BoardColumn> getColumnsForBoard(Long boardId) {
-        return boardColumnRepository.findByBoardIdOrderByPositionAsc(boardId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        return boardColumnRepository
+                .findByBoardIdAndBoardOwnerIdOrderByPositionAsc(
+                        boardId,
+                        ownerId
+                );
     }
 
     /**
@@ -57,7 +67,10 @@ public class BoardColumnService {
      * @return the created column if the board exists, otherwise Optional.empty()
      */
     public Optional<BoardColumn> createColumn(Long boardId, String name, Integer position) {
-        Optional<Board> boardOptional = boardRepository.findById(boardId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        Optional<Board> boardOptional =
+                boardRepository.findByIdAndOwnerId(boardId, ownerId);
 
         if (boardOptional.isEmpty()) {
             return Optional.empty();

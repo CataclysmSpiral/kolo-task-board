@@ -3,24 +3,36 @@ package io.github.cataclysmspiral.engineeringboard.dto;
 import java.time.Instant;
 
 import io.github.cataclysmspiral.engineeringboard.model.Board;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 
 /**
- * BoardResponse represents the JSON response sent to clients
- * when board data is returned from the API.
+ * BoardResponse represents board data returned by the REST API.
  *
- * Using a response DTO keeps the API separate from the database entity.
- * This gives us more control over what data is exposed to the frontend.
+ * The response includes safe ownership information without exposing the
+ * owner's password hash or other authentication internals.
  */
 public class BoardResponse {
 
     private Long id;
+    private Long ownerId;
+    private String ownerDisplayName;
     private String name;
     private String description;
     private Instant createdAt;
     private Instant updatedAt;
 
-    public BoardResponse(Long id, String name, String description, Instant createdAt, Instant updatedAt) {
+    public BoardResponse(
+            Long id,
+            Long ownerId,
+            String ownerDisplayName,
+            String name,
+            String description,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
         this.id = id;
+        this.ownerId = ownerId;
+        this.ownerDisplayName = ownerDisplayName;
         this.name = name;
         this.description = description;
         this.createdAt = createdAt;
@@ -28,14 +40,49 @@ public class BoardResponse {
     }
 
     /**
-     * Converts a Board database entity into a BoardResponse DTO.
+     * Transitional constructor retained while existing tests are migrated to
+     * ownership-aware board fixtures.
      *
-     * @param board the Board entity from the database
-     * @return a BoardResponse suitable for returning from the API
+     * @param id board ID
+     * @param name board name
+     * @param description optional board description
+     * @param createdAt board creation time
+     * @param updatedAt board update time
+     */
+    public BoardResponse(
+            Long id,
+            String name,
+            String description,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(
+                id,
+                null,
+                null,
+                name,
+                description,
+                createdAt,
+                updatedAt
+        );
+    }
+
+    /**
+     * Converts a Board entity into a safe API response.
+     *
+     * Owner null handling is temporary while existing test fixtures are
+     * migrated. Persisted production boards will require an owner.
+     *
+     * @param board board entity from the database
+     * @return board response suitable for the API
      */
     public static BoardResponse fromEntity(Board board) {
+        UserAccount owner = board.getOwner();
+
         return new BoardResponse(
                 board.getId(),
+                owner == null ? null : owner.getId(),
+                owner == null ? null : owner.getDisplayName(),
                 board.getName(),
                 board.getDescription(),
                 board.getCreatedAt(),
@@ -45,6 +92,14 @@ public class BoardResponse {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getOwnerId() {
+        return ownerId;
+    }
+
+    public String getOwnerDisplayName() {
+        return ownerDisplayName;
     }
 
     public String getName() {

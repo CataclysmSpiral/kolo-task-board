@@ -11,6 +11,7 @@ import java.util.Optional;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 import io.github.cataclysmspiral.engineeringboard.model.Task;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
@@ -44,8 +45,35 @@ class BoardServiceTest {
     @Mock
     private ActivityEventService activityEventService;
 
+    @Mock
+    private CurrentUserService currentUserService;
+
     @InjectMocks
     private BoardService boardService;
+
+    /**
+     * Verifies that board listing is scoped to the authenticated owner.
+     */
+    @Test
+    void getAllBoardsShouldReturnOnlyCurrentUsersBoards() {
+        Board ownedBoard = createBoard(
+                1L,
+                "Engineering Workflow Board",
+                "A board owned by the authenticated user"
+        );
+
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByOwnerIdOrderByCreatedAtDesc(1L))
+                .thenReturn(List.of(ownedBoard));
+
+        List<Board> result = boardService.getAllBoards();
+
+        assertThat(result).containsExactly(ownedBoard);
+        assertThat(result.getFirst().getOwner().getId()).isEqualTo(1L);
+
+        verify(boardRepository)
+                .findByOwnerIdOrderByCreatedAtDesc(1L);
+    }
 
     /**
      * Verifies that createBoard saves a board and records a BOARD_CREATED activity event.
@@ -58,6 +86,8 @@ class BoardServiceTest {
                 "A board for managing software engineering tasks"
         );
 
+        when(currentUserService.requireCurrentUser())
+                .thenReturn(savedBoard.getOwner());
         when(boardRepository.save(org.mockito.ArgumentMatchers.any(Board.class)))
                 .thenReturn(savedBoard);
 
@@ -90,7 +120,8 @@ class BoardServiceTest {
                 "A board for managing software engineering tasks"
         );
 
-        when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(1L, 1L)).thenReturn(Optional.of(board));
 
         Optional<Board> result = boardService.getBoardById(1L);
 
@@ -104,7 +135,8 @@ class BoardServiceTest {
      */
     @Test
     void getBoardByIdShouldReturnEmptyWhenBoardDoesNotExist() {
-        when(boardRepository.findById(999L)).thenReturn(Optional.empty());
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(999L, 1L)).thenReturn(Optional.empty());
 
         Optional<Board> result = boardService.getBoardById(999L);
 
@@ -122,7 +154,8 @@ class BoardServiceTest {
                 "A board for managing software engineering tasks"
         );
 
-        when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(1L, 1L)).thenReturn(Optional.of(board));
         when(boardRepository.save(board)).thenReturn(board);
 
         Optional<Board> result = boardService.updateBoard(
@@ -150,7 +183,8 @@ class BoardServiceTest {
      */
     @Test
     void updateBoardShouldReturnEmptyWhenBoardDoesNotExist() {
-        when(boardRepository.findById(999L)).thenReturn(Optional.empty());
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(999L, 1L)).thenReturn(Optional.empty());
 
         Optional<Board> result = boardService.updateBoard(
                 999L,
@@ -174,7 +208,8 @@ class BoardServiceTest {
         BoardColumn column = createColumn(board, 10L, "To Do", 0);
         Task task = createTask(column, 100L, "Create backend API", 0);
 
-        when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(1L, 1L)).thenReturn(Optional.of(board));
         when(boardColumnRepository.findByBoardIdOrderByPositionAsc(1L))
                 .thenReturn(List.of(column));
         when(taskRepository.findByColumnIdOrderByPositionAsc(10L))
@@ -202,7 +237,8 @@ class BoardServiceTest {
      */
     @Test
     void deleteBoardShouldReturnFalseWhenBoardDoesNotExist() {
-        when(boardRepository.findById(999L)).thenReturn(Optional.empty());
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(999L, 1L)).thenReturn(Optional.empty());
 
         boolean result = boardService.deleteBoard(999L);
 
@@ -210,13 +246,45 @@ class BoardServiceTest {
     }
 
     private Board createBoard(Long id, String name, String description) {
-        Board board = new Board(name, description);
+        UserAccount owner = createUserAccount();
+
+        Board board = new Board(owner, name, description);
 
         ReflectionTestUtils.setField(board, "id", id);
-        ReflectionTestUtils.setField(board, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
-        ReflectionTestUtils.setField(board, "updatedAt", Instant.parse("2026-07-02T10:00:00Z"));
+        ReflectionTestUtils.setField(
+                board,
+                "createdAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
+        ReflectionTestUtils.setField(
+                board,
+                "updatedAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
 
         return board;
+    }
+
+    private UserAccount createUserAccount() {
+        UserAccount userAccount = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(userAccount, "id", 1L);
+        ReflectionTestUtils.setField(
+                userAccount,
+                "createdAt",
+                Instant.parse("2026-07-02T09:00:00Z")
+        );
+        ReflectionTestUtils.setField(
+                userAccount,
+                "updatedAt",
+                Instant.parse("2026-07-02T09:00:00Z")
+        );
+
+        return userAccount;
     }
 
     private BoardColumn createColumn(Board board, Long id, String name, Integer position) {

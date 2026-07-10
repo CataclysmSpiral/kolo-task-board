@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.service.ActivityEventService;
 
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,10 @@ class ActivityEventControllerTest {
      */
     @Test
     void getAllEventsShouldReturnActivityEvents() throws Exception {
+        UserAccount owner = createOwner();
+
         ActivityEvent event = new ActivityEvent(
+                owner,
                 "TASK_CREATED",
                 "Task \"Create backend API\" was created in column \"To Do\".",
                 1L,
@@ -75,7 +79,10 @@ class ActivityEventControllerTest {
      */
     @Test
     void getEventsForBoardShouldReturnBoardSpecificActivityEvents() throws Exception {
+        UserAccount owner = createOwner();
+
         ActivityEvent event = new ActivityEvent(
+                owner,
                 "TASK_MOVED",
                 "Task \"Create backend API\" was moved from column \"To Do\" to column \"In Progress\".",
                 1L,
@@ -99,4 +106,16 @@ class ActivityEventControllerTest {
                 .andExpect(jsonPath("$[0].columnId").value(20))
                 .andExpect(jsonPath("$[0].taskId").value(100));
     }
+    private UserAccount createOwner() {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
+        return owner;
+    }
+
 }

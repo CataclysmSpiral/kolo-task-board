@@ -4,28 +4,38 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
+import io.github.cataclysmspiral.engineeringboard.error.ResourceNotFoundException;
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.ActivityEventRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 /**
  * ActivityEventService contains business logic for recording and reading
  * important events that happen inside the task board system.
  *
  * This service is part of the event-driven foundation of the project.
- * Events are saved to the database and then broadcast to connected WebSocket clients.
+ * Events are owned by the authenticated user, saved to the database, and
+ * then broadcast to connected WebSocket clients.
  */
 @Service
 public class ActivityEventService {
 
     private final ActivityEventRepository activityEventRepository;
     private final ActivityEventBroadcaster activityEventBroadcaster;
+    private final BoardRepository boardRepository;
+    private final CurrentUserService currentUserService;
 
     public ActivityEventService(
             ActivityEventRepository activityEventRepository,
-            ActivityEventBroadcaster activityEventBroadcaster
+            ActivityEventBroadcaster activityEventBroadcaster,
+            BoardRepository boardRepository,
+            CurrentUserService currentUserService
     ) {
         this.activityEventRepository = activityEventRepository;
         this.activityEventBroadcaster = activityEventBroadcaster;
+        this.boardRepository = boardRepository;
+        this.currentUserService = currentUserService;
     }
 
     /**
@@ -48,7 +58,10 @@ public class ActivityEventService {
             Long columnId,
             Long taskId
     ) {
+        UserAccount owner = currentUserService.requireCurrentUser();
+
         ActivityEvent event = new ActivityEvent(
+                owner,
                 eventType,
                 message,
                 boardId,
@@ -69,7 +82,10 @@ public class ActivityEventService {
      * @return all activity events, newest first
      */
     public List<ActivityEvent> getAllEvents() {
-        return activityEventRepository.findAllByOrderByCreatedAtDesc();
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        return activityEventRepository
+                .findByOwnerIdOrderByCreatedAtDesc(ownerId);
     }
 
     /**
@@ -79,6 +95,18 @@ public class ActivityEventService {
      * @return activity events for the board, newest first
      */
     public List<ActivityEvent> getEventsForBoard(Long boardId) {
-        return activityEventRepository.findByBoardIdOrderByCreatedAtDesc(boardId);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        if (!boardRepository.existsByIdAndOwnerId(boardId, ownerId)) {
+            throw new ResourceNotFoundException(
+                    "Board not found with ID: " + boardId
+            );
+        }
+
+        return activityEventRepository
+                .findByBoardIdAndOwnerIdOrderByCreatedAtDesc(
+                        boardId,
+                        ownerId
+                );
     }
 }

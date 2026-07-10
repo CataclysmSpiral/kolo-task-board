@@ -9,17 +9,17 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 import io.github.cataclysmspiral.engineeringboard.model.Task;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
 
 /**
- * BoardService contains business logic related to boards.
+ * BoardService contains ownership-aware board business logic.
  *
- * The service layer sits between controllers and repositories.
- * Controllers handle HTTP requests.
- * Services handle application rules.
- * Repositories handle database access.
+ * Every board operation is scoped to the authenticated user. A board owned by
+ * another user is treated the same as a missing board so the API does not
+ * reveal whether another account's resource exists.
  */
 @Service
 public class BoardService {
@@ -28,52 +28,57 @@ public class BoardService {
     private final BoardColumnRepository boardColumnRepository;
     private final TaskRepository taskRepository;
     private final ActivityEventService activityEventService;
+    private final CurrentUserService currentUserService;
 
     public BoardService(
             BoardRepository boardRepository,
             BoardColumnRepository boardColumnRepository,
             TaskRepository taskRepository,
-            ActivityEventService activityEventService
+            ActivityEventService activityEventService,
+            CurrentUserService currentUserService
     ) {
         this.boardRepository = boardRepository;
         this.boardColumnRepository = boardColumnRepository;
         this.taskRepository = taskRepository;
         this.activityEventService = activityEventService;
+        this.currentUserService = currentUserService;
     }
 
     /**
-     * Returns all boards stored in the database.
+     * Returns boards owned by the authenticated user.
      *
-     * @return a list of all boards
+     * @return current user's boards, newest first
      */
     public List<Board> getAllBoards() {
-        return boardRepository.findAll();
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        return boardRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId);
     }
 
     /**
-     * Finds one board by its database ID.
+     * Finds a board only when it belongs to the authenticated user.
      *
-     * Optional is used because a board with the requested ID may not exist.
-     *
-     * @param id the board ID
-     * @return an Optional containing the board if found, or empty if not found
+     * @param id board ID
+     * @return owned board, or empty when missing or inaccessible
      */
     public Optional<Board> getBoardById(Long id) {
-        return boardRepository.findById(id);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        return boardRepository.findByIdAndOwnerId(id, ownerId);
     }
 
     /**
-     * Creates and saves a new board.
+     * Creates a board owned by the authenticated user.
      *
-     * This method also records an activity event so the system keeps a history
-     * of meaningful actions.
-     *
-     * @param name the board name
+     * @param name board name
      * @param description optional board description
-     * @return the saved board
+     * @return saved owned board
      */
+    @Transactional
     public Board createBoard(String name, String description) {
-        Board board = new Board(name, description);
+        UserAccount owner = currentUserService.requireCurrentUser();
+
+        Board board = new Board(owner, name, description);
         Board savedBoard = boardRepository.save(board);
 
         activityEventService.recordEvent(
@@ -88,19 +93,23 @@ public class BoardService {
     }
 
     /**
-     * Updates an existing board name and description.
+     * Updates a board only when it belongs to the authenticated user.
      *
-     * This method records a BOARD_UPDATED activity event so clients can see
-     * board-level changes in the activity feed and through WebSocket updates.
-     *
-     * @param id the board ID
-     * @param name the updated board name
-     * @param description the updated board description
-     * @return the updated board if it exists, otherwise Optional.empty()
+     * @param id board ID
+     * @param name updated board name
+     * @param description updated board description
+     * @return updated board, or empty when missing or inaccessible
      */
     @Transactional
-    public Optional<Board> updateBoard(Long id, String name, String description) {
-        Optional<Board> boardOptional = boardRepository.findById(id);
+    public Optional<Board> updateBoard(
+            Long id,
+            String name,
+            String description
+    ) {
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        Optional<Board> boardOptional =
+                boardRepository.findByIdAndOwnerId(id, ownerId);
 
         if (boardOptional.isEmpty()) {
             return Optional.empty();
@@ -124,17 +133,21 @@ public class BoardService {
     }
 
     /**
-     * Deletes an existing board and its columns/tasks.
+     * Deletes a board and its child data only when it belongs to the
+     * authenticated user.
      *
-     * Existing activity events are intentionally kept because they store ID
-     * values instead of entity relationships. This preserves historical activity.
+     * Existing activity events are retained because they store identifiers
+     * rather than entity relationships.
      *
-     * @param id the board ID
-     * @return true if the board existed and was deleted, otherwise false
+     * @param id board ID
+     * @return true when an owned board was deleted
      */
     @Transactional
     public boolean deleteBoard(Long id) {
-        Optional<Board> boardOptional = boardRepository.findById(id);
+        Long ownerId = currentUserService.requireCurrentUserId();
+
+        Optional<Board> boardOptional =
+                boardRepository.findByIdAndOwnerId(id, ownerId);
 
         if (boardOptional.isEmpty()) {
             return false;
@@ -150,10 +163,17 @@ public class BoardService {
                 null
         );
 
-        List<BoardColumn> columns = boardColumnRepository.findByBoardIdOrderByPositionAsc(board.getId());
+        List<BoardColumn> columns =
+                boardColumnRepository.findByBoardIdOrderByPositionAsc(
+                        board.getId()
+                );
 
         for (BoardColumn column : columns) {
-            List<Task> tasks = taskRepository.findByColumnIdOrderByPositionAsc(column.getId());
+            List<Task> tasks =
+                    taskRepository.findByColumnIdOrderByPositionAsc(
+                            column.getId()
+                    );
+
             taskRepository.deleteAll(tasks);
         }
 

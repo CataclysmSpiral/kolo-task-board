@@ -1,6 +1,7 @@
 package io.github.cataclysmspiral.engineeringboard.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -30,4 +31,28 @@ public interface BoardColumnRepository extends JpaRepository<BoardColumn, Long> 
      * @return columns belonging to the board, sorted by position
      */
     List<BoardColumn> findByBoardIdOrderByPositionAsc(Long boardId);
+
+    /**
+     * Finds columns only when their board belongs to the specified owner.
+     *
+     * @param boardId board ID
+     * @param ownerId authenticated owner's user-account ID
+     * @return owned board columns ordered from left to right
+     */
+    List<BoardColumn> findByBoardIdAndBoardOwnerIdOrderByPositionAsc(
+            Long boardId,
+            Long ownerId
+    );
+
+    /**
+     * Finds one column only when its board belongs to the specified owner.
+     *
+     * @param id column ID
+     * @param ownerId authenticated owner's user-account ID
+     * @return owned column, or empty when missing or inaccessible
+     */
+    Optional<BoardColumn> findByIdAndBoardOwnerId(
+            Long id,
+            Long ownerId
+    );
 }

@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
@@ -37,6 +38,9 @@ class BoardColumnServiceTest {
     @Mock
     private ActivityEventService activityEventService;
 
+    @Mock
+    private CurrentUserService currentUserService;
+
     @InjectMocks
     private BoardColumnService boardColumnService;
 
@@ -50,8 +54,14 @@ class BoardColumnServiceTest {
         BoardColumn todoColumn = createColumn(board, 10L, "To Do", 0);
         BoardColumn inProgressColumn = createColumn(board, 11L, "In Progress", 1);
 
-        when(boardColumnRepository.findByBoardIdOrderByPositionAsc(1L))
-                .thenReturn(List.of(todoColumn, inProgressColumn));
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(
+                boardColumnRepository
+                        .findByBoardIdAndBoardOwnerIdOrderByPositionAsc(
+                                1L,
+                                1L
+                        )
+        ).thenReturn(List.of(todoColumn, inProgressColumn));
 
         List<BoardColumn> result = boardColumnService.getColumnsForBoard(1L);
 
@@ -68,7 +78,9 @@ class BoardColumnServiceTest {
         Board board = createBoard();
         BoardColumn savedColumn = createColumn(board, 10L, "To Do", 0);
 
-        when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(1L, 1L))
+                .thenReturn(Optional.of(board));
         when(boardColumnRepository.save(org.mockito.ArgumentMatchers.any(BoardColumn.class)))
                 .thenReturn(savedColumn);
 
@@ -97,7 +109,9 @@ class BoardColumnServiceTest {
      */
     @Test
     void createColumnShouldReturnEmptyWhenBoardDoesNotExist() {
-        when(boardRepository.findById(999L)).thenReturn(Optional.empty());
+        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
+        when(boardRepository.findByIdAndOwnerId(999L, 1L))
+                .thenReturn(Optional.empty());
 
         Optional<BoardColumn> result = boardColumnService.createColumn(
                 999L,
@@ -109,14 +123,31 @@ class BoardColumnServiceTest {
     }
 
     private Board createBoard() {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
         Board board = new Board(
+                owner,
                 "Engineering Workflow Board",
                 "A board for managing software engineering tasks"
         );
 
         ReflectionTestUtils.setField(board, "id", 1L);
-        ReflectionTestUtils.setField(board, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
-        ReflectionTestUtils.setField(board, "updatedAt", Instant.parse("2026-07-02T10:00:00Z"));
+        ReflectionTestUtils.setField(
+                board,
+                "createdAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
+        ReflectionTestUtils.setField(
+                board,
+                "updatedAt",
+                Instant.parse("2026-07-02T10:00:00Z")
+        );
 
         return board;
     }

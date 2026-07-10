@@ -7,6 +7,7 @@ import java.time.Instant;
 
 import io.github.cataclysmspiral.engineeringboard.dto.ActivityEventResponse;
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,7 +41,10 @@ class ActivityEventBroadcasterTest {
      */
     @Test
     void broadcastShouldSendEventToGlobalAndBoardSpecificTopics() {
+        UserAccount owner = createOwner();
+
         ActivityEvent event = new ActivityEvent(
+                owner,
                 "TASK_MOVED",
                 "Task \"Create backend API\" was moved from column \"To Do\" to column \"In Progress\".",
                 1L,
@@ -81,7 +85,10 @@ class ActivityEventBroadcasterTest {
      */
     @Test
     void broadcastShouldOnlySendToGlobalTopicWhenBoardIdIsMissing() {
+        UserAccount owner = createOwner();
+
         ActivityEvent event = new ActivityEvent(
+                owner,
                 "SYSTEM_EVENT",
                 "System event without board context.",
                 null,
@@ -107,4 +114,17 @@ class ActivityEventBroadcasterTest {
                 org.mockito.ArgumentMatchers.any(ActivityEventResponse.class)
         );
     }
+
+    private UserAccount createOwner() {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
+        return owner;
+    }
+
 }

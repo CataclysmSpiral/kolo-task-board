@@ -15,6 +15,7 @@ import java.util.Optional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.service.BoardColumnService;
 
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,16 @@ class BoardColumnControllerTest {
      */
     @Test
     void createColumnShouldReturnCreatedColumn() throws Exception {
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
         Board board = new Board(
+                owner,
                 "Engineering Workflow Board",
                 "A board for managing software engineering tasks"
         );

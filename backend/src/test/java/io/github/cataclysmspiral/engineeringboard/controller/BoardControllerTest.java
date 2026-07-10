@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
+import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.service.BoardService;
 
 import org.junit.jupiter.api.Test;
@@ -235,7 +236,15 @@ class BoardControllerTest {
     }
 
     private Board createBoard(Long id, String name, String description) {
-        Board board = new Board(name, description);
+        UserAccount owner = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        ReflectionTestUtils.setField(owner, "id", 1L);
+
+        Board board = new Board(owner, name, description);
 
         ReflectionTestUtils.setField(board, "id", id);
         ReflectionTestUtils.setField(board, "createdAt", Instant.parse("2026-07-02T10:00:00Z"));
