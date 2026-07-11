@@ -53,9 +53,10 @@ With HTTP polling, the frontend repeatedly asks the backend for updated data at 
 
 Example:
 
-    Every 2 seconds:
-      GET /api/boards/{boardId}/activity
-
+Every 2 seconds:
+```http
+GET /api/boards/{boardId}/activity
+```
 Advantages:
 
 - simple to implement
@@ -76,10 +77,12 @@ When an important event happens, the backend pushes an update to connected clien
 
 Example:
 
+```text
     User moves task
       -> backend records TASK_MOVED
       -> backend broadcasts event
       -> connected clients update automatically
+```
 
 Advantages:
 
@@ -168,12 +171,16 @@ Current event types include:
 - TASK_CREATED
 - TASK_MOVED
 
-These events can later be used as WebSocket messages.
+These events are used as the persisted foundation for WebSocket notifications.
 
-This allows the same event history system to support both:
+This allows the same owner-scoped event-history system to support both:
 
-- persistent activity history
-- real-time client synchronization
+- persistent activity history;
+- authenticated real-time client synchronization;
+- HTTP polling comparison;
+- manual-refresh comparison.
+
+The original synchronization experiment used a shared board-specific WebSocket topic. After the experiment, event delivery was secured through JWT-authenticated STOMP connections and private user destinations.
 
 ## Current Status
 
@@ -221,13 +228,34 @@ Implemented:
 - research evidence README
 - Spring Boot backend
 - PostgreSQL persistence
+- Flyway-managed database migrations
+- Hibernate schema validation
+- persisted user accounts
+- backend registration and login
+- frontend registration and login
+- JWT-protected board, column, task, and activity APIs
+- user-specific board lists
+- automatic board-owner assignment
+- mandatory board ownership
+- mandatory activity ownership
+- owner-scoped board, column, task, and activity access
+- authenticated STOMP connections
+- private `/user/queue/activity` delivery
+- private `/user/queue/boards/{boardId}/activity` delivery
+- same-account cross-tab real-time updates
+- cross-account REST and WebSocket isolation
+- two-account browser verification
+- 81 passing backend tests
+- successful frontend lint and production build
+- Spring Boot backend
+- PostgreSQL persistence
 - board API
 - column API
 - task API
 - task movement API
 - activity event history
-- backend WebSocket/STOMP foundation
-- backend activity event broadcasting
+- authenticated backend WebSocket/STOMP communication
+- owner-specific activity-event delivery with `convertAndSendToUser(...)`
 - CORS configuration for local frontend integration
 - structured not-found error responses
 - structured validation error responses
@@ -245,6 +273,43 @@ Implemented:
 
 Planned:
 
-- frontend authentication and API access-control research follow-up if needed
-- deployed-environment synchronization measurements if the project is later hosted
-- larger authenticated multi-user synchronization scenarios if required
+- board membership and shared-board access;
+- owner-managed board membership;
+- owner-or-member authorization for shared boards;
+- real-time event delivery to every authorized board participant;
+- deployed-environment synchronization measurements if the project is later hosted;
+- larger authenticated multi-user synchronization scenarios;
+- more precise timestamp-based delay measurements;
+- investigation of a production-grade external message broker.
+
+## Post-Experiment Implementation Note
+
+The synchronization experiment was completed before the final authenticated ownership layer.
+
+The original experiment used:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+The current secured product implementation uses:
+
+```text
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
+```
+
+This change adds authentication and cross-account isolation without changing the original synchronization comparison:
+
+```text
+Manual refresh
+    -> user-triggered
+
+HTTP polling
+    -> interval-triggered
+
+WebSocket
+    -> backend-pushed
+```
+
+The original experiment results and screenshots remain valid historical evidence. The later security milestone was verified separately with automated tests and two-account browser testing.

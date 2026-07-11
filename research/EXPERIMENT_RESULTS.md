@@ -388,14 +388,56 @@ The screenshots show the synchronization modes, polling metrics, manual refresh 
 
 The experiment is performed locally, not in a deployed production environment.
 
-Known limitations:
+Experiment-time limitations:
 
-- backend register/login authentication exists, but the synchronization experiment was performed before authenticated multi-user board access was added
-- no board membership authorization yet
-- no external production-grade WebSocket message broker yet
-- timing measurements may be approximate
-- HTTP polling mode currently uses a 5-second interval
-- WebSocket events trigger REST refreshes for persisted board state
+- the experiment was performed before authenticated multi-user board access was added;
+- the WebSocket test used a shared board-specific topic;
+- board membership authorization was not implemented;
+- no external production-grade WebSocket message broker was used;
+- timing measurements may be approximate;
+- HTTP polling used a 5-second interval;
+- WebSocket events triggered REST refreshes for persisted board state.
+
+Post-experiment implementation update:
+
+- protected REST routes now require JWT authentication;
+- board lists are user-specific;
+- board, column, task, and activity authorization is owner-scoped;
+- STOMP `CONNECT` frames now require JWT authentication;
+- private user destinations replaced shared activity topics;
+- same-account live updates and cross-account event isolation were verified;
+- board membership remains unimplemented.
+
+---
+
+## Post-Experiment Security Evolution
+
+The original experiment measured synchronization behavior using the shared board-specific topic available at that time:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+After the experiment, the application moved to authenticated owner-specific destinations:
+
+```text
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
+```
+
+The frontend now sends a JWT in the STOMP `CONNECT` headers, and the backend targets the authenticated event owner.
+
+Two-account runtime verification confirmed:
+
+```text
+Same-account browser tabs receive live updates
+Different accounts do not receive each other's events
+Private boards remain isolated between accounts
+Real-time status remains Live
+No browser console errors occur
+```
+
+This security evolution does not invalidate the synchronization comparison. WebSocket delivery remains push-based, HTTP polling remains interval-based, and manual refresh remains user-triggered.
 
 ---
 
@@ -417,7 +459,9 @@ REST remains useful as the reliable source for persisted state, while WebSocket 
 
 ## Current Outcome
 
-The synchronization experiment is complete for the current project scope.
+The synchronization experiment is complete for the original project scope.
+
+The original measurements and screenshots remain preserved as experiment evidence. JWT-protected APIs, user-specific boards, ownership access control, and private authenticated WebSocket queues were implemented afterward and were verified separately through automated and two-account browser testing.
 
 Completed outputs:
 

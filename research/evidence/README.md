@@ -11,6 +11,53 @@ research/RESEARCH_REPORT.md
 
 The goal is to keep research evidence separate from general project documentation screenshots.
 
+## Evidence Scope
+
+These screenshots preserve the application state used during the original synchronization experiment.
+
+The screenshots demonstrate:
+
+- manual-refresh behavior;
+- HTTP polling behavior and metrics;
+- WebSocket live updates across browser tabs;
+- WebSocket reconnect behavior.
+
+The original experiment was completed before the final authenticated ownership layer. At experiment time, WebSocket activity used a shared board-specific topic:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+The current secured product architecture was implemented afterward and uses JWT-authenticated STOMP connections with private user destinations:
+
+```text
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
+```
+
+The existing screenshots remain valid evidence for the synchronization comparison because the tested distinction remains unchanged:
+
+```text
+Manual refresh
+    -> user-triggered synchronization
+
+HTTP polling
+    -> interval-triggered synchronization
+
+WebSocket
+    -> backend-pushed synchronization
+```
+
+The screenshots should not be interpreted as evidence of:
+
+- JWT authentication;
+- user-specific board ownership;
+- cross-account REST isolation;
+- cross-account WebSocket isolation;
+- board membership authorization.
+
+Those later security capabilities were verified separately through automated tests and two-account browser testing. Board membership remains future work.
+
 ---
 
 ## Folder Structure
@@ -197,8 +244,18 @@ Current required screenshots:
 
 ## Notes
 
-The current screenshot evidence set covers Test A, Test B, Test C, and Test D.
+The current screenshot evidence set covers Test A, Test B, Test C, and Test D from the original synchronization experiment.
 
-If additional screenshots are added later, update this README checklist.
+The evidence set intentionally preserves the experiment-time application behavior. Existing screenshots should not be renamed or presented as proof of the later authenticated ownership and private WebSocket implementation.
 
-If screenshot filenames change, update this file so future readers can understand what each screenshot proves.
+If separate security evidence is added later, use clearly named files that distinguish it from the original synchronization experiment, for example:
+
+```text
+security-two-account-board-isolation.png
+security-same-account-live-update.png
+security-cross-account-event-isolation.png
+```
+
+If additional synchronization screenshots are added, update this README checklist.
+
+If screenshot filenames change, update this file so future readers can understand exactly what each screenshot demonstrates.

@@ -2,7 +2,7 @@
 
 This folder contains the React TypeScript frontend for the Real-Time Collaborative Engineering Board.
 
-The frontend connects to the Spring Boot backend through REST APIs and WebSocket/STOMP activity subscriptions.
+The frontend connects to the Spring Boot backend through JWT-protected REST APIs and authenticated WebSocket/STOMP activity subscriptions. Board data, activity history, and real-time notifications are scoped to the signed-in user.
 
 ---
 
@@ -14,8 +14,9 @@ The frontend provides the browser interface for:
 - logging in through the backend authentication API
 - persisting the auth session in localStorage
 - synchronizing login/logout state across browser tabs
-- viewing boards from the backend after login
-- creating boards
+- sending JWT bearer tokens with protected REST and STOMP requests
+- viewing only boards owned by the signed-in user
+- creating boards that are automatically assigned to the signed-in user
 - editing boards
 - deleting boards
 - selecting a board
@@ -28,8 +29,9 @@ The frontend provides the browser interface for:
 - deleting tasks
 - moving tasks between columns using drag-and-drop
 - moving tasks between columns using the Move to dropdown fallback
-- viewing board-specific activity history
-- receiving real-time activity updates
+- viewing owner-scoped board activity history
+- receiving authenticated, user-specific real-time activity updates
+- preventing cross-account board and activity access
 - comparing manual refresh, HTTP polling, and WebSocket synchronization behavior for research
 
 ---
@@ -47,7 +49,7 @@ The frontend uses:
 
 Important real-time dependencies:
 
-```text
+```bash
 @stomp/stompjs
 sockjs-client
 @types/sockjs-client
@@ -159,6 +161,7 @@ src/
 ├── api/
 │   ├── activity.ts
 │   ├── auth.ts
+│   ├── authenticatedFetch.ts
 │   ├── boards.ts
 │   ├── columns.ts
 │   ├── config.ts
@@ -212,6 +215,14 @@ The typed authentication API client is implemented in:
 src/api/auth.ts
 ```
 
+The shared authenticated request utility is implemented in:
+
+```text
+src/api/authenticatedFetch.ts
+```
+
+This utility reads the persisted authentication session and adds the JWT bearer token to protected REST requests.
+
 The authentication types are implemented in:
 
 ```text
@@ -224,28 +235,47 @@ Current frontend authentication behavior:
 2. A successful registration signs the user in immediately.
 3. A successful login signs the user in.
 4. The signed-in panel shows the user's display name and email.
-5. The auth session is stored in localStorage.
-6. Refreshing the page keeps the user signed in.
-7. Logging out removes the auth session.
-8. Login/logout changes synchronize across browser tabs through the browser storage event.
+5. The auth session is written to localStorage before authenticated board and WebSocket components render.
+6. This immediate write prevents the STOMP client from starting before the JWT is available.
+7. Refreshing the page keeps the user signed in.
+8. Logging out removes the auth session.
+9. Login/logout changes synchronize across browser tabs through the browser storage event.
+10. Protected REST API clients read the stored auth session and send `Authorization: Bearer <token>`.
+11. The STOMP client sends the same bearer token in its `CONNECT` headers.
+12. The backend authenticates the WebSocket principal and delivers activity through private `/user/queue/...` destinations.
 
 Manual browser testing verified:
 
 - invalid login shows `Invalid email or password`
 - duplicate registration shows `Email is already registered`
 - registered users can sign in again
+- successful login renders the authenticated UI immediately without requiring a manual refresh
 - refresh preserves the auth session
 - logout returns the app to the auth panel
 - cross-tab login/logout updates without manual refresh
-- existing board, task, drag-and-drop, and real-time workflows still work after login
+- the original account sees its three migrated boards
+- a newly registered second account initially sees an empty board list
+- a board created by the second account remains hidden from the original account
+- multiple tabs authenticated as the same account receive live updates
+- events from the second account remain hidden from the original account
+- events from the original account remain hidden from the second account
+- real-time status remains `Live` during same-account updates
+- existing board, column, task, drag-and-drop, activity, and real-time workflows still work after authentication
+- no browser console errors appeared during the two-account isolation test
 
 Current scope note:
 
 ```text
-Frontend register/login UI is implemented.
 Backend register/login authentication is implemented.
-Board, column, task, and activity APIs are not JWT-protected yet.
-User-specific boards and ownership access control are planned next.
+Frontend register/login UI is implemented.
+JWT tokens are issued after successful authentication.
+The frontend sends the stored JWT with protected board, column, task, and activity REST requests.
+The frontend sends the JWT in the STOMP CONNECT frame for authenticated WebSocket connections.
+Board, column, task, and activity APIs are JWT-protected.
+Board lists are user-specific, and new boards are assigned to the authenticated user.
+Ownership access control is enforced for boards, columns, tasks, and activity history.
+Real-time activity is delivered through authenticated private user queues.
+Board membership and shared-board access are planned next.
 ```
 
 ---
@@ -313,24 +343,35 @@ The dropdown fallback should be kept because it provides a reliable non-drag mov
 
 ## REST API Integration
 
-The frontend uses typed REST API clients for:
+The frontend uses typed REST API clients for authentication and board workflows:
 
 ```text
+POST /api/auth/register
+POST /api/auth/login
+
 GET /api/boards
 POST /api/boards
 PATCH /api/boards/{id}
 DELETE /api/boards/{id}
+
 GET /api/boards/{boardId}/columns
 POST /api/boards/{boardId}/columns
+
 GET /api/columns/{columnId}/tasks
 POST /api/columns/{columnId}/tasks
 PATCH /api/tasks/{taskId}
 PATCH /api/tasks/{taskId}/move
 DELETE /api/tasks/{taskId}
+
+GET /api/activity
 GET /api/boards/{boardId}/activity
 ```
 
-REST remains the reliable source for persisted board state.
+Registration and login are public. Board, column, task, and activity requests use `authenticatedFetch`, which adds the stored JWT as an `Authorization: Bearer <token>` header.
+
+The backend returns only boards and activity belonging to the authenticated owner. Direct board, column, and task operations are also owner-scoped, so another user's resource cannot be accessed by guessing its numeric ID.
+
+REST remains the reliable source of truth for persisted board state. WebSocket events notify the frontend when owner-accessible state should be refreshed.
 
 ---
 
@@ -342,19 +383,29 @@ The frontend connects to the backend WebSocket/STOMP endpoint:
 /ws
 ```
 
-For global board-list updates, the frontend subscribes to:
+Before activating the STOMP client, the frontend loads the persisted authentication session. The JWT is sent in the STOMP `CONNECT` headers:
+
+```http
+Authorization: Bearer <token>
+```
+
+The backend validates the token, loads the matching user account, and establishes the account email as the authenticated WebSocket principal. Connections with missing, blank, malformed, invalid, or unknown-user tokens are rejected.
+
+For user-specific board-list updates, the frontend subscribes to:
 
 ```text
-/topic/activity
+/user/queue/activity
 ```
 
 For a selected board, the frontend subscribes to:
 
 ```text
-/topic/boards/{boardId}/activity
+/user/queue/boards/{boardId}/activity
 ```
 
-When global board-level events arrive, the frontend refreshes or updates the board list:
+The backend sends events with owner-targeted user delivery rather than shared `/topic/...` broadcasts. Multiple tabs authenticated as the same account receive the same live updates, while sessions authenticated as different accounts do not receive each other's board or activity events.
+
+When owner-specific board-level events arrive, the frontend refreshes or updates the board list:
 
 1. BOARD_CREATED
 2. BOARD_UPDATED
@@ -380,10 +431,11 @@ The Activity Feed currently supports three synchronization modes.
 Default product behavior.
 
 ```text
-Backend broadcasts activity event
-→ frontend receives event
+Backend records an owner-scoped activity event
+→ backend sends the event to the owner's private user queue
+→ authenticated frontend receives the event
 → Activity Feed updates
-→ board/task state refreshes
+→ board/task state refreshes through protected REST requests
 ```
 
 ### HTTP polling
@@ -496,7 +548,15 @@ If backend behavior is involved, also run backend tests:
 
 ```bash
 cd ../backend
+
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
+SPRING_DATASOURCE_USERNAME=taskboard_user \
+SPRING_DATASOURCE_PASSWORD=taskboard_password \
 ./mvnw test
 ```
 
+The completed ownership and authenticated WebSocket milestone passes 81 backend tests. Frontend verification passes with zero lint warnings or errors and a successful production build.
+
 Drag-and-drop task movement is implemented for moving tasks between columns. The `Move to` dropdown remains available as a fallback movement path.
+
+The next frontend milestone is board membership and shared-board access. Owners will be able to manage members, and existing board, column, task, activity, and real-time authorization will be extended to approved members.

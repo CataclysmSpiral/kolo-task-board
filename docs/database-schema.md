@@ -2,27 +2,43 @@
 
 ## Overview
 
-This document describes the database schema for the Real-Time Collaborative Engineering Board backend.
+This document describes the PostgreSQL schema for the Real-Time Collaborative Engineering Board backend.
 
-The backend uses PostgreSQL as the relational database.
+The current application schema contains five main domain tables:
 
-The current schema is based on five main tables:
+- `user_accounts`
+- `boards`
+- `board_columns`
+- `tasks`
+- `activity_events`
 
-- user_accounts
-- boards
-- board_columns
-- tasks
-- activity_events
+Flyway also maintains:
 
-These tables support authentication and the core task board structure:
+- `flyway_schema_history`
 
-    UserAccount
+The domain tables support authentication, mandatory resource ownership, task-board workflows, and owner-scoped activity history:
 
-    Board
-      └── BoardColumn
-            └── Task
+```text
+UserAccount
+    |
+    | owns
+    v
+  Board
+    |
+    v
+BoardColumn
+    |
+    v
+   Task
 
-The activity_events table records important actions that happen in the system, such as board creation, board editing, board deletion, column creation, task creation, task editing, task movement, and task deletion.
+UserAccount
+    |
+    | owns
+    v
+ActivityEvent
+```
+
+The `activity_events` table records board, column, and task actions. Each activity event has a mandatory owner and may retain related board, column, and task IDs for historical context.
 
 ---
 
@@ -30,27 +46,32 @@ The activity_events table records important actions that happen in the system, s
 
 ## High-Level Relationship Model
 
-    user_accounts
-
-    boards
-      └── board_columns
-            └── tasks
-
-    activity_events
-      ├── optional boardId
-      ├── optional columnId
-      └── optional taskId
+```text
+user_accounts
+    ├── owns many boards
+    │       └── board_columns
+    │               └── tasks
+    │
+    └── owns many activity_events
+            ├── optional board_id
+            ├── optional column_id
+            └── optional task_id
+```
 
 ## Relationship Summary
 
 - One user account represents one registered application user.
-- User accounts currently support backend register/login authentication.
+- One user account can own many boards.
+- Every board has exactly one mandatory owner.
 - One board can have many board columns.
 - One board column belongs to one board.
 - One board column can have many tasks.
 - One task belongs to one board column.
-- One activity event may reference a board, column, task, or a combination of them.
-- Board ownership and board membership relationships are planned next.
+- Task and column access is derived through the owning board.
+- One user account can own many activity events.
+- Every activity event has exactly one mandatory owner.
+- One activity event may retain a board ID, column ID, task ID, or a combination of them.
+- Board membership is not implemented yet and is the next schema milestone
 
 ---
 
@@ -76,7 +97,9 @@ Example users:
 
 ## Java Entity
 
-    UserAccount.java
+```text
+UserAccount.java
+```
 
 ## Important Design Decisions
 
@@ -88,7 +111,9 @@ Emails are normalized by the authentication service before registration and logi
 
 The password_hash field stores a BCrypt hash. Plain-text passwords are never stored or returned by the API.
 
-The current authentication milestone stores users independently. Board ownership and membership relationships are planned next.
+Registered users are connected directly to owned boards through `boards.owner_id` and to owned activity history through `activity_events.owner_id`.
+
+The current authorization model is owner-only. A future board-membership table will allow approved users to access shared boards without replacing the existing owner relationship.
 
 ---
 
@@ -107,24 +132,58 @@ Example boards:
 | Column | Type | Nullable | Description |
 |---|---|---|---|
 | id | BIGSERIAL / Long | No | Primary key |
+| owner_id | BIGINT / Long | No | Foreign key reference to user_accounts.id |
 | name | VARCHAR(120) | No | Human-readable board name |
 | description | VARCHAR(500) | Yes | Optional board description |
-| created_at | TIMESTAMP | No | When the board was created |
-| updated_at | TIMESTAMP | No | When the board was last updated |
+| created_at | TIMESTAMP WITH TIME ZONE | No | When the board was created |
+| updated_at | TIMESTAMP WITH TIME ZONE | No | When the board was last updated |
 
 ## Java Entity
 
-    Board.java
+```text
+Board.java
+```
+
+## Owner Relationship
+
+Each board belongs to one registered user account.
+
+In Java, this is represented by:
+
+```java
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "owner_id", nullable = false)
+private UserAccount owner;
+```
+
+Database constraint:
+
+```text
+fk_boards_owner
+boards.owner_id -> user_accounts.id
+```
+
+Ownership index:
+
+```text
+idx_boards_owner_id
+```
 
 ## Important Design Decisions
 
-The board is the top-level container.
+The board is the top-level task container.
+
+Every board must have an owner. The `owner_id` column is `NOT NULL`, and its foreign key requires the owner to exist in `user_accounts`.
+
+Board creation does not accept an owner ID from the client. `BoardService` resolves the authenticated user and assigns that account as the owner.
 
 The name field is required because every board must be identifiable to the user.
 
 The description field is optional so users can add context without being forced to write extra information.
 
-The createdAt and updatedAt fields support auditability and make it clear when records were created or modified.
+The `createdAt` and `updatedAt` fields support auditability and make it clear when records were created or modified.
+
+Owner-aware repository queries use `owner_id` to prevent one user from retrieving or modifying another user's board.
 
 ---
 
@@ -152,7 +211,9 @@ Example columns:
 
 ## Java Entity
 
-    BoardColumn.java
+```text
+BoardColumn.java
+```
 
 ## Relationship
 
@@ -160,9 +221,11 @@ Each board column belongs to one board.
 
 In Java, this is represented by:
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "board_id", nullable = false)
-    private Board board;
+```java
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "board_id", nullable = false)
+private Board board;
+```
 
 ## Important Design Decisions
 
@@ -204,7 +267,9 @@ Example tasks:
 
 ## Java Entity
 
-    Task.java
+```text
+Task.java
+```
 
 ## Relationship
 
@@ -212,9 +277,11 @@ Each task belongs to one board column.
 
 In Java, this is represented by:
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "column_id", nullable = false)
-    private BoardColumn column;
+```java
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "column_id", nullable = false)
+private BoardColumn column;
+```
 
 ## Important Design Decisions
 
@@ -251,16 +318,47 @@ It supports:
 | Column | Type | Nullable | Description |
 |---|---|---|---|
 | id | BIGSERIAL / Long | No | Primary key |
+| owner_id | BIGINT / Long | No | Foreign key reference to user_accounts.id |
 | event_type | VARCHAR(80) | No | Type of event, such as TASK_CREATED |
 | message | VARCHAR(500) | No | Human-readable event message |
-| board_id | BIGINT / Long | Yes | Optional board ID connected to the event |
-| column_id | BIGINT / Long | Yes | Optional column ID connected to the event |
-| task_id | BIGINT / Long | Yes | Optional task ID connected to the event |
-| created_at | TIMESTAMP | No | When the event was created |
+| board_id | BIGINT / Long | Yes | Optional related board ID retained for history |
+| column_id | BIGINT / Long | Yes | Optional related column ID retained for history |
+| task_id | BIGINT / Long | Yes | Optional related task ID retained for history |
+| created_at | TIMESTAMP WITH TIME ZONE | No | When the event was created |
 
 ## Java Entity
 
-    ActivityEvent.java
+```text
+ActivityEvent.java
+```
+
+## Owner Relationship
+
+Each activity event belongs to one registered user account.
+
+In Java, this is represented by:
+
+```java
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "owner_id", nullable = false)
+private UserAccount owner;
+```
+
+Database constraint:
+
+```text
+fk_activity_events_owner
+activity_events.owner_id -> user_accounts.id
+```
+
+Ownership indexes:
+
+```text
+idx_activity_events_owner_id
+idx_activity_events_owner_board_id
+```
+
+Direct ownership allows historical activity to remain attributable to its user even when a related board or task is later deleted.
 
 ## Current Event Types
 
@@ -277,6 +375,7 @@ The backend currently records these event types:
 
 ## Example Activity Events
 
+```text
     BOARD_CREATED:
     Board "Engineering Workflow Demo" was created.
 
@@ -300,42 +399,88 @@ The backend currently records these event types:
 
     TASK_DELETED:
     Task "Remove outdated task" was deleted from column "Done".
+```
 
 ## Important Design Decisions
 
 Activity events are stored separately from boards, columns, and tasks.
 
-This makes the activity log flexible.
+Every event has a mandatory `UserAccount` owner. The owner relationship is enforced through a foreign key, while board, column, and task context remains stored as optional scalar IDs.
 
 An activity event can reference:
 
-- only a board
-- a board and a column
-- a board, column, and task
+- only a board;
+- a board and column;
+- a board, column, and task;
+- no board when recording a system-level owner event.
 
-The event table does not currently enforce foreign key relationships through JPA associations.
+The optional scalar references keep activity records lightweight and avoid requiring large entity graphs when activity history is requested.
 
-Instead, it stores optional ID references.
+This design also preserves historical context after related resources are deleted. For example, a `BOARD_DELETED` event retains its owner, deleted board ID, and descriptive message after the board row has been removed.
 
-This keeps activity events lightweight and avoids loading large object graphs whenever activity history is requested.
+Activity events currently support:
 
-This also allows activity history to remain available after a board, column, or task is deleted. For example, a `BOARD_DELETED` event can keep the deleted board ID and message even after the board row itself has been removed.
-
-These events are now used for backend WebSocket broadcasting, frontend real-time activity updates, and synchronization research evidence.
+- owner-scoped REST activity history;
+- authenticated private WebSocket delivery;
+- same-account cross-tab updates;
+- cross-account event isolation;
+- synchronization research evidence.
 
 ---
 
 # Current Relationship Details
 
+## UserAccount to Board
+
+Relationship:
+
+```text
+One UserAccount -> Many owned Boards
+Each Board -> One UserAccount owner
+```
+
+Implementation:
+
+```text
+Board has a mandatory many-to-one relationship with UserAccount.
+```
+
+Why:
+
+Board ownership is the primary authorization boundary. Columns and tasks inherit access control through their parent board.
+
+## UserAccount to ActivityEvent
+
+Relationship:
+
+```text
+One UserAccount -> Many owned ActivityEvents
+Each ActivityEvent -> One UserAccount owner
+```
+
+Implementation:
+
+```text
+ActivityEvent has a mandatory many-to-one relationship with UserAccount.
+```
+
+Why:
+
+Direct event ownership preserves owner-scoped historical activity after related board or task deletion.
+
 ## Board to BoardColumn
 
 Relationship:
 
-    One Board -> Many BoardColumns
+```text
+One Board -> Many BoardColumns
+```
 
 Implementation:
 
-    BoardColumn has a many-to-one relationship with Board.
+```text
+BoardColumn has a many-to-one relationship with Board.
+```
 
 Why:
 
@@ -347,11 +492,15 @@ A board is a container. A board may contain several columns, but each column bel
 
 Relationship:
 
-    One BoardColumn -> Many Tasks
+```text
+One BoardColumn -> Many Tasks
+```
 
 Implementation:
 
-    Task has a many-to-one relationship with BoardColumn.
+```text
+Task has a many-to-one relationship with BoardColumn.
+```
 
 Why:
 
@@ -359,19 +508,22 @@ A column is a workflow stage. A column may contain several tasks, but each task 
 
 ---
 
-## ActivityEvent References
+## ActivityEvent Context References
 
 Relationship:
 
-    ActivityEvent optionally references boardId, columnId, and taskId.
+```text
+ActivityEvent has one mandatory owner.
+ActivityEvent may retain boardId, columnId, and taskId.
+```
 
 Why:
 
-Activity events are historical records. They describe what happened at a certain moment.
+Activity events are historical records describing what happened at a particular moment.
 
-They do not need full object relationships for the current implementation.
+The owner is a real foreign-key relationship because owner-scoped access must remain enforceable. Board, column, and task references remain optional scalar IDs so historical records survive deletion without requiring those entities to remain present.
 
-This design keeps the activity history simple, flexible, and suitable for future real-time event broadcasting.
+This design supports the current owner-scoped activity API and authenticated private real-time delivery.
 
 ---
 
@@ -383,37 +535,55 @@ The system uses integer position fields for ordering.
 
 Columns are ordered by:
 
-    board_columns.position
+```text
+board_columns.position
+```
 
-Repository method:
+Owner-aware repository method:
 
-    findByBoardIdOrderByPositionAsc(Long boardId)
+```text
+findByBoardIdAndBoardOwnerIdOrderByPositionAsc(
+    Long boardId,
+    Long ownerId
+)
+```
 
-This returns columns from left to right.
+This returns columns from left to right only when the parent board belongs to the authenticated owner.
 
 Example:
 
-    0 = To Do
-    1 = In Progress
-    2 = Done
+```text
+0 = To Do
+1 = In Progress
+2 = Done
+```
 
 ## Task Ordering
 
 Tasks are ordered by:
 
-    tasks.position
+```text
+tasks.position
+```
 
-Repository method:
+Owner-aware repository method:
 
-    findByColumnIdOrderByPositionAsc(Long columnId)
+```text
+findByColumnIdAndColumnBoardOwnerIdOrderByPositionAsc(
+    Long columnId,
+    Long ownerId
+)
+```
 
-This returns tasks from top to bottom inside a column.
+This returns tasks from top to bottom only when the column belongs to a board owned by the authenticated user.
 
 Example:
 
-    0 = First task
-    1 = Second task
-    2 = Third task
+```text
+0 = First task
+1 = Second task
+2 = Third task
+```
 
 ---
 
@@ -423,41 +593,124 @@ The entities use lifecycle methods to set timestamps automatically.
 
 ## Created Timestamp
 
-The createdAt field is set before a record is first saved.
+The `createdAt` field is set before a record is first saved.
 
 Implemented using:
 
-    @PrePersist
+```java
+@PrePersist
+```
 
 ## Updated Timestamp
 
-The updatedAt field is updated before a record is modified.
+The `updatedAt` field is updated before a mutable record is modified.
 
 Implemented using:
 
-    @PreUpdate
+```java
+@PreUpdate
+```
 
-This applies to:
+Created and updated timestamps apply to:
 
-- Board
-- BoardColumn
-- Task
+- `UserAccount`
+- `Board`
+- `BoardColumn`
+- `Task`
 
-ActivityEvent currently only has createdAt because events are historical records and should not normally be updated.
+`ActivityEvent` has only `createdAt` because activity events are historical records and should not normally be updated.
 
 ---
 
-# Current Persistence Strategy
+# Current Persistence and Migration Strategy
 
-The backend currently uses:
+Flyway manages controlled database schema changes.
 
-    spring.jpa.hibernate.ddl-auto=update
+Current migration files:
 
-This allows Hibernate to create and update tables automatically during local development.
+```text
+backend/src/main/resources/db/migration/
+├── V1__initial_schema.sql
+└── V2__add_board_ownership.sql
+```
 
-This is useful while the schema is still evolving.
+The existing development schema was already non-empty when Flyway was introduced. The controlled migration process therefore:
 
-For production-quality deployments, this should later be replaced with a controlled migration tool such as Flyway or Liquibase.
+1. created `flyway_schema_history`;
+2. baselined the existing schema at version `1`;
+3. applied version `2`;
+4. added board and activity ownership;
+5. backfilled existing rows;
+6. added foreign-key constraints and ownership indexes;
+7. allowed Hibernate to validate the migrated schema.
+
+Current Hibernate configuration:
+
+```properties
+spring.jpa.hibernate.ddl-auto=validate
+```
+
+Hibernate no longer creates or modifies the application schema automatically. Hibernate validates that the entity mappings match the Flyway-managed database schema.
+
+Current Flyway configuration includes:
+
+```properties
+spring.flyway.enabled=true
+spring.flyway.baseline-on-migrate=${SPRING_FLYWAY_BASELINE_ON_MIGRATE:false}
+```
+
+`baseline-on-migrate` was enabled only for the first controlled migration of the existing development database. It is not required during normal application startup because the Flyway history table now exists.
+
+## Applied Migration History
+
+The migrated development database currently contains:
+
+```text
+Version 1
+    Type: BASELINE
+    Description: << Flyway Baseline >>
+    Success: true
+
+Version 2
+    Type: SQL
+    Description: add board ownership
+    Success: true
+```
+
+Version `2` performed the following ownership migration:
+
+```text
+boards.owner_id
+    -> added
+    -> existing boards backfilled to the existing user account
+    -> changed to NOT NULL
+    -> foreign key added
+    -> owner index added
+
+activity_events.owner_id
+    -> added
+    -> existing activity events backfilled to the existing user account
+    -> changed to NOT NULL
+    -> foreign key added
+    -> owner indexes added
+```
+
+The controlled migration verified:
+
+```text
+3 existing boards assigned to owner ID 1
+219 existing activity events assigned to owner ID 1
+0 ownerless boards
+0 ownerless activity events
+```
+
+A local database backup was created before the first migration:
+
+```text
+/tmp/taskboard-before-board-ownership.sql
+```
+
+This backup path is local development evidence and is not a version-controlled project artifact.
 
 ---
 
@@ -467,49 +720,117 @@ The backend uses environment-based database configuration.
 
 Default local development values are defined in:
 
-    backend/src/main/resources/application.properties
+```text
+backend/src/main/resources/application.properties
+```
 
-The backend supports these environment variables:
+Supported datasource environment variables:
 
-    SPRING_DATASOURCE_URL
-    SPRING_DATASOURCE_USERNAME
-    SPRING_DATASOURCE_PASSWORD
+```text
+SPRING_DATASOURCE_URL
+SPRING_DATASOURCE_USERNAME
+SPRING_DATASOURCE_PASSWORD
+```
 
-If no environment variables are provided, the backend connects to local PostgreSQL at:
+Supported Flyway environment variable:
 
-    jdbc:postgresql://localhost:5432/taskboard_db
+```text
+SPRING_FLYWAY_BASELINE_ON_MIGRATE
+```
 
-The Docker PostgreSQL database is available at:
+If no datasource environment variables are provided, the backend connects to:
 
-    jdbc:postgresql://localhost:5433/taskboard_db
+```text
+jdbc:postgresql://localhost:5432/taskboard_db
+```
 
-To run the backend against Docker PostgreSQL, use:
+Docker PostgreSQL is exposed on the host at:
 
-    SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+```text
+jdbc:postgresql://localhost:5433/taskboard_db
+```
 
-This configuration makes the backend easier to run in different environments, including:
+Run the backend against Docker PostgreSQL with:
 
-- local development
-- Docker-based development
-- GitHub Actions
-- future production deployment
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
+SPRING_DATASOURCE_USERNAME=taskboard_user \
+SPRING_DATASOURCE_PASSWORD=taskboard_password \
+./mvnw spring-boot:run
+```
+
+Run the complete backend test suite against Docker PostgreSQL with:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
+SPRING_DATASOURCE_USERNAME=taskboard_user \
+SPRING_DATASOURCE_PASSWORD=taskboard_password \
+./mvnw test
+```
+
+The completed ownership and authenticated WebSocket milestone passes:
+
+```text
+Tests run: 81
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+```
+
+This configuration supports:
+
+- local development;
+- Docker-based PostgreSQL development;
+- GitHub Actions;
+- future production deployment.
 
 ---
 
 # Future Database Improvements
 
-Planned database improvements include:
+The next major schema milestone is board membership for shared-board collaboration.
 
-- controlled schema migrations using Flyway or Liquibase
-- board owner relationship connected to user_accounts
-- board membership table for shared boards
-- task priority field
-- task category field
-- task blocked status
-- stronger constraints for ordering
-- indexes for frequently queried columns, including user-owned board lookup
-- improved activity event metadata, possibly including actor/user information
-- possible optimistic locking for concurrent updates
+Expected table direction:
+
+```text
+board_members
+├── id
+├── board_id
+├── user_account_id
+├── role
+├── created_at
+└── updated_at
+```
+
+Initial role direction:
+
+```text
+OWNER
+MEMBER
+```
+
+The existing `boards.owner_id` relationship remains the authoritative board owner. The membership table will add access for approved registered users rather than replacing direct ownership.
+
+Expected membership constraints and indexes include:
+
+- foreign key from `board_members.board_id` to `boards.id`;
+- foreign key from `board_members.user_account_id` to `user_accounts.id`;
+- unique constraint on `(board_id, user_account_id)`;
+- index for boards accessible to one user;
+- index for members of one board;
+- prevention of duplicate membership records;
+- defined behavior when an owner attempts to add the owner account as a member.
+
+Additional possible improvements include:
+
+- task priority;
+- task category;
+- task blocked status;
+- stronger ordering constraints;
+- same-column task-position rebalancing;
+- optimistic locking for concurrent updates;
+- richer activity metadata where required.
 
 ---
 
@@ -517,14 +838,21 @@ Planned database improvements include:
 
 This database schema demonstrates:
 
-- relational database design
-- one-to-many relationships
-- entity modeling
-- foreign-key style references
-- ordering strategies
-- audit/history design
-- timestamp management
-- separation between domain entities and API DTOs
-- preparation for real-time collaboration and concurrency handling
+- relational database design;
+- one-to-many relationships;
+- mandatory ownership relationships;
+- entity modeling;
+- foreign-key constraints;
+- database indexes;
+- owner-scoped query design;
+- controlled schema migrations;
+- safe migration and data backfilling;
+- ordering strategies;
+- audit and activity-history design;
+- timestamp management;
+- separation between domain entities and API DTOs;
+- preparation for shared-board collaboration and concurrency handling.
 
-The schema now supports backend authentication through persisted user accounts and remains intentionally designed for future features such as user-owned boards, board membership, WebSocket updates, and research-based synchronization experiments.
+The schema now supports persisted authentication, mandatory board ownership, mandatory activity ownership, owner-scoped data access, authenticated real-time delivery, controlled Flyway migrations, and research-based synchronization experiments.
+
+Board membership remains the next database milestone. The future membership model will extend access from owner-only to owner-or-member without weakening the existing ownership constraints.

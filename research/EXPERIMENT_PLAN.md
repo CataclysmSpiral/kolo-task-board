@@ -33,14 +33,16 @@ PATCH /api/tasks/{taskId}/move
 GET /api/boards/{boardId}/activity
 ```
 
-WebSocket/STOMP is used to receive board-specific real-time activity events:
+At the time of the synchronization experiment, WebSocket/STOMP used the following endpoint and shared board-specific destination:
 
 ```text
 /ws
 /topic/boards/{boardId}/activity
 ```
 
-The current frontend already uses WebSocket messages to update the activity feed and refresh relevant board state across browser tabs.
+The experiment-time frontend used WebSocket messages to update the activity feed and refresh relevant board state across browser tabs.
+
+This destination records the architecture used during the experiment. It should not be interpreted as the final secured product destination.
 
 ---
 
@@ -75,9 +77,9 @@ Expected behavior:
 
 ### Approach 3: WebSocket-Based Activity Updates
 
-In this approach, the frontend subscribes to board-specific WebSocket activity events.
+In the experiment-time implementation, the frontend subscribed to shared board-specific WebSocket activity events.
 
-Example:
+Experiment-time destination:
 
 ```text
 /topic/boards/{boardId}/activity
@@ -85,11 +87,13 @@ Example:
 
 Expected behavior:
 
-- backend sends activity events when changes happen
-- browser sessions update without manual refresh
-- better collaborative experience
-- requires connection lifecycle handling
-- requires reconnect and duplicate event handling
+- the backend sends activity events when changes happen;
+- browser sessions update without manual refresh;
+- the approach provides a better collaborative experience;
+- the implementation requires connection lifecycle handling;
+- the implementation requires reconnect and duplicate-event handling.
+
+The experiment evaluates push-based synchronization behavior. Authentication and cross-account authorization were outside the original experiment scope.
 
 ---
 
@@ -172,11 +176,14 @@ Live -> Connecting -> Live
 The experiment will use the local development environment.
 
 ```text
-React frontend:       http://localhost:5173
-Spring Boot backend:  http://localhost:8080
-Docker PostgreSQL:    localhost:5433
-WebSocket endpoint:   http://localhost:8080/ws
+React frontend:                  http://localhost:5173
+Spring Boot backend:             http://localhost:8080
+Docker PostgreSQL:               localhost:5433
+WebSocket endpoint:              http://localhost:8080/ws
+Experiment-time board topic:     /topic/boards/{boardId}/activity
 ```
+
+The topic shown above records the implementation used when the experiment was performed. The secured product architecture was added afterward.
 
 Docker PostgreSQL is used for database consistency.
 
@@ -291,14 +298,25 @@ Expected outcome:
 
 The experiment will be performed in a local development environment, not a production deployment.
 
-Current known limitations:
+Experiment-time limitations:
 
-- backend register/login authentication exists, but the synchronization experiment did not test authenticated multi-user sessions
-- no board membership authorization yet
-- no production-grade external message broker yet
-- formal measurements were recorded in the local development environment
-- timing measurements may be approximate unless browser performance tools or custom timestamps are added
-- WebSocket refresh currently uses REST clients to reload persisted board state after real-time events
+- the synchronization experiment did not test authenticated multi-user sessions;
+- the experiment used shared board-specific WebSocket topics;
+- board membership authorization was not implemented;
+- no production-grade external message broker was used;
+- formal measurements were recorded in the local development environment;
+- timing measurements may be approximate unless browser performance tools or custom timestamps are added;
+- WebSocket notifications used REST clients to reload persisted board state.
+
+Post-experiment implementation update:
+
+- board, column, task, and activity APIs are now JWT-protected;
+- board lists are now user-specific;
+- board, column, task, and activity access is owner-scoped;
+- STOMP connections now require JWT authentication;
+- shared activity topics were replaced by private `/user/queue/...` destinations;
+- same-account live updates and cross-account event isolation were verified;
+- board membership remains future work.
 
 ---
 
@@ -314,9 +332,30 @@ This experiment preparation is successful when:
 
 ---
 
+## Post-Experiment Security Evolution
+
+After the synchronization experiment was completed, the application retained the WebSocket push model while adding an owner-specific security layer.
+
+Current secured destinations:
+
+```text
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
+```
+
+This later security work does not alter the original experiment results. The experiment compared manual refresh, periodic polling, and push-based WebSocket synchronization. The secured implementation still uses push-based WebSocket notifications, but delivery is now limited to authenticated sessions belonging to the event owner.
+
+Board membership and delivery to shared-board participants remain future work.
+
 ## Current Outcome
 
 The planned experiment has been completed for the current project scope.
+
+File:
+
+```text
+research/EXPERIMENT_RESULTS.md
+```
 
 Completed outputs:
 

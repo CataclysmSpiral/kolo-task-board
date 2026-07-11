@@ -4,17 +4,17 @@
 
 This document explains how Docker is used in the Real-Time Collaborative Engineering Board project.
 
-Docker is used to make the development environment more reproducible.
-
-The first Docker setup in this project provides a PostgreSQL database using Docker Compose.
-
-The backend can still be run locally using Maven during development.
+Docker provides a reproducible PostgreSQL development database through Docker Compose. The Spring Boot backend and React frontend currently run directly on the development machine.
 
 Current Docker setup:
 
-- PostgreSQL runs in Docker
-- Spring Boot backend runs locally
-- React frontend runs locally with Vite
+- PostgreSQL 17 runs in Docker;
+- PostgreSQL is exposed on host port `5433`;
+- Spring Boot runs locally through Maven;
+- React runs locally through Vite;
+- Flyway manages database schema migrations;
+- Hibernate validates the Flyway-managed schema;
+- the backend connects to Docker PostgreSQL through environment variables.
 
 ---
 
@@ -38,15 +38,21 @@ The current Docker Compose setup includes one service:
 
 The service is defined in:
 
-    docker-compose.yml
+```text
+docker-compose.yml
+```
 
 The PostgreSQL container uses:
 
-    image: postgres:17
+```text
+postgres:17
+```
 
 Container name:
 
-    engineering-board-postgres
+```text
+engineering-board-postgres
+```
 
 ---
 
@@ -56,146 +62,246 @@ The Docker PostgreSQL service uses the same database credentials as the backend 
 
 Database name:
 
-    taskboard_db
+```text
+taskboard_db
+```
 
 Database user:
 
-    taskboard_user
+```text
+taskboard_user
+```
 
 Database password:
 
-    taskboard_password
+```text
+taskboard_password
+```
 
 Internal container port:
 
-    5432
+```text
+5432
+```
 
 Host machine port:
 
-    5433
+```text
+5433
+```
 
 ---
 
 # Why Port 5433 Is Used
 
-The Mac already has a local PostgreSQL server running on:
+A local PostgreSQL server may already use:
 
-    localhost:5432
+```text
+localhost:5432
+```
 
 To avoid a port conflict, Docker PostgreSQL is exposed on:
 
-    localhost:5433
+```text
+localhost:5433
+```
 
-This means the project can support both database options:
+Current database options:
 
-    Local PostgreSQL:
-    localhost:5432
+```text
+Local PostgreSQL:   localhost:5432
+Docker PostgreSQL:  localhost:5433
+```
 
-    Docker PostgreSQL:
-    localhost:5433
+The container still runs PostgreSQL internally on port `5432`.
 
-The Docker container still runs PostgreSQL internally on port 5432.
+Port mapping:
 
-The port mapping is:
-
-    5433:5432
+```text
+5433:5432
+```
 
 ---
 
 # Starting Docker PostgreSQL
 
-To start the PostgreSQL container, run this command from the project root:
+Start only the PostgreSQL service from the project root:
 
-    docker compose up -d
+```bash
+docker compose up -d postgres
+```
 
-The -d flag runs the container in detached mode, meaning it runs in the background.
+The `-d` flag runs the container in detached mode.
 
-After starting the container, check running containers with:
+Inspect the Compose services:
 
-    docker ps
+```bash
+docker compose ps
+```
 
 Expected container name:
 
-    engineering-board-postgres
+```text
+engineering-board-postgres
+```
+
+Expected port mapping:
+
+```text
+0.0.0.0:5433->5432/tcp
+```
 
 ---
 
 # Checking PostgreSQL Readiness
 
-To verify that the Docker PostgreSQL database is accepting connections, run:
+Verify that Docker PostgreSQL is accepting connections:
 
-    docker exec engineering-board-postgres pg_isready -U taskboard_user -d taskboard_db
+```bash
+docker exec engineering-board-postgres \
+  pg_isready -U taskboard_user -d taskboard_db
+```
 
 Expected output:
 
-    /var/run/postgresql:5432 - accepting connections
+```text
+/var/run/postgresql:5432 - accepting connections
+```
 
 ---
 
 # Stopping Docker PostgreSQL
 
-To stop the Docker PostgreSQL container, run this command from the project root:
+Stop and remove the Compose container and network:
 
-    docker compose down
+```bash
+docker compose down
+```
 
-This stops and removes the container and network.
+The named database volume remains available.
 
-The database volume is kept unless the -v flag is used.
+The following destructive command also removes the database volume:
 
-Do not use this command unless you intentionally want to delete the database volume:
+```bash
+docker compose down -v
+```
 
-    docker compose down -v
+Do not use `docker compose down -v` unless permanent deletion of the development database is intended.
 
 ---
 
 # Docker Volume
 
-The PostgreSQL data is stored in a Docker volume:
+PostgreSQL data is stored in the named Docker volume:
 
-    postgres_data
+```text
+postgres_data
+```
 
-This volume keeps database data even if the container is stopped and recreated.
+This volume preserves database data when the container is stopped or recreated.
 
 The volume is defined in:
 
-    docker-compose.yml
+```text
+docker-compose.yml
+```
 
 ---
 
 # Current Backend Database Connection
 
-The backend uses environment-friendly database configuration.
+The backend uses environment-based database configuration.
 
-The default local development database URL is:
+Default datasource URL:
 
-    jdbc:postgresql://localhost:5432/taskboard_db
+```text
+jdbc:postgresql://localhost:5432/taskboard_db
+```
 
-This means that if no environment variables are provided, the backend connects to the local PostgreSQL server on port 5432.
+Docker PostgreSQL datasource URL:
 
-The Docker PostgreSQL database is available at:
+```text
+jdbc:postgresql://localhost:5433/taskboard_db
+```
 
-    jdbc:postgresql://localhost:5433/taskboard_db
+Supported datasource environment variables:
 
-To run the backend against Docker PostgreSQL, use:
+```text
+SPRING_DATASOURCE_URL
+SPRING_DATASOURCE_USERNAME
+SPRING_DATASOURCE_PASSWORD
+```
 
-    SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+Supported Flyway environment variable:
 
-The backend supports the following environment variables:
-
-    SPRING_DATASOURCE_URL
-    SPRING_DATASOURCE_USERNAME
-    SPRING_DATASOURCE_PASSWORD
+```text
+SPRING_FLYWAY_BASELINE_ON_MIGRATE
+```
 
 Default values are defined in:
 
-    backend/src/main/resources/application.properties
+```text
+backend/src/main/resources/application.properties
+```
 
-This allows the backend to switch between:
+Run the backend against Docker PostgreSQL from the `backend` directory:
 
-- local PostgreSQL
-- Docker PostgreSQL
-- GitHub Actions PostgreSQL
-- future production database configuration
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
+SPRING_DATASOURCE_USERNAME=taskboard_user \
+SPRING_DATASOURCE_PASSWORD=taskboard_password \
+./mvnw spring-boot:run
+```
+
+Run the backend tests against Docker PostgreSQL:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
+SPRING_DATASOURCE_USERNAME=taskboard_user \
+SPRING_DATASOURCE_PASSWORD=taskboard_password \
+./mvnw test
+```
+
+The completed ownership and authenticated WebSocket milestone currently passes:
+
+```text
+Tests run: 81
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+```
+
+---
+
+# Flyway Schema Management
+
+Flyway manages the PostgreSQL schema used by the application.
+
+Current migrations:
+
+```text
+V1__initial_schema.sql
+V2__add_board_ownership.sql
+```
+
+The existing development database was baselined at version `1`. Version `2` added mandatory ownership to boards and activity events, backfilled existing rows, and added ownership constraints and indexes.
+
+Hibernate validates the migrated schema:
+
+```properties
+spring.jpa.hibernate.ddl-auto=validate
+```
+
+Normal startup does not require:
+
+```text
+SPRING_FLYWAY_BASELINE_ON_MIGRATE=true
+```
+
+That setting was used only for the first controlled baseline of the existing non-empty database. The Flyway history table now exists, so later startup validates the recorded migrations normally.
+
+The Docker named volume preserves both application data and `flyway_schema_history`.
 
 ---
 
@@ -205,12 +311,16 @@ The current Docker Compose file defines PostgreSQL only.
 
 Current service:
 
-    postgres
+```text
+postgres
+```
 
 Future services may include:
 
-    backend
-    frontend
+```text
+backend
+frontend
+```
 
 ---
 
@@ -226,34 +336,43 @@ Spring Boot backend:  http://localhost:8080
 Docker PostgreSQL:    localhost:5433
 ```
 
-WebSocket endpoint:
+WebSocket/SockJS endpoint:
 
 ```text
 http://localhost:8080/ws
 ```
 
-Board-specific activity topic:
+Authenticated user destinations:
 
 ```text
-/topic/boards/{boardId}/activity
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
 ```
 
-The React frontend currently calls the backend board, column, task, task movement, activity, and WebSocket/STOMP integrations to:
+The frontend sends the JWT bearer token in the STOMP `CONNECT` headers. The backend authenticates the WebSocket principal and sends activity only to sessions associated with the event owner.
 
-- load boards from PostgreSQL
-- create new boards from the browser
-- load columns for a selected board
-- create new columns from the browser
-- load tasks inside board columns
-- create new tasks from the browser
-- move tasks between columns from the browser
-- load board-specific activity history from PostgreSQL
-- receive board-specific activity updates in real time through WebSocket subscriptions
+The React frontend uses the backend integrations to:
 
-The backend connects to Docker PostgreSQL by overriding the datasource URL:
+- register and log in;
+- send JWT bearer tokens with protected REST requests;
+- load only boards owned by the authenticated user;
+- create boards owned by the authenticated user;
+- edit and delete owned boards;
+- load and create columns within owned boards;
+- load, create, edit, move, and delete tasks within owned boards;
+- load owner-scoped activity history;
+- connect to `/ws` with the JWT in the STOMP `CONNECT` headers;
+- receive owner-specific board-list and selected-board events;
+- receive same-account cross-tab updates;
+- prevent cross-account WebSocket event delivery.
+
+The backend connects to Docker PostgreSQL using explicit datasource environment variables:
 
 ```bash
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
+SPRING_DATASOURCE_USERNAME=taskboard_user \
+SPRING_DATASOURCE_PASSWORD=taskboard_password \
+./mvnw spring-boot:run
 ```
 
 This setup keeps the database reproducible while allowing fast local development for the backend and frontend.
@@ -278,16 +397,20 @@ Planned Docker improvements include:
 
 The future full Docker setup may include:
 
-    React frontend container
-        |
-        v
-    Spring Boot backend container
-        |
-        v
-    PostgreSQL database container
+```text
+React frontend container
+    |
+    v
+Spring Boot backend container
+    |
+    v
+PostgreSQL database container
+```
 
-The final goal is to make the full application start with:
+The final goal is to start the full application with:
 
-    docker compose up
+```bash
+docker compose up
+```
 
 This will make the project easier to run on another machine.

@@ -22,13 +22,27 @@ React with TypeScript was chosen for the frontend because it provides a structur
 
 TypeScript adds static typing, which helps reduce mistakes as the frontend grows.
 
-The frontend has been implemented with React, TypeScript, and Vite. It currently connects to the Spring Boot backend board, column, task, activity, and WebSocket APIs. The frontend supports board listing, board creation, board editing, board deletion, selected board details, real-time board-list refresh after board-level activity events, column loading, column creation, task loading, task creation, task editing, task deletion, task movement through both drag-and-drop and a dropdown fallback, board-specific activity history, WebSocket live activity updates, HTTP polling comparison mode, and manual refresh baseline mode.
+The frontend has been implemented with React, TypeScript, and Vite. It connects to the Spring Boot authentication, board, column, task, activity, and WebSocket APIs.
 
-## Decision 4: PostgreSQL Database
+The frontend sends JWT bearer tokens with protected REST requests and STOMP connections, displays only boards owned by the authenticated user, supports board, column, and task workflows, provides owner-scoped activity history, and receives real-time events through authenticated private user queues.
 
-PostgreSQL was chosen because the project needs reliable persistent storage for boards, columns, tasks, and activity history.
+Task movement supports both drag-and-drop and a dropdown fallback. HTTP polling and manual refresh modes remain available for synchronization research comparison.
 
-A relational database also allows the project to demonstrate schema design, relationships, ordering strategies, and query behavior.
+## Decision 4: PostgreSQL With Flyway-Managed Schema Migrations
+
+PostgreSQL was chosen because the project needs reliable persistent storage for users, owned boards, columns, tasks, and owner-scoped activity history.
+
+A relational database allows the project to enforce mandatory ownership through foreign keys, support ordered board data, and use owner-aware queries.
+
+Flyway was introduced to manage schema changes explicitly. The existing non-empty development database was baselined at version `1`, and version `2` added mandatory ownership to boards and activity events.
+
+Hibernate now validates the migrated schema instead of modifying it automatically:
+
+```properties
+spring.jpa.hibernate.ddl-auto=validate
+```
+
+This decision makes schema evolution repeatable, reviewable, and safer than relying on `ddl-auto=update`.
 
 ## Decision 5: DTO-Based API Design
 
@@ -66,34 +80,47 @@ Current event types include:
 
 This makes the project more than a basic CRUD task board.
 
-Activity events provide a foundation for:
+Activity events currently support:
 
-- activity feeds
-- audit/history views
-- real-time WebSocket broadcasting
-- synchronization research
+- owner-scoped activity feeds;
+- audit and history views;
+- authenticated private WebSocket delivery;
+- same-account cross-tab updates;
+- cross-account event isolation;
+- synchronization research.
 
-## Decision 7: WebSockets for Real-Time Collaboration
+Every activity event has a mandatory owner. Board, column, and task context remains stored as optional scalar IDs so historical activity survives related resource deletion.
 
-A backend WebSocket/STOMP foundation has been implemented for real-time collaboration.
+## Decision 7: Authenticated WebSockets With Private User Destinations
 
-The backend exposes a WebSocket endpoint at:
+WebSocket/STOMP communication was selected for low-latency notifications across browser sessions.
 
-    /ws
+The backend exposes the WebSocket/SockJS endpoint:
 
-Activity events are currently broadcast to:
+```text
+/ws
+```
 
-    /topic/activity
+The frontend sends the persisted JWT in the STOMP `CONNECT` headers:
 
-Board-specific activity events are also broadcast to:
+```http
+Authorization: Bearer <token>
+```
 
-    /topic/boards/{boardId}/activity
+`WebSocketAuthenticationInterceptor` validates the token and establishes the user account email as the authenticated WebSocket principal.
 
-This design allows important backend events, such as board creation, board updates, board deletion, task creation, task updates, task movement, and task deletion, to be pushed to connected clients.
+Activity events are delivered through private user destinations:
 
-Frontend WebSocket integration is now implemented for both global board-list updates and board-specific activity updates, while broader real-time collaboration features can still be expanded later.
+```text
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
+```
 
-This approach is more suitable for collaboration than making the frontend repeatedly ask the backend for updates through polling.
+`ActivityEventBroadcaster` uses `convertAndSendToUser(...)` with the event owner's normalized email. Multiple tabs authenticated as the same account receive live events, while different accounts remain isolated.
+
+REST remains the source of persisted state. WebSocket messages provide owner-specific notifications that trigger immediate UI updates or protected REST reloads.
+
+This design provides lower update latency than polling without weakening the REST API authorization boundary.
 
 ## Decision 8: Layered Backend Architecture
 
@@ -107,13 +134,35 @@ The backend is organized into clear layers:
 
 This separation keeps the code easier to understand, test, and extend.
 
-## Decision 9: Automated Testing
+## Decision 9: Layered Automated and Runtime Testing
 
-The backend includes automated controller and service tests.
+The backend test suite covers application startup, Spring Security, JWT filtering, STOMP authentication, controllers, services, ownership rules, and owner-specific broadcasting.
 
-Controller tests verify API behavior.
+The completed ownership and authenticated WebSocket milestone passes:
 
-Service tests verify business logic, including activity-event recording, board updates, board deletion with child task and column cleanup, task editing, task deletion, and task movement.
+```text
+Tests run: 81
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+```
+
+Focused tests verify:
+
+- REST bearer-token authentication;
+- protected-route configuration;
+- STOMP `CONNECT` authentication and rejection cases;
+- current-user resolution;
+- automatic board-owner assignment;
+- owner-scoped boards, columns, tasks, and activity;
+- target-column ownership during task movement;
+- inaccessible-resource not-found behavior;
+- owner-targeted global and board-specific WebSocket delivery.
+
+Frontend verification also passes with zero lint warnings or errors and a successful production build.
+
+Two-account browser testing verified user-specific board lists, same-account live updates, cross-account REST isolation, and cross-account WebSocket isolation.
 
 ## Decision 10: Step-by-Step Incremental Development
 
@@ -129,13 +178,17 @@ The backend uses structured JSON error responses for not-found resources.
 
 Instead of returning empty HTTP 404 responses, the API returns useful error information such as:
 
-    {
-      "status": 404,
-      "error": "Not Found",
-      "message": "Board not found with ID: 999",
-      "path": "/api/boards/999",
-      "timestamp": "2026-07-03T12:30:57.813144Z"
-    }
+```json
+{
+  "status": 404,
+  "error": "Not Found",
+  "message": "Board not found with ID: 999",
+  "path": "/api/boards/999",
+  "timestamp": "2026-07-03T12:30:57.813144Z"
+}
+```
+
+For owner-scoped resources, a missing resource and a resource owned by another account return the same not-found behavior. This avoids leaking resource existence across accounts.
 
 This decision improves frontend integration because client applications can show clear error messages to users and developers.
 
@@ -169,9 +222,15 @@ GET /api/activity
 GET /api/boards/{boardId}/activity
 ```
 
-This allows the browser interface to display persisted board data, create boards, edit boards, delete boards, show selected board details, display board columns, create new columns, display tasks inside columns, create tasks, edit tasks, delete tasks, move tasks between columns, and display board-specific activity history through the backend instead of using mock data.
+The frontend uses a shared `authenticatedFetch` utility for board, column, task, and activity requests. The utility reads the persisted auth session and sends:
 
-This decision kept the frontend connected to the real backend contract early in development. It also prepared the project for WebSocket-based activity updates, authentication, multi-user collaboration features, and the completed drag-and-drop task movement experience.
+```http
+Authorization: Bearer <token>
+```
+
+The backend returns only boards and activity owned by the authenticated user. Board, column, and task mutations are also authorized through the owning board.
+
+This allows the browser interface to manage real owner-scoped PostgreSQL data instead of mock data. It also preserves one trusted backend contract for normal form actions, drag-and-drop task movement, polling, manual refresh, and WebSocket-triggered reloads.
 
 During browser-based task movement testing, the frontend exposed a backend issue in the task movement workflow.
 
@@ -183,41 +242,30 @@ The fix was to make the task creation and task movement service methods transact
 
 This decision improved reliability of the task movement workflow and showed why frontend integration testing is important: it revealed a backend issue that was not visible during earlier isolated backend work.
 
-## Decision 13: Frontend WebSocket Activity Updates
+## Decision 13: Authenticated Frontend WebSocket Activity Updates
 
-After implementing REST-based board activity history, the frontend was connected to the backend WebSocket/STOMP activity broadcasting system.
+After implementing REST-based activity history, the frontend was connected to the authenticated WebSocket/STOMP system.
 
-The backend already broadcasts activity events to:
-
-```text
-/topic/activity
-/topic/boards/{boardId}/activity
-```
-
-The React frontend now connects to the backend WebSocket endpoint:
+The frontend connects to:
 
 ```text
 /ws
 ```
 
-For a selected board, the frontend subscribes to:
+Before activation, the client reads the persisted authentication session and sends the JWT in the STOMP `CONNECT` headers.
+
+The frontend subscribes to:
 
 ```text
-/topic/boards/{boardId}/activity
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
 ```
 
-The frontend now uses two WebSocket subscription patterns:
+The first destination supports owner-specific board-list refresh. The second supports the selected board's activity feed and board-state refresh behavior.
 
-```text
-/topic/activity
-/topic/boards/{boardId}/activity
-```
+Events such as board changes, task creation, task editing, task movement, and task deletion appear in another tab authenticated as the same account without requiring a manual refresh. Sessions authenticated as another account do not receive those events.
 
-The global /topic/activity subscription is used by the board list to refresh after board-level events. The board-specific /topic/boards/{boardId}/activity subscription is used by the selected board activity feed and selected board task/column refresh behavior.
-
-This allows activity events such as board changes, task creation, task editing, task movement, and task deletion to appear in another browser tab without requiring a manual refresh.
-
-The first implementation uses WebSocket events to update the activity feed and trigger REST-based refresh behavior for board task lists. This keeps the UI consistent while avoiding complex client-side synchronization logic too early.
+WebSocket events update the activity feed and trigger protected REST reloads. This keeps persisted state authoritative while avoiding unnecessary client-side state-reconciliation complexity.
 
 During implementation, the frontend hit a browser runtime issue from `sockjs-client`:
 
@@ -239,9 +287,13 @@ After this fix, the frontend rendered normally again, the WebSocket connection b
 
 The first real-time implementation was later improved to handle connection status more clearly. The frontend now distinguishes between live, reconnecting, offline, and error states. Unexpected WebSocket closes are treated as reconnecting states, while intentional component cleanup is treated as disconnected behavior.
 
-The WebSocket subscription logic also unsubscribes any previous topic subscription before creating a new one after reconnecting. This reduces the risk of duplicate subscriptions after reconnect attempts.
+The WebSocket subscription logic unsubscribes any previous user-destination subscription before creating a new one after reconnecting. This reduces the risk of duplicate subscriptions after reconnect attempts.
 
-These improvements make the real-time layer more reliable before starting formal manual-refresh, polling, and WebSocket comparison measurements.
+A later authenticated-STOMP integration exposed a second blank-screen race. React could render authenticated board components before the auth-session synchronization effect had written the JWT to localStorage. The WebSocket client then failed because no persisted session was available.
+
+The fix writes the authenticated session to localStorage immediately inside `handleAuthenticated(...)` before setting authenticated React state. Browser retesting confirmed that login now renders the full application immediately without requiring a manual refresh.
+
+These improvements make the real-time layer more reliable while preserving manual-refresh and polling comparison modes.
 
 After the real-time connection resilience milestone, optional HTTP polling and manual refresh modes were added to the activity feed for research comparison. WebSocket mode remains the default product behavior. Polling mode checks board activity every 5 seconds and displays polling request count and last-checked time. Manual refresh mode disables automatic synchronization and requires the user to click a refresh button to reload persisted activity through REST.
 
@@ -309,30 +361,58 @@ This keeps board deletion explicit, testable, and consistent with the existing e
 
 ---
 
-## Decision 17: Spring Security and JWT Authentication Foundation
+## Decision 17: Stateless JWT Security and Owner-Scoped Access Control
 
-Spring Security and JJWT dependencies were added as the authentication foundation for the project.
+Spring Security and JJWT provide stateless authentication for the REST API.
 
-The backend now includes:
+The backend includes:
 
 ```text
 spring-boot-starter-security
-JJWT dependencies
-BCrypt password encoder
-stateless security filter chain baseline
+JJWT token generation and validation
+BCrypt password hashing
+stateless SecurityFilterChain
+JwtAuthenticationFilter
+CurrentUserService
 ```
 
-The first security milestone intentionally kept existing API routes public while authentication endpoints and user-owned board behavior were introduced incrementally. This avoided breaking the existing working application while preparing the project for register/login endpoints, JWT bearer tokens, user-owned boards, and board access control.
+Public routes are limited to the health endpoint, registration, login, CORS preflight requests, and the initial WebSocket transport endpoint.
 
-Controller tests that focus on controller behavior disable security filters with `@AutoConfigureMockMvc(addFilters = false)`. Security-specific behavior will continue to be tested separately as protected routes and access-control rules are added.
+Board, column, task, and activity routes require a valid JWT bearer token:
 
-This approach keeps the authentication work middle-high in quality without over-engineering enterprise-level security too early.
+```http
+Authorization: Bearer <token>
+```
+
+`JwtAuthenticationFilter` validates the token and establishes the authenticated Spring Security principal. `CurrentUserService` then resolves the corresponding persisted `UserAccount`.
+
+The authorization model is owner-scoped:
+
+```text
+Board
+    -> board ID + authenticated owner ID
+
+Column
+    -> column -> board -> authenticated owner
+
+Task
+    -> task -> column -> board -> authenticated owner
+
+ActivityEvent
+    -> mandatory event owner
+```
+
+Missing resources and resources owned by another account use the same not-found behavior. This prevents one account from discovering whether another account's numeric resource ID exists.
+
+Controller tests that focus only on controller behavior may disable security filters with `@AutoConfigureMockMvc(addFilters = false)`. Active security behavior is tested separately through `SecurityConfigTest`, `JwtAuthenticationFilterTest`, service ownership tests, and WebSocket authentication tests.
+
+This design provides meaningful security and resource isolation without introducing unnecessary organization-level or enterprise identity infrastructure.
 
 ## Decision 18: Real-Time Board List Refresh
 
 After board editing and deletion were added to the React frontend, browser testing showed that board creation and board updates appeared correctly in another browser tab, but board deletion could leave stale board data visible until a manual refresh.
 
-The root cause was event timing. The backend records and broadcasts the `BOARD_DELETED` activity event before deleting the board and its child data. This is intentional because the activity message still needs access to the board ID and board name.
+The root cause was event timing. The backend records the owner-scoped `BOARD_DELETED` activity event before deleting the board and its child data. This is intentional because the activity message still needs access to the owner, board ID, and board name.
 
 For `BOARD_CREATED` and `BOARD_UPDATED`, the frontend can safely reload the board list through:
 
@@ -346,7 +426,7 @@ For `BOARD_DELETED`, the frontend removes the board immediately from local board
 event.boardId
 ```
 
-This avoids showing stale board data in another browser tab if the delete event arrives before the board deletion is fully reflected in the board-list API response.
+This avoids showing stale board data in another tab authenticated as the same account if the delete event arrives before the board deletion is fully reflected in the protected board-list response. Sessions authenticated as a different account do not receive the deletion event.
 
 The final board-list real-time behavior is:
 
@@ -356,7 +436,7 @@ BOARD_UPDATED -> reload board list through REST
 BOARD_DELETED -> remove board immediately using event.boardId
 ```
 
-This keeps REST as the source of truth for normal persisted state while using WebSocket events to make cross-tab collaboration feel immediate.
+This keeps protected REST requests as the source of persisted state while private WebSocket user destinations make same-account cross-tab updates immediate.
 
 ## Decision 19: Backend Register/Login Authentication
 
@@ -410,24 +490,31 @@ Invalid email or password
 
 This avoids revealing whether the email address or password was incorrect.
 
-The current authentication milestone does not yet make all board APIs private. Existing board, column, task, and activity routes remain public until the next access-control milestone.
+Registration and login remain public. Board, column, task, and activity routes now require valid JWT authentication.
 
-The next authentication-related milestones are:
+The completed access-control behavior includes:
 
 ```text
-JWT token handling for protected board API requests
-JWT-protected board APIs
-User-specific boards
-Board ownership and membership access control
+JWT token handling for protected REST requests
+User-specific board lists
+Automatic owner assignment during board creation
+Owner-scoped board lookup, editing, and deletion
+Owner-scoped column listing and creation
+Owner-scoped task listing, creation, editing, movement, and deletion
+Owner-scoped global and board-specific activity history
+Authenticated private WebSocket delivery
+Cross-account REST and WebSocket isolation
 ```
 
-This incremental approach keeps the application working while moving it toward real authenticated collaboration.
+Board ownership is stored directly through `boards.owner_id`. Activity ownership is stored directly through `activity_events.owner_id`.
 
-## Decision 20: Frontend Register/Login Integration
+The next authentication and authorization milestone is board membership. Approved members will gain shared-board access while membership management remains restricted to the board owner.
 
-Frontend register/login integration was added after the backend authentication API was implemented.
+## Decision 20: Frontend Authentication and Protected API Integration
 
-The frontend now uses:
+Frontend registration and login were integrated with the backend authentication API.
+
+The frontend uses:
 
 ```text
 POST /api/auth/register
@@ -440,51 +527,217 @@ The authentication UI is implemented in:
 frontend/src/features/auth/AuthPanel.tsx
 ```
 
-The frontend authentication API client is implemented in:
+The typed authentication API client is implemented in:
 
 ```text
 frontend/src/api/auth.ts
 ```
 
-The authentication types are implemented in:
+The shared protected-request utility is implemented in:
+
+```text
+frontend/src/api/authenticatedFetch.ts
+```
+
+Authentication types are implemented in:
 
 ```text
 frontend/src/types/auth.ts
 ```
 
-The app stores the authenticated session in `localStorage` so a user remains signed in after refreshing the browser page.
+The frontend persists the authenticated session in `localStorage`. Protected board, column, task, and activity requests read that session and send:
 
-During browser testing, one issue was found: logging out in one browser tab did not immediately update another open tab. The second tab only noticed the logout after a manual refresh.
+```http
+Authorization: Bearer <token>
+```
 
-This was fixed by listening for the browser `storage` event in `App.tsx`. The final behavior is:
+Login and logout changes synchronize across tabs through the browser `storage` event.
+
+The final session behavior is:
 
 ```text
-Login in one tab -> other tabs update automatically
-Logout in one tab -> other tabs update automatically
-Refresh page -> auth session is restored from localStorage
+Register successfully
+    -> session is stored
+    -> authenticated application renders
+
+Login successfully
+    -> session is stored before authenticated components render
+    -> protected REST and WebSocket clients can immediately read the JWT
+
+Login or logout in one tab
+    -> other tabs update automatically
+
+Refresh the page
+    -> session is restored from localStorage
 ```
+
+An authenticated-STOMP race was discovered during browser testing. React could render board and WebSocket components before the normal synchronization effect had written the successful login session to localStorage. The WebSocket client then failed because no persisted JWT was available, producing a blank page until manual refresh.
+
+The fix writes the session to localStorage immediately inside `handleAuthenticated(...)` before setting authenticated React state.
 
 Manual browser testing verified:
 
 ```text
-Register works
+Registration works
 Login works
 Invalid login shows the backend error message
-Duplicate email registration shows the backend error message
+Duplicate registration shows the backend error message
 Logout works
-Refresh keeps the user signed in
-Cross-tab login/logout synchronization works
-Existing board, task, drag-and-drop, and real-time workflows still work after login
+Refresh preserves the authenticated session
+Cross-tab login and logout synchronization works
+Login renders the application immediately without manual refresh
+Protected board, column, task, and activity workflows work
+Real-time status becomes Live
+No browser console errors occur
 ```
 
-This keeps the authentication milestone practical and visible without over-engineering. The frontend now has a working authentication experience, while backend access control remains a separate next milestone.
+The frontend authentication milestone now includes protected REST integration, authenticated STOMP integration, user-specific board display, owner-scoped activity, and cross-account isolation.
 
-The current limitation is intentional:
+Board membership and shared-board access remain the next authentication and authorization milestone.
+
+## Decision 21: Flyway-Managed Schema Evolution
+
+Flyway was selected to replace automatic Hibernate schema mutation.
+
+The maintained migration files are:
 
 ```text
-Board, column, task, and activity APIs are not JWT-protected yet.
-User-specific boards are not implemented yet.
-Board ownership and membership are not implemented yet.
+backend/src/main/resources/db/migration/
+├── V1__initial_schema.sql
+└── V2__add_board_ownership.sql
 ```
 
-The next step is to connect the authenticated session to protected backend APIs and user-owned board data.
+The existing development database was already non-empty when Flyway was introduced. The schema was therefore baselined at version `1`, after which version `2` added mandatory ownership.
+
+Version `2`:
+
+```text
+added boards.owner_id
+added activity_events.owner_id
+backfilled 3 existing boards
+backfilled 219 existing activity events
+made both owner columns NOT NULL
+added ownership foreign keys
+added ownership indexes
+verified 0 ownerless boards
+verified 0 ownerless activity events
+```
+
+Hibernate now validates the Flyway-managed schema:
+
+```properties
+spring.jpa.hibernate.ddl-auto=validate
+```
+
+This decision provides repeatable migrations, protects existing development data, and makes schema history explicit.
+
+A local pre-migration backup was created before the first controlled migration:
+
+```text
+/tmp/taskboard-before-board-ownership.sql
+```
+
+The backup is migration evidence rather than a version-controlled project artifact.
+
+
+Edit 18 — Add the ownership-model decision after Decision 21
+
+Add this immediately after Decision 21:
+## Decision 22: Mandatory Board and Activity Ownership
+
+Every board has one mandatory owner:
+
+```text
+boards.owner_id -> user_accounts.id
+```
+
+Every activity event also has one mandatory owner:
+
+```text
+activity_events.owner_id -> user_accounts.id
+```
+
+Board ownership is assigned from the authenticated backend context. Clients cannot select an arbitrary owner during board creation.
+
+Columns and tasks inherit their authorization boundary through:
+
+```text
+Task
+    -> BoardColumn
+    -> Board
+    -> UserAccount owner
+```
+
+Activity events store ownership directly rather than relying only on the related board. Direct ownership preserves owner-scoped historical activity after a board or task is deleted.
+
+Protected repository and service operations use both the resource identifier and authenticated owner identifier.
+
+The authorization behavior intentionally treats these cases identically:
+
+```text
+Resource does not exist
+Resource belongs to another account
+    -> 404 Not Found
+```
+
+This prevents resource-existence disclosure across accounts.
+
+The current access model is owner-only. The next data-model milestone is board membership, which will extend access to approved members without replacing the authoritative board owner.
+
+## Decision 23: Owner-Specific WebSocket Delivery
+
+Shared `/topic/...` activity broadcasting was replaced with authenticated user-specific delivery.
+
+The frontend sends the JWT in the STOMP `CONNECT` headers:
+
+```http
+Authorization: Bearer <token>
+```
+
+`WebSocketAuthenticationInterceptor`:
+
+```text
+reads the native Authorization header
+validates the bearer token
+loads the matching UserAccount
+establishes the account email as the principal name
+rejects missing, blank, malformed, invalid, expired, or unknown-user tokens
+```
+
+`ActivityEventBroadcaster` targets the event owner through:
+
+```text
+convertAndSendToUser(...)
+```
+
+Frontend subscriptions use:
+
+```text
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
+```
+
+This design preserves live updates across multiple tabs using the same account while preventing activity delivery across different accounts.
+
+Runtime verification with two accounts confirmed:
+
+```text
+Same-account second tab receives live updates
+Second-account events remain hidden from the original account
+Original-account events remain hidden from the second account
+Private boards remain isolated
+Real-time status remains Live
+No browser console errors occur
+```
+
+The complete backend suite passes:
+
+```text
+Tests run: 81
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+```
+
+The next real-time authorization milestone is board membership. Activity for a shared board will need to reach every authorized participant while membership management remains owner-controlled.

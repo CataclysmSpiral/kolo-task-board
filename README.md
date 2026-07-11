@@ -1,12 +1,12 @@
 # Real-Time Collaborative Engineering Board
 
-A full-stack collaborative engineering workflow board with real-time collaboration foundations, activity history, PostgreSQL persistence, and a tested Spring Boot backend.
+A full-stack collaborative engineering workflow board with authenticated real-time collaboration, user-owned boards, activity history, Flyway-managed PostgreSQL persistence, and a tested Spring Boot backend and React TypeScript frontend.
 
 ## Project Goal
 
 The goal of this project is to demonstrate software engineering knowledge through a browser-based collaborative workflow system.
 
-Users will be able to create boards, create columns, add tasks, move tasks between columns, and later see updates in real time across multiple browser sessions.
+Users can create owned boards, create columns, add tasks, move tasks between columns, and receive authenticated real-time updates across multiple browser sessions using the same account. Board and activity data remain isolated between different accounts.
 
 ## Current Features
 
@@ -38,15 +38,19 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Drag-and-drop task movement in the React frontend
 - Viewport auto-scroll while dragging tasks
 - Move-to-column dropdown fallback for task movement
-- Backend WebSocket/STOMP foundation
-- Activity event broadcasting over WebSocket topics
+- Authenticated backend WebSocket/STOMP connections
+- JWT validation for STOMP CONNECT frames
+- Owner-targeted activity delivery through private user queues
 - Activity history
 - Board update and board delete activity events
 - Task update and task delete activity events
 - Activity feed display in the React frontend
-- Board-specific activity history in the browser
-- Frontend WebSocket real-time activity updates
-- Board-specific WebSocket activity subscriptions
+- Owner-scoped board activity history in the browser
+- Authenticated frontend WebSocket real-time updates
+- Private `/user/queue/activity` board-list subscription
+- Private `/user/queue/boards/{boardId}/activity` board-specific subscription
+- Same-account cross-tab real-time updates
+- Cross-account WebSocket event isolation
 - Real-time board refresh after activity events
 - Real-time connection status display with Live, Connecting, Offline, and Connection issue states
 - Optional HTTP polling mode for synchronization comparison
@@ -55,7 +59,8 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - PostgreSQL persistence
 - CORS configuration for local frontend integration
 - Docker Compose PostgreSQL service
-- Spring Security and JWT authentication foundation
+- Spring Security and JWT authentication
+- JWT-protected board, column, task, and activity REST APIs
 - Backend user registration through the REST API
 - Backend user login through the REST API
 - Frontend register/login authentication UI
@@ -64,6 +69,12 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Cross-tab login/logout synchronization for auth session changes
 - BCrypt password hashing for registered accounts
 - Structured authentication error responses for invalid credentials and duplicate emails
+- User-owned boards and user-specific board lists
+- Ownership access control for boards, columns, tasks, and activity history
+- Authenticated STOMP/WebSocket connections
+- Owner-specific real-time activity delivery through private user queues
+- Cross-account REST and WebSocket isolation
+- Flyway database migrations with Hibernate schema validation
 - Environment-based database configuration
 - REST API documentation
 - Automated backend controller tests
@@ -72,10 +83,9 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 
 ## Planned Features
 
-- JWT-protected API routes
-- User-specific boards
-- Board ownership and access control
-- Board membership support
+- Board membership and shared-board access
+- Owner-managed member addition and removal
+- Shared-board authorization for columns, tasks, activity, and real-time updates
 - Stronger frontend error handling
 - Full-stack Docker setup
 - Architecture diagrams
@@ -86,6 +96,7 @@ Users will be able to create boards, create columns, add tasks, move tasks betwe
 - Spring Boot
 - Maven
 - PostgreSQL
+- Flyway
 - React
 - TypeScript
 - WebSockets
@@ -109,17 +120,16 @@ This project is designed to demonstrate knowledge in:
 
 The backend currently includes APIs for:
 
-- Health checking
-- Authentication register/login
-- Boards
-- Board editing
-- Board deletion
-- Board columns
-- Tasks
-- Task editing
-- Task deletion
-- Task movement
-- Activity history
+- public health checking
+- public authentication registration and login
+- JWT-protected user-specific board listing and creation
+- owner-scoped board lookup, editing, and deletion
+- owner-scoped board-column listing and creation
+- owner-scoped task listing and creation
+- owner-scoped task editing, deletion, and movement
+- owner-scoped global and board-specific activity history
+
+Missing resources and resources owned by another account use the same not-found behavior to avoid revealing whether another user's resource ID exists.
 
 ## Documentation
 
@@ -141,18 +151,36 @@ The project includes detailed engineering documentation:
 
 The backend foundation is implemented and tested.
 
-The project currently has a Spring Boot backend with PostgreSQL integration, REST APIs, backend register/login authentication, JWT bearer token generation, BCrypt password hashing, persisted user accounts, activity event history, board creation, board editing, board deletion, task creation, task editing, task deletion, task movement, structured API errors, WebSocket/STOMP foundations, Docker PostgreSQL support, and GitHub Actions backend CI.
+The project currently has a Spring Boot backend with PostgreSQL integration, Flyway-managed schema migrations, REST APIs protected by JWT authentication, backend register/login authentication, BCrypt password hashing, persisted user accounts, user-owned boards, owner-scoped columns, tasks, and activity history, board creation, editing, and deletion, task creation, editing, deletion, and movement, structured API errors, authenticated WebSocket/STOMP connections, owner-specific real-time activity delivery, Docker PostgreSQL support, and GitHub Actions backend CI.
 
-The React TypeScript frontend is implemented and currently connects to the backend authentication, board, column, task, activity, and WebSocket APIs. The frontend provides register/login UI, persists the auth session in localStorage, synchronizes login/logout across browser tabs, displays boards from PostgreSQL after login, allows new boards to be created from the browser, allows boards to be edited and deleted from the browser, shows selected board details, displays board columns, allows new columns to be created from the browser, displays tasks inside columns, allows new tasks to be created from the browser, allows tasks to be edited and deleted from the browser, allows tasks to be moved between columns from the browser using both a dropdown fallback and drag-and-drop with viewport auto-scroll, displays board-specific activity history, receives real-time board activity updates through WebSocket subscriptions, refreshes the board list after board creation, editing, and deletion events, shows clear real-time connection states during live, reconnecting, offline, and error scenarios, and includes optional HTTP polling and manual refresh modes with request-count and last-checked metrics for synchronization comparison.
+The React TypeScript frontend is implemented and connects to the backend authentication, board, column, task, activity, and WebSocket APIs. The frontend provides register/login UI, persists the auth session in localStorage, synchronizes login/logout across browser tabs, sends JWT bearer tokens with protected REST requests and STOMP connections, displays only boards owned by the signed-in user, allows boards, columns, and tasks to be managed from the browser, supports task movement through both a dropdown fallback and drag-and-drop with viewport auto-scroll, displays owner-scoped activity history, receives real-time updates through authenticated private user queues, refreshes the board list after board creation, editing, and deletion events, shows clear real-time connection states during live, reconnecting, offline, and error scenarios, and includes optional HTTP polling and manual refresh modes with request-count and last-checked metrics for synchronization comparison.
 
-Current frontend-backend flow:
+Current authenticated frontend-backend flow:
 
 ```text
 React frontend
-  -> Spring Boot REST API
-  -> PostgreSQL database
+    |
+    | JWT bearer token
+    v
+JWT-protected Spring Boot REST API
+    |
+    v
+User-owned PostgreSQL data
+
+React STOMP client
+    |
+    | JWT bearer token in STOMP CONNECT
+    v
+Authenticated Spring WebSocket connection
+    |
+    v
+Private /user/queue activity destinations
 ```
+
+The completed ownership and authenticated WebSocket milestone passes 81 backend tests. Frontend verification passes with zero lint warnings or errors and a successful production build.
+
+Manual browser testing verified user-specific board lists, automatic board ownership, same-account cross-tab real-time updates, and cross-account REST and WebSocket isolation using two separate accounts.
 
 The research part of the project is also complete for the current scope. The project includes a research plan, experiment plan, experiment results, final synchronization research report, and screenshot evidence for manual refresh, HTTP polling, WebSocket live updates, and WebSocket reconnect behavior.
 
-The next coding milestones are adding user-specific boards, protecting board APIs with JWT access control, improving board ownership and membership, and continuing frontend/backend hardening.
+The next major coding milestone is board membership: allowing owners to share boards with registered users while extending the existing board, column, task, activity, and real-time authorization rules to approved members.
