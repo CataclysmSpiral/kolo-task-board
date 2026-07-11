@@ -20,7 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * ActivityEventBroadcasterTest verifies that activity events are sent to
- * the correct WebSocket/STOMP topics.
+ * the correct authenticated WebSocket/STOMP user destinations.
  *
  * This test is part of the real-time collaboration foundation.
  */
@@ -40,7 +40,7 @@ class ActivityEventBroadcasterTest {
      * - the board-specific activity topic
      */
     @Test
-    void broadcastShouldSendEventToGlobalAndBoardSpecificTopics() {
+    void broadcastShouldSendEventToOwnerGlobalAndBoardQueues() {
         UserAccount owner = createOwner();
 
         ActivityEvent event = new ActivityEvent(
@@ -60,8 +60,9 @@ class ActivityEventBroadcasterTest {
         ArgumentCaptor<ActivityEventResponse> globalMessageCaptor =
                 ArgumentCaptor.forClass(ActivityEventResponse.class);
 
-        verify(messagingTemplate).convertAndSend(
-                eq("/topic/activity"),
+        verify(messagingTemplate).convertAndSendToUser(
+                eq("student@example.com"),
+                eq("/queue/activity"),
                 globalMessageCaptor.capture()
         );
 
@@ -73,8 +74,9 @@ class ActivityEventBroadcasterTest {
         org.assertj.core.api.Assertions.assertThat(globalMessage.getColumnId()).isEqualTo(20L);
         org.assertj.core.api.Assertions.assertThat(globalMessage.getTaskId()).isEqualTo(100L);
 
-        verify(messagingTemplate).convertAndSend(
-                eq("/topic/boards/1/activity"),
+        verify(messagingTemplate).convertAndSendToUser(
+                eq("student@example.com"),
+                eq("/queue/boards/1/activity"),
                 org.mockito.ArgumentMatchers.any(ActivityEventResponse.class)
         );
     }
@@ -84,7 +86,7 @@ class ActivityEventBroadcasterTest {
      * to the global activity topic.
      */
     @Test
-    void broadcastShouldOnlySendToGlobalTopicWhenBoardIdIsMissing() {
+    void broadcastShouldOnlySendToOwnerGlobalQueueWhenBoardIdIsMissing() {
         UserAccount owner = createOwner();
 
         ActivityEvent event = new ActivityEvent(
@@ -101,16 +103,18 @@ class ActivityEventBroadcasterTest {
 
         activityEventBroadcaster.broadcast(event);
 
-        verify(messagingTemplate).convertAndSend(
-                eq("/topic/activity"),
+        verify(messagingTemplate).convertAndSendToUser(
+                eq("student@example.com"),
+                eq("/queue/activity"),
                 org.mockito.ArgumentMatchers.any(ActivityEventResponse.class)
         );
 
         org.mockito.Mockito.verify(
                 messagingTemplate,
                 org.mockito.Mockito.never()
-        ).convertAndSend(
-                eq("/topic/boards/null/activity"),
+        ).convertAndSendToUser(
+                eq("student@example.com"),
+                eq("/queue/boards/null/activity"),
                 org.mockito.ArgumentMatchers.any(ActivityEventResponse.class)
         );
     }

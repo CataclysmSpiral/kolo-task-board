@@ -52,6 +52,11 @@ function App() {
   }, [])
 
   function handleAuthenticated(session: AuthSession) {
+    window.localStorage.setItem(
+      AUTH_SESSION_STORAGE_KEY,
+      JSON.stringify(session),
+    )
+
     setAuthSession(session)
   }
 

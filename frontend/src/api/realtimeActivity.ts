@@ -1,6 +1,7 @@
 import { Client } from '@stomp/stompjs'
 import type { IMessage, IStompSocket, StompSubscription } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
+import { getStoredAuthSession } from './authenticatedFetch'
 import { API_BASE_URL } from './config'
 import type { ActivityEvent } from '../types/activity'
 
@@ -36,8 +37,18 @@ function createActivityClient(
   markIntentionalDisconnect: () => void
 } {
   let intentionalDisconnect = false
+  const authSession = getStoredAuthSession()
+
+  if (!authSession) {
+    throw new Error(
+      'An authenticated session is required for real-time updates.',
+    )
+  }
 
   const client = new Client({
+    connectHeaders: {
+      Authorization: `${authSession.tokenType} ${authSession.token}`,
+    },
     webSocketFactory: () =>
       new SockJS(`${API_BASE_URL}/ws`) as unknown as IStompSocket,
     reconnectDelay: 5000,
@@ -82,7 +93,7 @@ export function subscribeToBoardActivity({
 
     subscription?.unsubscribe()
     subscription = client.subscribe(
-      `/topic/boards/${boardId}/activity`,
+      `/user/queue/boards/${boardId}/activity`,
       (message) => {
         const event = parseActivityEvent(message)
 
@@ -119,7 +130,7 @@ export function subscribeToGlobalActivity({
     onConnectionStatusChange?.('connected')
 
     subscription?.unsubscribe()
-    subscription = client.subscribe('/topic/activity', (message) => {
+    subscription = client.subscribe('/user/queue/activity', (message) => {
       const event = parseActivityEvent(message)
 
       if (event) {

@@ -11,13 +11,13 @@ import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
  *
  * This service connects the activity-event system to the real-time collaboration layer.
  *
- * Current planned destinations:
+ * Current authenticated user destinations:
  *
- * /topic/activity
- *     Receives all activity events.
+ * /user/queue/activity
+ *     Receives activity events owned by the connected user.
  *
- * /topic/boards/{boardId}/activity
- *     Receives activity events for one specific board.
+ * /user/queue/boards/{boardId}/activity
+ *     Receives activity events for one board owned by the connected user.
  */
 @Service
 public class ActivityEventBroadcaster {
@@ -29,22 +29,30 @@ public class ActivityEventBroadcaster {
     }
 
     /**
-     * Broadcasts an activity event to all connected clients and, if possible,
-     * to clients subscribed to the specific board activity topic.
+     * Sends an activity event only to WebSocket sessions authenticated as the
+     * event owner. Board events are also sent to the owner's board-specific
+     * user destination.
      *
      * @param event the activity event that should be broadcast
      */
     public void broadcast(ActivityEvent event) {
-        ActivityEventResponse response = ActivityEventResponse.fromEntity(event);
+        ActivityEventResponse response =
+                ActivityEventResponse.fromEntity(event);
 
-        messagingTemplate.convertAndSend(
-                "/topic/activity",
+        String ownerEmail = event.getOwner().getEmail();
+
+        messagingTemplate.convertAndSendToUser(
+                ownerEmail,
+                "/queue/activity",
                 response
         );
 
         if (event.getBoardId() != null) {
-            messagingTemplate.convertAndSend(
-                    "/topic/boards/" + event.getBoardId() + "/activity",
+            messagingTemplate.convertAndSendToUser(
+                    ownerEmail,
+                    "/queue/boards/"
+                            + event.getBoardId()
+                            + "/activity",
                     response
             );
         }
