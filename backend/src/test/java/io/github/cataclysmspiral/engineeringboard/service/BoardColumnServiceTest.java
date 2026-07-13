@@ -2,6 +2,7 @@ package io.github.cataclysmspiral.engineeringboard.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -12,7 +13,6 @@ import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
-import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,71 +33,82 @@ class BoardColumnServiceTest {
     private BoardColumnRepository boardColumnRepository;
 
     @Mock
-    private BoardRepository boardRepository;
-
-    @Mock
     private ActivityEventService activityEventService;
 
     @Mock
-    private CurrentUserService currentUserService;
+    private BoardAccessService boardAccessService;
 
     @InjectMocks
     private BoardColumnService boardColumnService;
 
     /**
-     * Verifies that getColumnsForBoard returns columns ordered by position.
+     * Verifies that an owner or member can load columns from an accessible
+     * board in position order.
      */
     @Test
-    void getColumnsForBoardShouldReturnColumnsOrderedByPosition() {
+    void getColumnsForBoardShouldReturnColumnsForAccessibleBoard() {
         Board board = createBoard();
 
-        BoardColumn todoColumn = createColumn(board, 10L, "To Do", 0);
-        BoardColumn inProgressColumn = createColumn(board, 11L, "In Progress", 1);
+        BoardColumn todoColumn =
+                createColumn(board, 10L, "To Do", 0);
+        BoardColumn inProgressColumn =
+                createColumn(board, 11L, "In Progress", 1);
 
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(
-                boardColumnRepository
-                        .findByBoardIdAndBoardOwnerIdOrderByPositionAsc(
-                                1L,
-                                1L
-                        )
-        ).thenReturn(List.of(todoColumn, inProgressColumn));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(boardColumnRepository.findByBoardIdOrderByPositionAsc(1L))
+                .thenReturn(List.of(todoColumn, inProgressColumn));
 
-        List<BoardColumn> result = boardColumnService.getColumnsForBoard(1L);
+        List<BoardColumn> result =
+                boardColumnService.getColumnsForBoard(1L);
 
-        assertThat(result).hasSize(2);
-        assertThat(result.get(0).getName()).isEqualTo("To Do");
-        assertThat(result.get(1).getName()).isEqualTo("In Progress");
+        assertThat(result).containsExactly(
+                todoColumn,
+                inProgressColumn
+        );
+
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(boardColumnRepository)
+                .findByBoardIdOrderByPositionAsc(1L);
     }
 
     /**
-     * Verifies that createColumn saves a column and records a COLUMN_CREATED activity event.
+     * Verifies that an owner or member can create a column in an accessible
+     * board and that the change records an activity event.
      */
     @Test
-    void createColumnShouldSaveColumnAndRecordActivityEventWhenBoardExists() {
+    void createColumnShouldSaveColumnForAccessibleBoard() {
         Board board = createBoard();
-        BoardColumn savedColumn = createColumn(board, 10L, "To Do", 0);
+        BoardColumn savedColumn =
+                createColumn(board, 10L, "To Do", 0);
 
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(boardRepository.findByIdAndOwnerId(1L, 1L))
+        when(boardAccessService.findAccessibleBoard(1L))
                 .thenReturn(Optional.of(board));
-        when(boardColumnRepository.save(org.mockito.ArgumentMatchers.any(BoardColumn.class)))
-                .thenReturn(savedColumn);
+        when(
+                boardColumnRepository.save(
+                        org.mockito.ArgumentMatchers.any(
+                                BoardColumn.class
+                        )
+                )
+        ).thenReturn(savedColumn);
 
-        Optional<BoardColumn> result = boardColumnService.createColumn(
-                1L,
-                "To Do",
-                0
-        );
+        Optional<BoardColumn> result =
+                boardColumnService.createColumn(
+                        1L,
+                        "To Do",
+                        0
+                );
 
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(10L);
-        assertThat(result.get().getName()).isEqualTo("To Do");
-        assertThat(result.get().getPosition()).isEqualTo(0);
+        assertThat(result).containsSame(savedColumn);
+        assertThat(result.orElseThrow().getId()).isEqualTo(10L);
+        assertThat(result.orElseThrow().getName()).isEqualTo("To Do");
+        assertThat(result.orElseThrow().getPosition()).isEqualTo(0);
 
+        verify(boardAccessService).findAccessibleBoard(1L);
         verify(activityEventService).recordEvent(
                 "COLUMN_CREATED",
-                "Column \"To Do\" was created in board \"Engineering Workflow Board\".",
+                "Column \"To Do\" was created in board "
+                        + "\"Engineering Workflow Board\".",
                 1L,
                 10L,
                 null
@@ -105,21 +116,46 @@ class BoardColumnServiceTest {
     }
 
     /**
-     * Verifies that createColumn returns Optional.empty when the board does not exist.
+     * Verifies that an unrelated account cannot create a column in a missing
+     * or inaccessible board.
      */
     @Test
-    void createColumnShouldReturnEmptyWhenBoardDoesNotExist() {
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(boardRepository.findByIdAndOwnerId(999L, 1L))
+    void createColumnShouldReturnEmptyWhenBoardIsInaccessible() {
+        when(boardAccessService.findAccessibleBoard(999L))
                 .thenReturn(Optional.empty());
 
-        Optional<BoardColumn> result = boardColumnService.createColumn(
-                999L,
-                "To Do",
-                0
-        );
+        Optional<BoardColumn> result =
+                boardColumnService.createColumn(
+                        999L,
+                        "To Do",
+                        0
+                );
 
         assertThat(result).isEmpty();
+
+        verify(boardAccessService).findAccessibleBoard(999L);
+        verifyNoInteractions(
+                boardColumnRepository,
+                activityEventService
+        );
+    }
+
+    /**
+     * Verifies that an unrelated account receives no columns for a missing or
+     * inaccessible board.
+     */
+    @Test
+    void getColumnsForBoardShouldReturnEmptyWhenBoardIsInaccessible() {
+        when(boardAccessService.canAccessBoard(999L))
+                .thenReturn(false);
+
+        List<BoardColumn> result =
+                boardColumnService.getColumnsForBoard(999L);
+
+        assertThat(result).isEmpty();
+
+        verify(boardAccessService).canAccessBoard(999L);
+        verifyNoInteractions(boardColumnRepository);
     }
 
     private Board createBoard() {

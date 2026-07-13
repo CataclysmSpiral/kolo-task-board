@@ -8,33 +8,29 @@ import org.springframework.stereotype.Service;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
-import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 /**
  * BoardColumnService contains business logic related to columns inside boards.
  *
  * A board column belongs to one board and has a position so columns can be
  * displayed from left to right. Reads and creation are restricted to boards
- * owned by the authenticated user.
+ * accessible through ownership or membership.
  */
 @Service
 public class BoardColumnService {
 
     private final BoardColumnRepository boardColumnRepository;
-    private final BoardRepository boardRepository;
     private final ActivityEventService activityEventService;
-    private final CurrentUserService currentUserService;
+    private final BoardAccessService boardAccessService;
 
     public BoardColumnService(
             BoardColumnRepository boardColumnRepository,
-            BoardRepository boardRepository,
             ActivityEventService activityEventService,
-            CurrentUserService currentUserService
+            BoardAccessService boardAccessService
     ) {
         this.boardColumnRepository = boardColumnRepository;
-        this.boardRepository = boardRepository;
         this.activityEventService = activityEventService;
-        this.currentUserService = currentUserService;
+        this.boardAccessService = boardAccessService;
     }
 
     /**
@@ -44,13 +40,12 @@ public class BoardColumnService {
      * @return a list of columns sorted by position
      */
     public List<BoardColumn> getColumnsForBoard(Long boardId) {
-        Long ownerId = currentUserService.requireCurrentUserId();
+        if (!boardAccessService.canAccessBoard(boardId)) {
+            return List.of();
+        }
 
         return boardColumnRepository
-                .findByBoardIdAndBoardOwnerIdOrderByPositionAsc(
-                        boardId,
-                        ownerId
-                );
+                .findByBoardIdOrderByPositionAsc(boardId);
     }
 
     /**
@@ -66,11 +61,13 @@ public class BoardColumnService {
      * @param position the display position of the column
      * @return the created column if the board exists, otherwise Optional.empty()
      */
-    public Optional<BoardColumn> createColumn(Long boardId, String name, Integer position) {
-        Long ownerId = currentUserService.requireCurrentUserId();
-
+    public Optional<BoardColumn> createColumn(
+            Long boardId,
+            String name,
+            Integer position
+    ) {
         Optional<Board> boardOptional =
-                boardRepository.findByIdAndOwnerId(boardId, ownerId);
+                boardAccessService.findAccessibleBoard(boardId);
 
         if (boardOptional.isEmpty()) {
             return Optional.empty();
