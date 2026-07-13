@@ -69,6 +69,9 @@ class ActivityEventBroadcasterTest {
         ActivityEventResponse globalMessage = globalMessageCaptor.getValue();
 
         org.assertj.core.api.Assertions.assertThat(globalMessage.getId()).isEqualTo(5L);
+        org.assertj.core.api.Assertions.assertThat(globalMessage.getActorId()).isEqualTo(1L);
+        org.assertj.core.api.Assertions.assertThat(globalMessage.getActorDisplayName())
+                .isEqualTo("Portfolio Student");
         org.assertj.core.api.Assertions.assertThat(globalMessage.getEventType()).isEqualTo("TASK_MOVED");
         org.assertj.core.api.Assertions.assertThat(globalMessage.getBoardId()).isEqualTo(1L);
         org.assertj.core.api.Assertions.assertThat(globalMessage.getColumnId()).isEqualTo(20L);

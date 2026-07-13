@@ -39,22 +39,22 @@ public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Lo
     List<ActivityEvent> findAllByOrderByCreatedAtDesc();
 
     /**
-     * Finds all activity events owned by one user, newest first.
+     * Finds all activity events performed by one actor, newest first.
      *
-     * @param ownerId authenticated owner's user-account ID
-     * @return activity events owned by the user
+     * @param actorId authenticated actor's user-account ID
+     * @return activity events performed by the actor
      */
-    List<ActivityEvent> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);
+    List<ActivityEvent> findByActorIdOrderByCreatedAtDesc(Long actorId);
 
     /**
-     * Finds activity events for one board and owner, newest first.
+     * Finds activity events for one board and actor, newest first.
      *
      * @param boardId board ID
-     * @param ownerId authenticated owner's user-account ID
-     * @return activity events for the owned board
+     * @param actorId authenticated actor's user-account ID
+     * @return activity events for the board performed by the actor
      */
-    List<ActivityEvent> findByBoardIdAndOwnerIdOrderByCreatedAtDesc(
+    List<ActivityEvent> findByBoardIdAndActorIdOrderByCreatedAtDesc(
             Long boardId,
-            Long ownerId
+            Long actorId
     );
 }

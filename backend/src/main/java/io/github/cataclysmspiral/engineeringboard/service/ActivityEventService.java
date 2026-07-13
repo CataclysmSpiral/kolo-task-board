@@ -58,10 +58,10 @@ public class ActivityEventService {
             Long columnId,
             Long taskId
     ) {
-        UserAccount owner = currentUserService.requireCurrentUser();
+        UserAccount actor = currentUserService.requireCurrentUser();
 
         ActivityEvent event = new ActivityEvent(
-                owner,
+                actor,
                 eventType,
                 message,
                 boardId,
@@ -82,10 +82,10 @@ public class ActivityEventService {
      * @return all activity events, newest first
      */
     public List<ActivityEvent> getAllEvents() {
-        Long ownerId = currentUserService.requireCurrentUserId();
+        Long actorId = currentUserService.requireCurrentUserId();
 
         return activityEventRepository
-                .findByOwnerIdOrderByCreatedAtDesc(ownerId);
+                .findByActorIdOrderByCreatedAtDesc(actorId);
     }
 
     /**
@@ -95,18 +95,18 @@ public class ActivityEventService {
      * @return activity events for the board, newest first
      */
     public List<ActivityEvent> getEventsForBoard(Long boardId) {
-        Long ownerId = currentUserService.requireCurrentUserId();
+        Long actorId = currentUserService.requireCurrentUserId();
 
-        if (!boardRepository.existsByIdAndOwnerId(boardId, ownerId)) {
+        if (!boardRepository.existsByIdAndOwnerId(boardId, actorId)) {
             throw new ResourceNotFoundException(
                     "Board not found with ID: " + boardId
             );
         }
 
         return activityEventRepository
-                .findByBoardIdAndOwnerIdOrderByCreatedAtDesc(
+                .findByBoardIdAndActorIdOrderByCreatedAtDesc(
                         boardId,
-                        ownerId
+                        actorId
                 );
     }
 }

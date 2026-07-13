@@ -14,7 +14,7 @@ import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
  * Current authenticated user destinations:
  *
  * /user/queue/activity
- *     Receives activity events owned by the connected user.
+ *     Receives activity events currently targeted to the connected user.
  *
  * /user/queue/boards/{boardId}/activity
  *     Receives activity events for one board owned by the connected user.
@@ -29,8 +29,8 @@ public class ActivityEventBroadcaster {
     }
 
     /**
-     * Sends an activity event only to WebSocket sessions authenticated as the
-     * event owner. Board events are also sent to the owner's board-specific
+     * Sends an activity event to WebSocket sessions authenticated as the
+     * event actor. Board events are also sent to the actor's board-specific
      * user destination.
      *
      * @param event the activity event that should be broadcast
@@ -39,17 +39,17 @@ public class ActivityEventBroadcaster {
         ActivityEventResponse response =
                 ActivityEventResponse.fromEntity(event);
 
-        String ownerEmail = event.getOwner().getEmail();
+        String actorEmail = event.getActor().getEmail();
 
         messagingTemplate.convertAndSendToUser(
-                ownerEmail,
+                actorEmail,
                 "/queue/activity",
                 response
         );
 
         if (event.getBoardId() != null) {
             messagingTemplate.convertAndSendToUser(
-                    ownerEmail,
+                    actorEmail,
                     "/queue/boards/"
                             + event.getBoardId()
                             + "/activity",

@@ -89,7 +89,7 @@ class ActivityEventServiceTest {
         );
 
         assertThat(result.getId()).isEqualTo(1L);
-        assertThat(result.getOwner()).isSameAs(owner);
+        assertThat(result.getActor()).isSameAs(owner);
         assertThat(result.getEventType()).isEqualTo("TASK_CREATED");
         assertThat(result.getMessage()).isEqualTo("Task \"Create backend API\" was created in column \"To Do\".");
         assertThat(result.getBoardId()).isEqualTo(1L);
@@ -114,7 +114,7 @@ class ActivityEventServiceTest {
         );
 
         when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(activityEventRepository.findByOwnerIdOrderByCreatedAtDesc(1L))
+        when(activityEventRepository.findByActorIdOrderByCreatedAtDesc(1L))
                 .thenReturn(List.of(event));
 
         List<ActivityEvent> result = activityEventService.getAllEvents();
@@ -125,7 +125,7 @@ class ActivityEventServiceTest {
         assertThat(result.getFirst().getBoardId()).isEqualTo(1L);
 
         verify(activityEventRepository)
-                .findByOwnerIdOrderByCreatedAtDesc(1L);
+                .findByActorIdOrderByCreatedAtDesc(1L);
     }
 
     /**
@@ -147,7 +147,7 @@ class ActivityEventServiceTest {
                 .thenReturn(true);
         when(
                 activityEventRepository
-                        .findByBoardIdAndOwnerIdOrderByCreatedAtDesc(
+                        .findByBoardIdAndActorIdOrderByCreatedAtDesc(
                                 1L,
                                 1L
                         )
@@ -164,7 +164,7 @@ class ActivityEventServiceTest {
 
         verify(boardRepository).existsByIdAndOwnerId(1L, 1L);
         verify(activityEventRepository)
-                .findByBoardIdAndOwnerIdOrderByCreatedAtDesc(
+                .findByBoardIdAndActorIdOrderByCreatedAtDesc(
                         1L,
                         1L
                 );

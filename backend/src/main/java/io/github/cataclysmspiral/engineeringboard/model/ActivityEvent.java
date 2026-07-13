@@ -38,14 +38,14 @@ public class ActivityEvent {
     private Long id;
 
     /**
-     * Registered user account that owns this activity event.
+     * Registered user account that performed this activity.
      *
-     * Activity ownership is stored directly so event history remains available
-     * even after the related board is deleted.
+     * Actor information is stored directly so historical activity remains
+     * attributable after a related board, column, or task is deleted.
      */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "owner_id", nullable = false)
-    private UserAccount owner;
+    @JoinColumn(name = "actor_id", nullable = false)
+    private UserAccount actor;
 
     /**
      * The type of event that happened.
@@ -95,9 +95,9 @@ public class ActivityEvent {
     }
 
     /**
-     * Creates an activity event owned by a registered user account.
+     * Creates an activity event performed by a registered user account.
      *
-     * @param owner authenticated user who owns the event
+     * @param actor authenticated user who performed the action
      * @param eventType event type
      * @param message human-readable event description
      * @param boardId optional related board ID
@@ -105,14 +105,14 @@ public class ActivityEvent {
      * @param taskId optional related task ID
      */
     public ActivityEvent(
-            UserAccount owner,
+            UserAccount actor,
             String eventType,
             String message,
             Long boardId,
             Long columnId,
             Long taskId
     ) {
-        this.owner = owner;
+        this.actor = actor;
         this.eventType = eventType;
         this.message = message;
         this.boardId = boardId;
@@ -129,8 +129,8 @@ public class ActivityEvent {
         return id;
     }
 
-    public UserAccount getOwner() {
-        return owner;
+    public UserAccount getActor() {
+        return actor;
     }
 
     public String getEventType() {

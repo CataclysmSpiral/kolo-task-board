@@ -13,6 +13,8 @@ import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
 public class ActivityEventResponse {
 
     private Long id;
+    private Long actorId;
+    private String actorDisplayName;
     private String eventType;
     private String message;
     private Long boardId;
@@ -22,6 +24,8 @@ public class ActivityEventResponse {
 
     public ActivityEventResponse(
             Long id,
+            Long actorId,
+            String actorDisplayName,
             String eventType,
             String message,
             Long boardId,
@@ -30,6 +34,8 @@ public class ActivityEventResponse {
             Instant createdAt
     ) {
         this.id = id;
+        this.actorId = actorId;
+        this.actorDisplayName = actorDisplayName;
         this.eventType = eventType;
         this.message = message;
         this.boardId = boardId;
@@ -47,6 +53,8 @@ public class ActivityEventResponse {
     public static ActivityEventResponse fromEntity(ActivityEvent event) {
         return new ActivityEventResponse(
                 event.getId(),
+                event.getActor().getId(),
+                event.getActor().getDisplayName(),
                 event.getEventType(),
                 event.getMessage(),
                 event.getBoardId(),
@@ -58,6 +66,14 @@ public class ActivityEventResponse {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getActorId() {
+        return actorId;
+    }
+
+    public String getActorDisplayName() {
+        return actorDisplayName;
     }
 
     public String getEventType() {
