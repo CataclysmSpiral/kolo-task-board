@@ -48,31 +48,42 @@ class BoardServiceTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private BoardAccessService boardAccessService;
+
     @InjectMocks
     private BoardService boardService;
 
     /**
-     * Verifies that board listing is scoped to the authenticated owner.
+     * Verifies that board listing returns every board accessible to the
+     * authenticated user.
      */
     @Test
-    void getAllBoardsShouldReturnOnlyCurrentUsersBoards() {
+    void getAllBoardsShouldReturnOwnedAndSharedBoards() {
         Board ownedBoard = createBoard(
                 1L,
-                "Engineering Workflow Board",
+                "Owned Engineering Board",
                 "A board owned by the authenticated user"
+        );
+        Board sharedBoard = createBoard(
+                2L,
+                "Shared Engineering Board",
+                "A board shared with the authenticated user"
         );
 
         when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(boardRepository.findByOwnerIdOrderByCreatedAtDesc(1L))
-                .thenReturn(List.of(ownedBoard));
+        when(boardRepository.findAccessibleBoardsByUserAccountId(1L))
+                .thenReturn(List.of(sharedBoard, ownedBoard));
 
         List<Board> result = boardService.getAllBoards();
 
-        assertThat(result).containsExactly(ownedBoard);
-        assertThat(result.getFirst().getOwner().getId()).isEqualTo(1L);
+        assertThat(result).containsExactly(
+                sharedBoard,
+                ownedBoard
+        );
 
         verify(boardRepository)
-                .findByOwnerIdOrderByCreatedAtDesc(1L);
+                .findAccessibleBoardsByUserAccountId(1L);
     }
 
     /**
@@ -110,37 +121,43 @@ class BoardServiceTest {
     }
 
     /**
-     * Verifies that getBoardById returns the board when it exists.
+     * Verifies that getBoardById returns a board accessible through ownership
+     * or membership.
      */
     @Test
-    void getBoardByIdShouldReturnBoardWhenBoardExists() {
+    void getBoardByIdShouldReturnAccessibleBoard() {
         Board board = createBoard(
                 1L,
                 "Engineering Workflow Board",
                 "A board for managing software engineering tasks"
         );
 
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(boardRepository.findByIdAndOwnerId(1L, 1L)).thenReturn(Optional.of(board));
+        when(boardAccessService.findAccessibleBoard(1L))
+                .thenReturn(Optional.of(board));
 
         Optional<Board> result = boardService.getBoardById(1L);
 
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(1L);
-        assertThat(result.get().getName()).isEqualTo("Engineering Workflow Board");
+        assertThat(result).containsSame(board);
+        assertThat(result.orElseThrow().getName())
+                .isEqualTo("Engineering Workflow Board");
+
+        verify(boardAccessService).findAccessibleBoard(1L);
     }
 
     /**
-     * Verifies that getBoardById returns Optional.empty when the board does not exist.
+     * Verifies that getBoardById returns empty when a board is missing or
+     * inaccessible to the authenticated user.
      */
     @Test
-    void getBoardByIdShouldReturnEmptyWhenBoardDoesNotExist() {
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(boardRepository.findByIdAndOwnerId(999L, 1L)).thenReturn(Optional.empty());
+    void getBoardByIdShouldReturnEmptyWhenBoardIsInaccessible() {
+        when(boardAccessService.findAccessibleBoard(999L))
+                .thenReturn(Optional.empty());
 
         Optional<Board> result = boardService.getBoardById(999L);
 
         assertThat(result).isEmpty();
+
+        verify(boardAccessService).findAccessibleBoard(999L);
     }
 
     /**

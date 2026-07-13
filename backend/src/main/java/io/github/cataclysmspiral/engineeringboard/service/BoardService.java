@@ -29,42 +29,48 @@ public class BoardService {
     private final TaskRepository taskRepository;
     private final ActivityEventService activityEventService;
     private final CurrentUserService currentUserService;
+    private final BoardAccessService boardAccessService;
 
     public BoardService(
             BoardRepository boardRepository,
             BoardColumnRepository boardColumnRepository,
             TaskRepository taskRepository,
             ActivityEventService activityEventService,
-            CurrentUserService currentUserService
+            CurrentUserService currentUserService,
+            BoardAccessService boardAccessService
     ) {
         this.boardRepository = boardRepository;
         this.boardColumnRepository = boardColumnRepository;
         this.taskRepository = taskRepository;
         this.activityEventService = activityEventService;
         this.currentUserService = currentUserService;
+        this.boardAccessService = boardAccessService;
     }
 
     /**
-     * Returns boards owned by the authenticated user.
+     * Returns every board accessible to the authenticated user.
      *
-     * @return current user's boards, newest first
+     * Accessible boards include boards owned by the user and boards shared
+     * through membership. Results are ordered from newest to oldest.
+     *
+     * @return current user's owned and shared boards
      */
     public List<Board> getAllBoards() {
-        Long ownerId = currentUserService.requireCurrentUserId();
+        Long userAccountId = currentUserService.requireCurrentUserId();
 
-        return boardRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId);
+        return boardRepository.findAccessibleBoardsByUserAccountId(
+                userAccountId
+        );
     }
 
     /**
-     * Finds a board only when it belongs to the authenticated user.
+     * Finds a board when the authenticated user is its owner or a member.
      *
      * @param id board ID
-     * @return owned board, or empty when missing or inaccessible
+     * @return accessible board, or empty when missing or inaccessible
      */
     public Optional<Board> getBoardById(Long id) {
-        Long ownerId = currentUserService.requireCurrentUserId();
-
-        return boardRepository.findByIdAndOwnerId(id, ownerId);
+        return boardAccessService.findAccessibleBoard(id);
     }
 
     /**

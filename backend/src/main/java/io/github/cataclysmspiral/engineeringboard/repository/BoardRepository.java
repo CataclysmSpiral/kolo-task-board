@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 
@@ -25,6 +27,33 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
      */
     @EntityGraph(attributePaths = "owner")
     List<Board> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);
+
+    /**
+     * Finds every board accessible to one registered user.
+     *
+     * A board is accessible when the user is either the authoritative owner or
+     * an additional board member. DISTINCT provides defensive duplicate
+     * protection, while the complete result is ordered newest first.
+     *
+     * @param userAccountId registered user-account ID
+     * @return owned and shared boards ordered from newest to oldest
+     */
+    @EntityGraph(attributePaths = "owner")
+    @Query("""
+            SELECT DISTINCT board
+            FROM Board board
+            WHERE board.owner.id = :userAccountId
+               OR EXISTS (
+                    SELECT boardMember.id
+                    FROM BoardMember boardMember
+                    WHERE boardMember.board = board
+                      AND boardMember.userAccount.id = :userAccountId
+               )
+            ORDER BY board.createdAt DESC
+            """)
+    List<Board> findAccessibleBoardsByUserAccountId(
+            @Param("userAccountId") Long userAccountId
+    );
 
     /**
      * Finds one board only when it belongs to the specified owner.
