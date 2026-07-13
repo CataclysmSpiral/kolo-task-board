@@ -5,6 +5,7 @@ import { subscribeToGlobalActivity } from '../../api/realtimeActivity'
 import { CreateBoardForm } from './CreateBoardForm'
 import { BoardDetail } from './BoardDetail'
 import type { ActivityEvent } from '../../types/activity'
+import type { UserAccount } from '../../types/auth'
 import type { Board } from '../../types/board'
 
 type BoardListState =
@@ -25,7 +26,13 @@ function formatDateTime(value: string): string {
   }).format(new Date(value))
 }
 
-export function BoardList() {
+type BoardListProps = {
+  currentUser: UserAccount
+}
+
+export function BoardList({
+  currentUser,
+}: BoardListProps) {
   const [state, setState] = useState<BoardListState>({ status: 'loading' })
   const [selectedBoard, setSelectedBoard] = useState<Board | null>(null)
   const [editingBoardId, setEditingBoardId] = useState<number | null>(null)
@@ -310,7 +317,9 @@ export function BoardList() {
       ) : (
         <div className="board-grid">
           {state.boards.map((board) => {
-            const isEditing = editingBoardId === board.id
+            const isOwner = board.ownerId === currentUser.id
+            const isEditing =
+              isOwner && editingBoardId === board.id
             const isBoardBusy =
               updatingBoardId === board.id || deletingBoardId === board.id
 
@@ -373,29 +382,42 @@ export function BoardList() {
                 ) : (
                   <>
                     <div className="board-card-header">
-                      <h3>{board.name}</h3>
-
-                      <div className="board-card-actions">
-                        <button
-                          className="ghost-button small-button"
-                          disabled={isBoardBusy}
-                          type="button"
-                          onClick={() => beginEditingBoard(board)}
+                      <div className="board-card-title">
+                        <h3>{board.name}</h3>
+                        <span
+                          className={
+                            isOwner
+                              ? 'board-access-badge owned'
+                              : 'board-access-badge shared'
+                          }
                         >
-                          Edit
-                        </button>
-
-                        <button
-                          className="danger-button small-button"
-                          disabled={isBoardBusy}
-                          type="button"
-                          onClick={() => void handleDeleteBoard(board)}
-                        >
-                          {deletingBoardId === board.id
-                            ? 'Deleting...'
-                            : 'Delete'}
-                        </button>
+                          {isOwner ? 'Owned' : 'Shared'}
+                        </span>
                       </div>
+
+                      {isOwner ? (
+                        <div className="board-card-actions">
+                          <button
+                            className="ghost-button small-button"
+                            disabled={isBoardBusy}
+                            type="button"
+                            onClick={() => beginEditingBoard(board)}
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            className="danger-button small-button"
+                            disabled={isBoardBusy}
+                            type="button"
+                            onClick={() => void handleDeleteBoard(board)}
+                          >
+                            {deletingBoardId === board.id
+                              ? 'Deleting...'
+                              : 'Delete'}
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
 
                     {board.description ? (
@@ -405,6 +427,18 @@ export function BoardList() {
                     )}
 
                     <dl className="board-metadata">
+                      <div>
+                        <dt>Owner</dt>
+                        <dd>{board.ownerDisplayName}</dd>
+                      </div>
+                      <div>
+                        <dt>Access</dt>
+                        <dd>
+                          {isOwner
+                            ? 'You own this board'
+                            : 'Shared with you'}
+                        </dd>
+                      </div>
                       <div>
                         <dt>Created</dt>
                         <dd>{formatDateTime(board.createdAt)}</dd>
@@ -430,7 +464,12 @@ export function BoardList() {
         </div>
       )}
 
-      {selectedBoard ? <BoardDetail board={selectedBoard} /> : null}
+      {selectedBoard ? (
+        <BoardDetail
+          board={selectedBoard}
+          isOwner={selectedBoard.ownerId === currentUser.id}
+        />
+      ) : null}
     </section>
   )
 }

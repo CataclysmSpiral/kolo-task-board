@@ -168,8 +168,8 @@ function App() {
               <h2>{authSession.user.displayName}</h2>
               <p className="auth-description">{authSession.user.email}</p>
               <p className="auth-scope-note">
-                Backend authentication is active. User-specific boards and
-                protected API access are the next milestones.
+                Protected APIs are active. Owned and shared boards use
+                ownership-aware collaboration controls.
               </p>
             </div>
 
@@ -182,7 +182,7 @@ function App() {
             </button>
           </section>
 
-          <BoardList />
+          <BoardList currentUser={authSession.user} />
         </>
       ) : (
         <AuthPanel onAuthenticated={handleAuthenticated} />
@@ -191,7 +191,7 @@ function App() {
       <section id="frontend-roadmap" className="roadmap-section">
         <div>
           <p className="eyebrow">Next frontend milestones</p>
-          <h2>From authentication to user-specific collaboration</h2>
+          <h2>Secure, real-time board collaboration</h2>
         </div>
 
         <ol className="roadmap-list">
@@ -199,8 +199,8 @@ function App() {
           <li>Completed browser-based board, column, and task creation.</li>
           <li>Completed task movement with dropdown and drag-and-drop.</li>
           <li>Completed persisted activity history and WebSocket updates.</li>
-          <li>Connect frontend auth state to JWT-protected API requests.</li>
-          <li>Add user-specific boards and ownership-aware workflows.</li>
+          <li>Completed JWT-protected frontend API integration.</li>
+          <li>Completed owned and shared board permission workflows.</li>
         </ol>
       </section>
     </main>

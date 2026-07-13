@@ -100,9 +100,8 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           <p className="eyebrow">Account access</p>
           <h2>{isRegisterMode ? 'Create account' : 'Sign in'}</h2>
           <p className="auth-description">
-            Backend register/login authentication is active. Sign in to prepare
-            for user-specific boards and protected API access in the next
-            milestones.
+            Sign in to access owned and shared boards through protected APIs,
+            collaborate in real time, and manage members on boards you own.
           </p>
         </div>
 

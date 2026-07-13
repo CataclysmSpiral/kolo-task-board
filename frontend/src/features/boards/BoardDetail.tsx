@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { getBoardColumns } from '../../api/columns'
 import { CreateColumnForm } from './CreateColumnForm'
 import { ActivityFeed } from './ActivityFeed'
+import { BoardMembersPanel } from './BoardMembersPanel'
 import { ColumnTasks } from './ColumnTasks'
 import type { ActivityEvent } from '../../types/activity'
 import type { Board } from '../../types/board'
@@ -9,6 +10,7 @@ import type { BoardColumn } from '../../types/column'
 
 type BoardDetailProps = {
   board: Board
+  isOwner: boolean
 }
 
 type ColumnState =
@@ -16,7 +18,10 @@ type ColumnState =
   | { status: 'success'; columns: BoardColumn[] }
   | { status: 'error'; message: string }
 
-export function BoardDetail({ board }: BoardDetailProps) {
+export function BoardDetail({
+  board,
+  isOwner,
+}: BoardDetailProps) {
   const [state, setState] = useState<ColumnState>({ status: 'loading' })
   const [taskRefreshKey, setTaskRefreshKey] = useState(0)
   const [activityRefreshKey, setActivityRefreshKey] = useState(0)
@@ -110,7 +115,23 @@ export function BoardDetail({ board }: BoardDetailProps) {
     <section className="board-detail-section" aria-label="Selected board details">
       <div className="section-heading">
         <p className="eyebrow">Selected board</p>
-        <h2>{board.name}</h2>
+        <div className="board-detail-title">
+          <h2>{board.name}</h2>
+          <span
+            className={
+              isOwner
+                ? 'board-access-badge owned'
+                : 'board-access-badge shared'
+            }
+          >
+            {isOwner ? 'Owned' : 'Shared'}
+          </span>
+        </div>
+        <p className="board-access-summary">
+          {isOwner
+            ? 'You own this board.'
+            : `Shared with you by ${board.ownerDisplayName}.`}
+        </p>
 
         {board.description ? (
           <p className="board-detail-description">{board.description}</p>
@@ -120,6 +141,10 @@ export function BoardDetail({ board }: BoardDetailProps) {
           </p>
         )}
       </div>
+
+      {isOwner ? (
+        <BoardMembersPanel boardId={board.id} />
+      ) : null}
 
       {state.status === 'success' ? (
         <CreateColumnForm

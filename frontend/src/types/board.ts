@@ -1,5 +1,7 @@
 export type Board = {
   id: number
+  ownerId: number
+  ownerDisplayName: string
   name: string
   description: string | null
   createdAt: string
