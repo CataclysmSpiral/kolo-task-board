@@ -8,34 +8,33 @@ import io.github.cataclysmspiral.engineeringboard.error.ResourceNotFoundExceptio
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.ActivityEventRepository;
-import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 /**
  * ActivityEventService contains business logic for recording and reading
  * important events that happen inside the task board system.
  *
  * This service is part of the event-driven foundation of the project.
- * Events are owned by the authenticated user, saved to the database, and
- * then broadcast to connected WebSocket clients.
+ * Events retain the actor who performed each action. Activity visibility is
+ * determined separately through board ownership or membership.
  */
 @Service
 public class ActivityEventService {
 
     private final ActivityEventRepository activityEventRepository;
     private final ActivityEventBroadcaster activityEventBroadcaster;
-    private final BoardRepository boardRepository;
     private final CurrentUserService currentUserService;
+    private final BoardAccessService boardAccessService;
 
     public ActivityEventService(
             ActivityEventRepository activityEventRepository,
             ActivityEventBroadcaster activityEventBroadcaster,
-            BoardRepository boardRepository,
-            CurrentUserService currentUserService
+            CurrentUserService currentUserService,
+            BoardAccessService boardAccessService
     ) {
         this.activityEventRepository = activityEventRepository;
         this.activityEventBroadcaster = activityEventBroadcaster;
-        this.boardRepository = boardRepository;
         this.currentUserService = currentUserService;
+        this.boardAccessService = boardAccessService;
     }
 
     /**
@@ -82,10 +81,13 @@ public class ActivityEventService {
      * @return all activity events, newest first
      */
     public List<ActivityEvent> getAllEvents() {
-        Long actorId = currentUserService.requireCurrentUserId();
+        Long userAccountId =
+                currentUserService.requireCurrentUserId();
 
         return activityEventRepository
-                .findByActorIdOrderByCreatedAtDesc(actorId);
+                .findAccessibleEventsByUserAccountId(
+                        userAccountId
+                );
     }
 
     /**
@@ -95,18 +97,13 @@ public class ActivityEventService {
      * @return activity events for the board, newest first
      */
     public List<ActivityEvent> getEventsForBoard(Long boardId) {
-        Long actorId = currentUserService.requireCurrentUserId();
-
-        if (!boardRepository.existsByIdAndOwnerId(boardId, actorId)) {
+        if (!boardAccessService.canAccessBoard(boardId)) {
             throw new ResourceNotFoundException(
                     "Board not found with ID: " + boardId
             );
         }
 
         return activityEventRepository
-                .findByBoardIdAndActorIdOrderByCreatedAtDesc(
-                        boardId,
-                        actorId
-                );
+                .findByBoardIdOrderByCreatedAtDesc(boardId);
     }
 }

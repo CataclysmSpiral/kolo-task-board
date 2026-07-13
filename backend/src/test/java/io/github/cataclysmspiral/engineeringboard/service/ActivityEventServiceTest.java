@@ -13,7 +13,6 @@ import io.github.cataclysmspiral.engineeringboard.error.ResourceNotFoundExceptio
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.ActivityEventRepository;
-import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,10 +39,10 @@ class ActivityEventServiceTest {
     private ActivityEventBroadcaster activityEventBroadcaster;
 
     @Mock
-    private BoardRepository boardRepository;
+    private CurrentUserService currentUserService;
 
     @Mock
-    private CurrentUserService currentUserService;
+    private BoardAccessService boardAccessService;
 
     @InjectMocks
     private ActivityEventService activityEventService;
@@ -100,84 +99,124 @@ class ActivityEventServiceTest {
     }
 
     /**
-     * Verifies that getAllEvents returns all activity events newest first.
+     * Verifies that global history returns activity from every board currently
+     * accessible to the authenticated user, regardless of the event actor.
      */
     @Test
-    void getAllEventsShouldReturnEventsNewestFirst() {
-        ActivityEvent event = createActivityEvent(
+    void getAllEventsShouldReturnAccessibleActivityNewestFirst() {
+        ActivityEvent ownerEvent = createActivityEvent(
                 1L,
                 "TASK_MOVED",
-                "Task \"Create backend API\" was moved from column \"To Do\" to column \"In Progress\".",
+                "Task \"Create backend API\" was moved.",
                 1L,
                 20L,
                 100L
         );
+        ActivityEvent memberEvent = createActivityEvent(
+                2L,
+                "COLUMN_CREATED",
+                "Column \"Review\" was created.",
+                2L,
+                30L,
+                null
+        );
+        ReflectionTestUtils.setField(
+                memberEvent.getActor(),
+                "id",
+                2L
+        );
 
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(activityEventRepository.findByActorIdOrderByCreatedAtDesc(1L))
-                .thenReturn(List.of(event));
+        when(currentUserService.requireCurrentUserId())
+                .thenReturn(1L);
+        when(
+                activityEventRepository
+                        .findAccessibleEventsByUserAccountId(1L)
+        ).thenReturn(List.of(memberEvent, ownerEvent));
 
-        List<ActivityEvent> result = activityEventService.getAllEvents();
+        List<ActivityEvent> result =
+                activityEventService.getAllEvents();
 
-        assertThat(result).containsExactly(event);
+        assertThat(result).containsExactly(
+                memberEvent,
+                ownerEvent
+        );
         assertThat(result.getFirst().getEventType())
-                .isEqualTo("TASK_MOVED");
-        assertThat(result.getFirst().getBoardId()).isEqualTo(1L);
+                .isEqualTo("COLUMN_CREATED");
+        assertThat(result.getFirst().getBoardId())
+                .isEqualTo(2L);
+        assertThat(result)
+                .extracting(event -> event.getActor().getId())
+                .containsExactly(2L, 1L);
 
+        verify(currentUserService).requireCurrentUserId();
         verify(activityEventRepository)
-                .findByActorIdOrderByCreatedAtDesc(1L);
+                .findAccessibleEventsByUserAccountId(1L);
     }
 
     /**
-     * Verifies that getEventsForBoard returns only events for a specific board.
+     * Verifies that an owner or member receives all activity for an accessible
+     * board, including events performed by another actor.
      */
     @Test
-    void getEventsForBoardShouldReturnBoardSpecificEvents() {
-        ActivityEvent event = createActivityEvent(
+    void getEventsForBoardShouldReturnAllActorsForAccessibleBoard() {
+        ActivityEvent ownerEvent = createActivityEvent(
                 2L,
                 "COLUMN_CREATED",
-                "Column \"To Do\" was created in board \"Engineering Workflow Board\".",
+                "Column \"To Do\" was created.",
                 1L,
                 10L,
                 null
         );
+        ActivityEvent memberEvent = createActivityEvent(
+                3L,
+                "TASK_CREATED",
+                "Task \"Review pull request\" was created.",
+                1L,
+                10L,
+                100L
+        );
+        ReflectionTestUtils.setField(
+                memberEvent.getActor(),
+                "id",
+                2L
+        );
 
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(boardRepository.existsByIdAndOwnerId(1L, 1L))
+        when(boardAccessService.canAccessBoard(1L))
                 .thenReturn(true);
         when(
                 activityEventRepository
-                        .findByBoardIdAndActorIdOrderByCreatedAtDesc(
-                                1L,
-                                1L
-                        )
-        ).thenReturn(List.of(event));
+                        .findByBoardIdOrderByCreatedAtDesc(1L)
+        ).thenReturn(List.of(memberEvent, ownerEvent));
 
-        List<ActivityEvent> result = activityEventService.getEventsForBoard(1L);
+        List<ActivityEvent> result =
+                activityEventService.getEventsForBoard(1L);
 
-        assertThat(result).containsExactly(event);
-        assertThat(result.getFirst().getEventType())
-                .isEqualTo("COLUMN_CREATED");
-        assertThat(result.getFirst().getBoardId()).isEqualTo(1L);
-        assertThat(result.getFirst().getColumnId()).isEqualTo(10L);
-        assertThat(result.getFirst().getTaskId()).isNull();
-
-        verify(boardRepository).existsByIdAndOwnerId(1L, 1L);
-        verify(activityEventRepository)
-                .findByBoardIdAndActorIdOrderByCreatedAtDesc(
-                        1L,
-                        1L
+        assertThat(result).containsExactly(
+                memberEvent,
+                ownerEvent
+        );
+        assertThat(result)
+                .extracting(ActivityEvent::getEventType)
+                .containsExactly(
+                        "TASK_CREATED",
+                        "COLUMN_CREATED"
                 );
+        assertThat(result)
+                .extracting(event -> event.getActor().getId())
+                .containsExactly(2L, 1L);
+
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(activityEventRepository)
+                .findByBoardIdOrderByCreatedAtDesc(1L);
     }
 
     /**
-     * Verifies that activity history is hidden when the board is missing or
-     * belongs to another user.
+     * Verifies that activity is hidden when the board is missing or
+     * inaccessible to the authenticated user.
      */
     @Test
     void getEventsForBoardShouldRejectMissingOrInaccessibleBoard() {
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-        when(boardRepository.existsByIdAndOwnerId(999L, 1L))
+        when(boardAccessService.canAccessBoard(999L))
                 .thenReturn(false);
 
         assertThatThrownBy(
@@ -186,7 +225,7 @@ class ActivityEventServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Board not found with ID: 999");
 
-        verify(boardRepository).existsByIdAndOwnerId(999L, 1L);
+        verify(boardAccessService).canAccessBoard(999L);
         verifyNoInteractions(activityEventRepository);
     }
 
