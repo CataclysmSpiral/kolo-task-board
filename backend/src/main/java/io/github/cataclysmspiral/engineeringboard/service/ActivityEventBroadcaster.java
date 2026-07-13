@@ -1,60 +1,135 @@
 package io.github.cataclysmspiral.engineeringboard.service;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cataclysmspiral.engineeringboard.dto.ActivityEventResponse;
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
+import io.github.cataclysmspiral.engineeringboard.model.Board;
+import io.github.cataclysmspiral.engineeringboard.model.BoardMember;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardMemberRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 /**
- * ActivityEventBroadcaster sends activity events to connected WebSocket clients.
+ * ActivityEventBroadcaster sends activity events to authenticated WebSocket
+ * user destinations.
  *
- * This service connects the activity-event system to the real-time collaboration layer.
- *
- * Current authenticated user destinations:
- *
- * /user/queue/activity
- *     Receives activity events currently targeted to the connected user.
- *
- * /user/queue/boards/{boardId}/activity
- *     Receives activity events for one board owned by the connected user.
+ * Board events are delivered to the authoritative owner and every current
+ * additional member. Boardless events and events whose board has already been
+ * deleted are delivered only to the event actor.
  */
 @Service
 public class ActivityEventBroadcaster {
 
-    private final SimpMessagingTemplate messagingTemplate;
+    private static final String GLOBAL_ACTIVITY_QUEUE =
+            "/queue/activity";
 
-    public ActivityEventBroadcaster(SimpMessagingTemplate messagingTemplate) {
+    private final SimpMessagingTemplate messagingTemplate;
+    private final BoardRepository boardRepository;
+    private final BoardMemberRepository boardMemberRepository;
+
+    public ActivityEventBroadcaster(
+            SimpMessagingTemplate messagingTemplate,
+            BoardRepository boardRepository,
+            BoardMemberRepository boardMemberRepository
+    ) {
         this.messagingTemplate = messagingTemplate;
+        this.boardRepository = boardRepository;
+        this.boardMemberRepository = boardMemberRepository;
     }
 
     /**
-     * Sends an activity event to WebSocket sessions authenticated as the
-     * event actor. Board events are also sent to the actor's board-specific
-     * user destination.
+     * Sends an activity event to every currently authorized board participant.
      *
-     * @param event the activity event that should be broadcast
+     * Recipient emails are normalized and deduplicated before delivery. Current
+     * membership is resolved for every board event, so removed members do not
+     * receive future activity.
+     *
+     * @param event activity event to broadcast
      */
+    @Transactional(readOnly = true)
     public void broadcast(ActivityEvent event) {
         ActivityEventResponse response =
                 ActivityEventResponse.fromEntity(event);
 
-        String actorEmail = event.getActor().getEmail();
+        Set<String> recipientEmails =
+                resolveRecipientEmails(event);
 
-        messagingTemplate.convertAndSendToUser(
-                actorEmail,
-                "/queue/activity",
-                response
-        );
-
-        if (event.getBoardId() != null) {
+        for (String recipientEmail : recipientEmails) {
             messagingTemplate.convertAndSendToUser(
-                    actorEmail,
-                    "/queue/boards/"
-                            + event.getBoardId()
-                            + "/activity",
+                    recipientEmail,
+                    GLOBAL_ACTIVITY_QUEUE,
                     response
             );
+
+            if (event.getBoardId() != null) {
+                messagingTemplate.convertAndSendToUser(
+                        recipientEmail,
+                        boardActivityQueue(event.getBoardId()),
+                        response
+                );
+            }
         }
+    }
+
+    private Set<String> resolveRecipientEmails(
+            ActivityEvent event
+    ) {
+        Set<String> recipientEmails = new LinkedHashSet<>();
+        String actorEmail = normalizeEmail(
+                event.getActor().getEmail()
+        );
+
+        recipientEmails.add(actorEmail);
+
+        Long boardId = event.getBoardId();
+
+        if (boardId == null) {
+            return recipientEmails;
+        }
+
+        Board board = boardRepository
+                .findWithOwnerById(boardId)
+                .orElse(null);
+
+        if (board == null) {
+            return recipientEmails;
+        }
+
+        recipientEmails.clear();
+        recipientEmails.add(
+                normalizeEmail(board.getOwner().getEmail())
+        );
+
+        List<BoardMember> boardMembers =
+                boardMemberRepository
+                        .findByBoardIdOrderByCreatedAtAsc(boardId);
+
+        boardMembers.stream()
+                .map(BoardMember::getUserAccount)
+                .map(userAccount -> normalizeEmail(
+                        userAccount.getEmail()
+                ))
+                .forEach(recipientEmails::add);
+
+        return recipientEmails;
+    }
+
+    private String normalizeEmail(String email) {
+        return email
+                .trim()
+                .toLowerCase(Locale.ROOT);
+    }
+
+    private String boardActivityQueue(Long boardId) {
+        return "/queue/boards/"
+                + boardId
+                + "/activity";
     }
 }

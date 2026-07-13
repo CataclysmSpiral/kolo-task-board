@@ -29,6 +29,15 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     List<Board> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);
 
     /**
+     * Finds one board with its authoritative owner eagerly loaded.
+     *
+     * @param id board ID
+     * @return board with owner loaded, or empty when missing
+     */
+    @EntityGraph(attributePaths = "owner")
+    Optional<Board> findWithOwnerById(Long id);
+
+    /**
      * Finds every board accessible to one registered user.
      *
      * A board is accessible when the user is either the authoritative owner or

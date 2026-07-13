@@ -2,16 +2,24 @@ package io.github.cataclysmspiral.engineeringboard.service;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 import io.github.cataclysmspiral.engineeringboard.dto.ActivityEventResponse;
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
+import io.github.cataclysmspiral.engineeringboard.model.Board;
+import io.github.cataclysmspiral.engineeringboard.model.BoardMember;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardMemberRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.BoardRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,58 +38,83 @@ class ActivityEventBroadcasterTest {
     @Mock
     private SimpMessagingTemplate messagingTemplate;
 
+    @Mock
+    private BoardRepository boardRepository;
+
+    @Mock
+    private BoardMemberRepository boardMemberRepository;
+
     @InjectMocks
     private ActivityEventBroadcaster activityEventBroadcaster;
 
     /**
-     * Verifies that an activity event with a board ID is broadcast to both:
-     *
-     * - the global activity topic
-     * - the board-specific activity topic
+     * Verifies that a board event is delivered to the authoritative owner and
+     * every current board member.
      */
     @Test
-    void broadcastShouldSendEventToOwnerGlobalAndBoardQueues() {
+    void broadcastShouldSendBoardEventToOwnerAndCurrentMembers() {
         UserAccount owner = createOwner();
 
-        ActivityEvent event = new ActivityEvent(
+        UserAccount actor = new UserAccount(
+                "Collaborating Member",
+                "MEMBER@EXAMPLE.COM",
+                "hashed-password"
+        );
+        ReflectionTestUtils.setField(actor, "id", 2L);
+
+        UserAccount reviewer = new UserAccount(
+                "Reviewing Member",
+                "reviewer@example.com",
+                "hashed-password"
+        );
+        ReflectionTestUtils.setField(reviewer, "id", 3L);
+
+        Board board = new Board(
                 owner,
+                "Shared Engineering Board",
+                "A board with real-time collaborators"
+        );
+        ReflectionTestUtils.setField(board, "id", 1L);
+
+        BoardMember actorMembership =
+                new BoardMember(board, actor);
+        BoardMember reviewerMembership =
+                new BoardMember(board, reviewer);
+
+        ActivityEvent event = new ActivityEvent(
+                actor,
                 "TASK_MOVED",
-                "Task \"Create backend API\" was moved from column \"To Do\" to column \"In Progress\".",
+                "Task \"Create backend API\" was moved.",
                 1L,
                 20L,
                 100L
         );
-
         ReflectionTestUtils.setField(event, "id", 5L);
-        ReflectionTestUtils.setField(event, "createdAt", Instant.parse("2026-07-03T10:00:00Z"));
+        ReflectionTestUtils.setField(
+                event,
+                "createdAt",
+                Instant.parse("2026-07-03T10:00:00Z")
+        );
+
+        when(boardRepository.findWithOwnerById(1L))
+                .thenReturn(Optional.of(board));
+        when(
+                boardMemberRepository
+                        .findByBoardIdOrderByCreatedAtAsc(1L)
+        ).thenReturn(List.of(
+                actorMembership,
+                reviewerMembership
+        ));
 
         activityEventBroadcaster.broadcast(event);
 
-        ArgumentCaptor<ActivityEventResponse> globalMessageCaptor =
-                ArgumentCaptor.forClass(ActivityEventResponse.class);
+        verify(boardRepository).findWithOwnerById(1L);
+        verify(boardMemberRepository)
+                .findByBoardIdOrderByCreatedAtAsc(1L);
 
-        verify(messagingTemplate).convertAndSendToUser(
-                eq("student@example.com"),
-                eq("/queue/activity"),
-                globalMessageCaptor.capture()
-        );
-
-        ActivityEventResponse globalMessage = globalMessageCaptor.getValue();
-
-        org.assertj.core.api.Assertions.assertThat(globalMessage.getId()).isEqualTo(5L);
-        org.assertj.core.api.Assertions.assertThat(globalMessage.getActorId()).isEqualTo(1L);
-        org.assertj.core.api.Assertions.assertThat(globalMessage.getActorDisplayName())
-                .isEqualTo("Portfolio Student");
-        org.assertj.core.api.Assertions.assertThat(globalMessage.getEventType()).isEqualTo("TASK_MOVED");
-        org.assertj.core.api.Assertions.assertThat(globalMessage.getBoardId()).isEqualTo(1L);
-        org.assertj.core.api.Assertions.assertThat(globalMessage.getColumnId()).isEqualTo(20L);
-        org.assertj.core.api.Assertions.assertThat(globalMessage.getTaskId()).isEqualTo(100L);
-
-        verify(messagingTemplate).convertAndSendToUser(
-                eq("student@example.com"),
-                eq("/queue/boards/1/activity"),
-                org.mockito.ArgumentMatchers.any(ActivityEventResponse.class)
-        );
+        verifyRecipient("student@example.com", 1L);
+        verifyRecipient("member@example.com", 1L);
+        verifyRecipient("reviewer@example.com", 1L);
     }
 
     /**
@@ -112,13 +145,198 @@ class ActivityEventBroadcasterTest {
                 org.mockito.ArgumentMatchers.any(ActivityEventResponse.class)
         );
 
-        org.mockito.Mockito.verify(
-                messagingTemplate,
-                org.mockito.Mockito.never()
-        ).convertAndSendToUser(
-                eq("student@example.com"),
-                eq("/queue/boards/null/activity"),
-                org.mockito.ArgumentMatchers.any(ActivityEventResponse.class)
+        verifyNoInteractions(
+                boardRepository,
+                boardMemberRepository
+        );
+        verifyNoMoreInteractions(messagingTemplate);
+    }
+
+    /**
+     * Verifies that an event whose board no longer exists is delivered only
+     * to the actor without querying current board memberships.
+     */
+    @Test
+    void broadcastShouldSendDeletedBoardEventOnlyToActor() {
+        UserAccount actor = new UserAccount(
+                "Former Board Owner",
+                "  OWNER@EXAMPLE.COM  ",
+                "hashed-password"
+        );
+        ReflectionTestUtils.setField(actor, "id", 1L);
+
+        ActivityEvent event = new ActivityEvent(
+                actor,
+                "BOARD_DELETED",
+                "Board \"Shared Engineering Board\" was deleted.",
+                10L,
+                null,
+                null
+        );
+        ReflectionTestUtils.setField(event, "id", 7L);
+        ReflectionTestUtils.setField(
+                event,
+                "createdAt",
+                Instant.parse("2026-07-03T10:10:00Z")
+        );
+
+        when(boardRepository.findWithOwnerById(10L))
+                .thenReturn(Optional.empty());
+
+        activityEventBroadcaster.broadcast(event);
+
+        verify(boardRepository).findWithOwnerById(10L);
+        verifyNoInteractions(boardMemberRepository);
+
+        verifyRecipient("owner@example.com", 10L);
+        verifyNoMoreInteractions(messagingTemplate);
+    }
+
+    /**
+     * Verifies that duplicate recipient emails are normalized and receive
+     * exactly one global and one board-specific message.
+     */
+    @Test
+    void broadcastShouldDeduplicateRecipientEmails() {
+        UserAccount owner = createOwner();
+
+        UserAccount duplicateAccount = new UserAccount(
+                "Duplicate Recipient",
+                "  STUDENT@EXAMPLE.COM  ",
+                "hashed-password"
+        );
+        ReflectionTestUtils.setField(
+                duplicateAccount,
+                "id",
+                2L
+        );
+
+        Board board = new Board(
+                owner,
+                "Shared Engineering Board",
+                "A board with duplicate recipient data"
+        );
+        ReflectionTestUtils.setField(board, "id", 1L);
+
+        BoardMember duplicateMembership =
+                new BoardMember(board, duplicateAccount);
+
+        ActivityEvent event = new ActivityEvent(
+                owner,
+                "TASK_UPDATED",
+                "Task was updated.",
+                1L,
+                10L,
+                100L
+        );
+        ReflectionTestUtils.setField(event, "id", 8L);
+        ReflectionTestUtils.setField(
+                event,
+                "createdAt",
+                Instant.parse("2026-07-03T10:15:00Z")
+        );
+
+        when(boardRepository.findWithOwnerById(1L))
+                .thenReturn(Optional.of(board));
+        when(
+                boardMemberRepository
+                        .findByBoardIdOrderByCreatedAtAsc(1L)
+        ).thenReturn(List.of(duplicateMembership));
+
+        activityEventBroadcaster.broadcast(event);
+
+        verify(boardRepository).findWithOwnerById(1L);
+        verify(boardMemberRepository)
+                .findByBoardIdOrderByCreatedAtAsc(1L);
+
+        verifyRecipient("student@example.com", 1L);
+        verifyNoMoreInteractions(messagingTemplate);
+    }
+
+    /**
+     * Verifies that only current board members receive future activity after
+     * another member has been removed.
+     */
+    @Test
+    void broadcastShouldExcludeRemovedMembers() {
+        UserAccount owner = createOwner();
+
+        UserAccount currentMember = new UserAccount(
+                "Current Member",
+                "current@example.com",
+                "hashed-password"
+        );
+        ReflectionTestUtils.setField(
+                currentMember,
+                "id",
+                2L
+        );
+
+        Board board = new Board(
+                owner,
+                "Shared Engineering Board",
+                "A board with a removed former member"
+        );
+        ReflectionTestUtils.setField(board, "id", 1L);
+
+        BoardMember currentMembership =
+                new BoardMember(board, currentMember);
+
+        ActivityEvent event = new ActivityEvent(
+                owner,
+                "TASK_CREATED",
+                "Task was created after membership removal.",
+                1L,
+                10L,
+                100L
+        );
+        ReflectionTestUtils.setField(event, "id", 9L);
+        ReflectionTestUtils.setField(
+                event,
+                "createdAt",
+                Instant.parse("2026-07-03T10:20:00Z")
+        );
+
+        when(boardRepository.findWithOwnerById(1L))
+                .thenReturn(Optional.of(board));
+        when(
+                boardMemberRepository
+                        .findByBoardIdOrderByCreatedAtAsc(1L)
+        ).thenReturn(List.of(currentMembership));
+
+        activityEventBroadcaster.broadcast(event);
+
+        verify(boardRepository).findWithOwnerById(1L);
+        verify(boardMemberRepository)
+                .findByBoardIdOrderByCreatedAtAsc(1L);
+
+        verifyRecipient("student@example.com", 1L);
+        verifyRecipient("current@example.com", 1L);
+        verifyNoMoreInteractions(messagingTemplate);
+    }
+
+    private void verifyRecipient(
+            String email,
+            Long boardId
+    ) {
+        verify(messagingTemplate).convertAndSendToUser(
+                eq(email),
+                eq("/queue/activity"),
+                org.mockito.ArgumentMatchers.any(
+                        ActivityEventResponse.class
+                )
+        );
+
+        verify(messagingTemplate).convertAndSendToUser(
+                eq(email),
+                eq(
+                        "/queue/boards/"
+                                + boardId
+                                + "/activity"
+                ),
+                org.mockito.ArgumentMatchers.any(
+                        ActivityEventResponse.class
+                )
         );
     }
 
