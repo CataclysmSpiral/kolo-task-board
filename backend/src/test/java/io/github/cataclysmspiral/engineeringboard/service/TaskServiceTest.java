@@ -2,6 +2,7 @@ package io.github.cataclysmspiral.engineeringboard.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -15,7 +16,6 @@ import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
 import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -41,65 +41,134 @@ class TaskServiceTest {
     private ActivityEventService activityEventService;
 
     @Mock
-    private CurrentUserService currentUserService;
+    private BoardAccessService boardAccessService;
 
     @InjectMocks
     private TaskService taskService;
 
-    @BeforeEach
-    void configureAuthenticatedUser() {
-        when(currentUserService.requireCurrentUserId()).thenReturn(1L);
-    }
-
     /**
-     * Verifies that getTasksForColumn returns tasks ordered by position.
+     * Verifies that an owner or member can load tasks from a column whose
+     * board is accessible.
      */
     @Test
-    void getTasksForColumnShouldReturnTasksOrderedByPosition() {
+    void getTasksForColumnShouldReturnTasksForAccessibleBoard() {
         Board board = createBoard();
-        BoardColumn column = createColumn(board, 10L, "To Do", 0);
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+        Task firstTask =
+                createTask(column, 100L, "Create backend API", 0);
+        Task secondTask =
+                createTask(column, 101L, "Write backend tests", 1);
 
-        Task firstTask = createTask(column, 100L, "Create backend API", 0);
-        Task secondTask = createTask(column, 101L, "Write backend tests", 1);
-
-        when(taskRepository.findByColumnIdAndColumnBoardOwnerIdOrderByPositionAsc(10L, 1L))
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(taskRepository.findByColumnIdOrderByPositionAsc(10L))
                 .thenReturn(List.of(firstTask, secondTask));
 
-        List<Task> result = taskService.getTasksForColumn(10L);
+        List<Task> result =
+                taskService.getTasksForColumn(10L);
 
-        assertThat(result).hasSize(2);
-        assertThat(result.get(0).getTitle()).isEqualTo("Create backend API");
-        assertThat(result.get(1).getTitle()).isEqualTo("Write backend tests");
+        assertThat(result).containsExactly(
+                firstTask,
+                secondTask
+        );
+
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(taskRepository)
+                .findByColumnIdOrderByPositionAsc(10L);
     }
 
     /**
-     * Verifies that createTask saves a task and records a TASK_CREATED activity event.
+     * Verifies that task listing returns empty when the requested column does
+     * not exist.
      */
     @Test
-    void createTaskShouldSaveTaskAndRecordActivityEventWhenColumnExists() {
-        Board board = createBoard();
-        BoardColumn column = createColumn(board, 10L, "To Do", 0);
-        Task savedTask = createTask(column, 100L, "Create backend API", 0);
+    void getTasksForColumnShouldReturnEmptyWhenColumnDoesNotExist() {
+        when(boardColumnRepository.findById(999L))
+                .thenReturn(Optional.empty());
 
-        when(boardColumnRepository.findByIdAndBoardOwnerId(10L, 1L)).thenReturn(Optional.of(column));
-        when(taskRepository.save(org.mockito.ArgumentMatchers.any(Task.class)))
-                .thenReturn(savedTask);
+        List<Task> result =
+                taskService.getTasksForColumn(999L);
 
-        Optional<Task> result = taskService.createTask(
-                10L,
-                "Create backend API",
-                "Build REST endpoints for boards, columns, and tasks",
-                0
+        assertThat(result).isEmpty();
+
+        verify(boardColumnRepository).findById(999L);
+        verifyNoInteractions(
+                boardAccessService,
+                taskRepository
         );
+    }
 
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(100L);
-        assertThat(result.get().getTitle()).isEqualTo("Create backend API");
-        assertThat(result.get().getPosition()).isEqualTo(0);
+    /**
+     * Verifies that task listing returns empty when the column exists but its
+     * board is inaccessible to the authenticated user.
+     */
+    @Test
+    void getTasksForColumnShouldReturnEmptyWhenBoardIsInaccessible() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
 
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(false);
+
+        List<Task> result =
+                taskService.getTasksForColumn(10L);
+
+        assertThat(result).isEmpty();
+
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verifyNoInteractions(taskRepository);
+    }
+
+    /**
+     * Verifies that an owner or member can create a task in a column whose
+     * board is accessible.
+     */
+    @Test
+    void createTaskShouldSaveTaskForAccessibleBoard() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+        Task savedTask =
+                createTask(column, 100L, "Create backend API", 0);
+
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(
+                taskRepository.save(
+                        org.mockito.ArgumentMatchers.any(Task.class)
+                )
+        ).thenReturn(savedTask);
+
+        Optional<Task> result =
+                taskService.createTask(
+                        10L,
+                        "Create backend API",
+                        "Build REST endpoints for boards, columns, and tasks",
+                        0
+                );
+
+        assertThat(result).containsSame(savedTask);
+        assertThat(result.orElseThrow().getId()).isEqualTo(100L);
+        assertThat(result.orElseThrow().getTitle())
+                .isEqualTo("Create backend API");
+        assertThat(result.orElseThrow().getPosition()).isEqualTo(0);
+
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
         verify(activityEventService).recordEvent(
                 "TASK_CREATED",
-                "Task \"Create backend API\" was created in column \"To Do\".",
+                "Task \"Create backend API\" was created in column "
+                        + "\"To Do\".",
                 1L,
                 10L,
                 100L
@@ -107,86 +176,308 @@ class TaskServiceTest {
     }
 
     /**
-     * Verifies that createTask returns Optional.empty when the column does not exist.
+     * Verifies that task creation returns empty when the requested column does
+     * not exist.
      */
     @Test
     void createTaskShouldReturnEmptyWhenColumnDoesNotExist() {
-        when(boardColumnRepository.findByIdAndBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
+        when(boardColumnRepository.findById(999L))
+                .thenReturn(Optional.empty());
 
-        Optional<Task> result = taskService.createTask(
-                999L,
-                "Create backend API",
-                "Build REST endpoints for boards, columns, and tasks",
-                0
-        );
+        Optional<Task> result =
+                taskService.createTask(
+                        999L,
+                        "Create backend API",
+                        "Build REST endpoints for boards, columns, and tasks",
+                        0
+                );
 
         assertThat(result).isEmpty();
+
+        verify(boardColumnRepository).findById(999L);
+        verifyNoInteractions(
+                boardAccessService,
+                taskRepository,
+                activityEventService
+        );
     }
 
     /**
-     * Verifies that moveTask moves a task to another column and records a TASK_MOVED activity event.
+     * Verifies that an unrelated account cannot create a task in an existing
+     * column whose board is inaccessible.
      */
     @Test
-    void moveTaskShouldMoveTaskAndRecordActivityEvent() {
+    void createTaskShouldReturnEmptyWhenBoardIsInaccessible() {
         Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
 
-        BoardColumn originalColumn = createColumn(board, 10L, "To Do", 0);
-        BoardColumn targetColumn = createColumn(board, 20L, "In Progress", 1);
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(false);
 
-        Task existingTask = createTask(originalColumn, 100L, "Create backend API", 0);
-        Task movedTask = createTask(targetColumn, 100L, "Create backend API", 0);
+        Optional<Task> result =
+                taskService.createTask(
+                        10L,
+                        "Create backend API",
+                        "Build REST endpoints for boards, columns, and tasks",
+                        0
+                );
 
-        when(taskRepository.findByIdAndColumnBoardOwnerId(100L, 1L)).thenReturn(Optional.of(existingTask));
-        when(boardColumnRepository.findByIdAndBoardOwnerId(20L, 1L)).thenReturn(Optional.of(targetColumn));
-        when(taskRepository.save(existingTask)).thenReturn(movedTask);
+        assertThat(result).isEmpty();
 
-        Optional<Task> result = taskService.moveTask(
-                100L,
-                20L,
-                0
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verifyNoInteractions(
+                taskRepository,
+                activityEventService
         );
+    }
 
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(100L);
-        assertThat(result.get().getColumn().getId()).isEqualTo(20L);
-        assertThat(result.get().getPosition()).isEqualTo(0);
+    /**
+     * Verifies that a task can move when both the source board and target
+     * board are accessible to the authenticated user.
+     */
+    @Test
+    void moveTaskShouldMoveTaskWhenBothBoardsAreAccessible() {
+        Board sourceBoard = createBoard();
+        Board targetBoard = createBoard();
+        ReflectionTestUtils.setField(targetBoard, "id", 2L);
 
+        BoardColumn originalColumn =
+                createColumn(sourceBoard, 10L, "To Do", 0);
+        BoardColumn targetColumn =
+                createColumn(targetBoard, 20L, "In Progress", 1);
+
+        Task existingTask =
+                createTask(
+                        originalColumn,
+                        100L,
+                        "Create backend API",
+                        0
+                );
+        Task movedTask =
+                createTask(
+                        targetColumn,
+                        100L,
+                        "Create backend API",
+                        0
+                );
+
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardColumnRepository.findById(20L))
+                .thenReturn(Optional.of(targetColumn));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(boardAccessService.canAccessBoard(2L))
+                .thenReturn(true);
+        when(taskRepository.save(existingTask))
+                .thenReturn(movedTask);
+
+        Optional<Task> result =
+                taskService.moveTask(
+                        100L,
+                        20L,
+                        0
+                );
+
+        assertThat(result).containsSame(movedTask);
+        assertThat(result.orElseThrow().getColumn().getId())
+                .isEqualTo(20L);
+        assertThat(result.orElseThrow().getPosition())
+                .isEqualTo(0);
+
+        verify(taskRepository).findById(100L);
+        verify(boardColumnRepository).findById(20L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(boardAccessService).canAccessBoard(2L);
         verify(activityEventService).recordEvent(
                 "TASK_MOVED",
-                "Task \"Create backend API\" was moved from column \"To Do\" to column \"In Progress\".",
-                1L,
+                "Task \"Create backend API\" was moved from column "
+                        + "\"To Do\" to column \"In Progress\".",
+                2L,
                 20L,
                 100L
         );
     }
 
     /**
-     * Verifies that moveTask returns Optional.empty when the task does not exist.
+     * Verifies that movement returns empty immediately when the source task
+     * does not exist.
      */
     @Test
     void moveTaskShouldReturnEmptyWhenTaskDoesNotExist() {
-        when(taskRepository.findByIdAndColumnBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
-        when(boardColumnRepository.findByIdAndBoardOwnerId(20L, 1L)).thenReturn(Optional.of(createColumn(createBoard(), 20L, "In Progress", 1)));
+        when(taskRepository.findById(999L))
+                .thenReturn(Optional.empty());
 
-        Optional<Task> result = taskService.moveTask(
-                999L,
-                20L,
-                0
-        );
+        Optional<Task> result =
+                taskService.moveTask(
+                        999L,
+                        20L,
+                        0
+                );
 
         assertThat(result).isEmpty();
+
+        verify(taskRepository).findById(999L);
+        verifyNoInteractions(
+                boardColumnRepository,
+                boardAccessService,
+                activityEventService
+        );
     }
 
     /**
-     * Verifies that updateTask updates task fields and records a TASK_UPDATED activity event.
+     * Verifies that movement stops before loading the target column when the
+     * source task belongs to an inaccessible board.
      */
     @Test
-    void updateTaskShouldUpdateTaskAndRecordActivityEvent() {
+    void moveTaskShouldReturnEmptyWhenSourceBoardIsInaccessible() {
+        Board sourceBoard = createBoard();
+        BoardColumn originalColumn =
+                createColumn(sourceBoard, 10L, "To Do", 0);
+        Task existingTask =
+                createTask(
+                        originalColumn,
+                        100L,
+                        "Create backend API",
+                        0
+                );
+
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(false);
+
+        Optional<Task> result =
+                taskService.moveTask(
+                        100L,
+                        20L,
+                        0
+                );
+
+        assertThat(result).isEmpty();
+        assertThat(existingTask.getColumn())
+                .isSameAs(originalColumn);
+        assertThat(existingTask.getPosition()).isEqualTo(0);
+
+        verify(taskRepository).findById(100L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verifyNoInteractions(
+                boardColumnRepository,
+                activityEventService
+        );
+    }
+
+    /**
+     * Verifies that movement returns empty when the source board is accessible
+     * but the target column does not exist.
+     */
+    @Test
+    void moveTaskShouldReturnEmptyWhenTargetColumnDoesNotExist() {
+        Board sourceBoard = createBoard();
+        BoardColumn originalColumn =
+                createColumn(sourceBoard, 10L, "To Do", 0);
+        Task existingTask =
+                createTask(
+                        originalColumn,
+                        100L,
+                        "Create backend API",
+                        0
+                );
+
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(boardColumnRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        Optional<Task> result =
+                taskService.moveTask(
+                        100L,
+                        999L,
+                        0
+                );
+
+        assertThat(result).isEmpty();
+        assertThat(existingTask.getColumn())
+                .isSameAs(originalColumn);
+        assertThat(existingTask.getPosition()).isEqualTo(0);
+
+        verify(taskRepository).findById(100L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(boardColumnRepository).findById(999L);
+        verifyNoInteractions(activityEventService);
+    }
+
+    /**
+     * Verifies that movement is rejected when the source board is accessible
+     * but the target column belongs to an inaccessible board.
+     */
+    @Test
+    void moveTaskShouldReturnEmptyWhenTargetBoardIsInaccessible() {
+        Board sourceBoard = createBoard();
+        Board targetBoard = createBoard();
+        ReflectionTestUtils.setField(targetBoard, "id", 2L);
+
+        BoardColumn originalColumn =
+                createColumn(sourceBoard, 10L, "To Do", 0);
+        BoardColumn targetColumn =
+                createColumn(targetBoard, 20L, "In Progress", 1);
+
+        Task existingTask =
+                createTask(
+                        originalColumn,
+                        100L,
+                        "Create backend API",
+                        0
+                );
+
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(boardColumnRepository.findById(20L))
+                .thenReturn(Optional.of(targetColumn));
+        when(boardAccessService.canAccessBoard(2L))
+                .thenReturn(false);
+
+        Optional<Task> result =
+                taskService.moveTask(
+                        100L,
+                        20L,
+                        0
+                );
+
+        assertThat(result).isEmpty();
+        assertThat(existingTask.getColumn())
+                .isSameAs(originalColumn);
+        assertThat(existingTask.getPosition()).isEqualTo(0);
+
+        verify(taskRepository).findById(100L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(boardColumnRepository).findById(20L);
+        verify(boardAccessService).canAccessBoard(2L);
+        verifyNoInteractions(activityEventService);
+    }
+
+    /**
+     * Verifies that an owner or member can update a task whose board is
+     * accessible.
+     */
+    @Test
+    void updateTaskShouldUpdateTaskForAccessibleBoard() {
         Board board = createBoard();
         BoardColumn column = createColumn(board, 10L, "To Do", 0);
         Task existingTask = createTask(column, 100L, "Create backend API", 0);
 
-        when(taskRepository.findByIdAndColumnBoardOwnerId(100L, 1L)).thenReturn(Optional.of(existingTask));
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
         when(taskRepository.save(existingTask)).thenReturn(existingTask);
 
         Optional<Task> result = taskService.updateTask(
@@ -215,7 +506,8 @@ class TaskServiceTest {
      */
     @Test
     void updateTaskShouldReturnEmptyWhenTaskDoesNotExist() {
-        when(taskRepository.findByIdAndColumnBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
+        when(taskRepository.findById(999L))
+                .thenReturn(Optional.empty());
 
         Optional<Task> result = taskService.updateTask(
                 999L,
@@ -224,18 +516,57 @@ class TaskServiceTest {
         );
 
         assertThat(result).isEmpty();
+
+        verify(taskRepository).findById(999L);
     }
 
     /**
-     * Verifies that deleteTask records a TASK_DELETED activity event and deletes the task.
+     * Verifies that an unrelated account cannot update an existing task whose
+     * board is inaccessible.
      */
     @Test
-    void deleteTaskShouldRecordActivityEventAndDeleteTask() {
+    void updateTaskShouldReturnEmptyWhenBoardIsInaccessible() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+        Task existingTask =
+                createTask(column, 100L, "Create backend API", 0);
+
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(false);
+
+        Optional<Task> result =
+                taskService.updateTask(
+                        100L,
+                        "Update backend API",
+                        "Document task update behavior"
+                );
+
+        assertThat(result).isEmpty();
+        assertThat(existingTask.getTitle())
+                .isEqualTo("Create backend API");
+
+        verify(taskRepository).findById(100L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verifyNoInteractions(activityEventService);
+    }
+
+    /**
+     * Verifies that an owner or member can delete a task whose board is
+     * accessible and that the deletion records an activity event.
+     */
+    @Test
+    void deleteTaskShouldDeleteTaskForAccessibleBoard() {
         Board board = createBoard();
         BoardColumn column = createColumn(board, 10L, "To Do", 0);
         Task existingTask = createTask(column, 100L, "Create backend API", 0);
 
-        when(taskRepository.findByIdAndColumnBoardOwnerId(100L, 1L)).thenReturn(Optional.of(existingTask));
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
 
         boolean result = taskService.deleteTask(100L);
 
@@ -257,11 +588,40 @@ class TaskServiceTest {
      */
     @Test
     void deleteTaskShouldReturnFalseWhenTaskDoesNotExist() {
-        when(taskRepository.findByIdAndColumnBoardOwnerId(999L, 1L)).thenReturn(Optional.empty());
+        when(taskRepository.findById(999L))
+                .thenReturn(Optional.empty());
 
         boolean result = taskService.deleteTask(999L);
 
         assertThat(result).isFalse();
+
+        verify(taskRepository).findById(999L);
+    }
+
+    /**
+     * Verifies that an unrelated account cannot delete an existing task whose
+     * board is inaccessible.
+     */
+    @Test
+    void deleteTaskShouldReturnFalseWhenBoardIsInaccessible() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+        Task existingTask =
+                createTask(column, 100L, "Create backend API", 0);
+
+        when(taskRepository.findById(100L))
+                .thenReturn(Optional.of(existingTask));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(false);
+
+        boolean result = taskService.deleteTask(100L);
+
+        assertThat(result).isFalse();
+
+        verify(taskRepository).findById(100L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verifyNoInteractions(activityEventService);
     }
 
     private Board createBoard() {

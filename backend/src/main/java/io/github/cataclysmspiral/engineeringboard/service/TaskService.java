@@ -15,8 +15,8 @@ import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
  * TaskService contains business logic related to tasks.
  *
  * A task belongs to one board column and has a position so tasks can be
- * displayed from top to bottom inside that column. Every operation is
- * restricted to boards owned by the authenticated user.
+ * displayed from top to bottom inside that column. Task operations are
+ * restricted to boards accessible through ownership or membership.
  */
 @Service
 public class TaskService {
@@ -24,18 +24,18 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final BoardColumnRepository boardColumnRepository;
     private final ActivityEventService activityEventService;
-    private final CurrentUserService currentUserService;
+    private final BoardAccessService boardAccessService;
 
     public TaskService(
             TaskRepository taskRepository,
             BoardColumnRepository boardColumnRepository,
             ActivityEventService activityEventService,
-            CurrentUserService currentUserService
+            BoardAccessService boardAccessService
     ) {
         this.taskRepository = taskRepository;
         this.boardColumnRepository = boardColumnRepository;
         this.activityEventService = activityEventService;
-        this.currentUserService = currentUserService;
+        this.boardAccessService = boardAccessService;
     }
 
     /**
@@ -44,14 +44,24 @@ public class TaskService {
      * @param columnId the ID of the column
      * @return a list of tasks sorted by position
      */
+    @Transactional(readOnly = true)
     public List<Task> getTasksForColumn(Long columnId) {
-        Long ownerId = currentUserService.requireCurrentUserId();
+        Optional<BoardColumn> columnOptional =
+                boardColumnRepository.findById(columnId);
+
+        if (columnOptional.isEmpty()) {
+            return List.of();
+        }
+
+        BoardColumn column = columnOptional.get();
+        Long boardId = column.getBoard().getId();
+
+        if (!boardAccessService.canAccessBoard(boardId)) {
+            return List.of();
+        }
 
         return taskRepository
-                .findByColumnIdAndColumnBoardOwnerIdOrderByPositionAsc(
-                        columnId,
-                        ownerId
-                );
+                .findByColumnIdOrderByPositionAsc(columnId);
     }
 
     /**
@@ -75,19 +85,20 @@ public class TaskService {
             String description,
             Integer position
     ) {
-        Long ownerId = currentUserService.requireCurrentUserId();
-
         Optional<BoardColumn> columnOptional =
-                boardColumnRepository.findByIdAndBoardOwnerId(
-                        columnId,
-                        ownerId
-                );
+                boardColumnRepository.findById(columnId);
 
         if (columnOptional.isEmpty()) {
             return Optional.empty();
         }
 
         BoardColumn column = columnOptional.get();
+        Long boardId = column.getBoard().getId();
+
+        if (!boardAccessService.canAccessBoard(boardId)) {
+            return Optional.empty();
+        }
+
         Task task = new Task(column, title, description, position);
         Task savedTask = taskRepository.save(task);
 
@@ -119,19 +130,20 @@ public class TaskService {
             String title,
             String description
     ) {
-        Long ownerId = currentUserService.requireCurrentUserId();
-
         Optional<Task> taskOptional =
-                taskRepository.findByIdAndColumnBoardOwnerId(
-                        taskId,
-                        ownerId
-                );
+                taskRepository.findById(taskId);
 
         if (taskOptional.isEmpty()) {
             return Optional.empty();
         }
 
         Task task = taskOptional.get();
+        Long boardId = task.getColumn().getBoard().getId();
+
+        if (!boardAccessService.canAccessBoard(boardId)) {
+            return Optional.empty();
+        }
+
         task.setTitle(title);
         task.setDescription(description);
 
@@ -164,27 +176,34 @@ public class TaskService {
      */
     @Transactional
     public Optional<Task> moveTask(Long taskId, Long targetColumnId, Integer newPosition) {
-        Long ownerId = currentUserService.requireCurrentUserId();
-
         Optional<Task> taskOptional =
-                taskRepository.findByIdAndColumnBoardOwnerId(
-                        taskId,
-                        ownerId
-                );
+                taskRepository.findById(taskId);
 
-        Optional<BoardColumn> targetColumnOptional =
-                boardColumnRepository.findByIdAndBoardOwnerId(
-                        targetColumnId,
-                        ownerId
-                );
-
-        if (taskOptional.isEmpty() || targetColumnOptional.isEmpty()) {
+        if (taskOptional.isEmpty()) {
             return Optional.empty();
         }
 
         Task task = taskOptional.get();
         BoardColumn originalColumn = task.getColumn();
+        Long sourceBoardId = originalColumn.getBoard().getId();
+
+        if (!boardAccessService.canAccessBoard(sourceBoardId)) {
+            return Optional.empty();
+        }
+
+        Optional<BoardColumn> targetColumnOptional =
+                boardColumnRepository.findById(targetColumnId);
+
+        if (targetColumnOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
         BoardColumn targetColumn = targetColumnOptional.get();
+        Long targetBoardId = targetColumn.getBoard().getId();
+
+        if (!boardAccessService.canAccessBoard(targetBoardId)) {
+            return Optional.empty();
+        }
 
         task.setColumn(targetColumn);
         task.setPosition(newPosition);
@@ -215,13 +234,8 @@ public class TaskService {
      */
     @Transactional
     public boolean deleteTask(Long taskId) {
-        Long ownerId = currentUserService.requireCurrentUserId();
-
         Optional<Task> taskOptional =
-                taskRepository.findByIdAndColumnBoardOwnerId(
-                        taskId,
-                        ownerId
-                );
+                taskRepository.findById(taskId);
 
         if (taskOptional.isEmpty()) {
             return false;
@@ -229,6 +243,11 @@ public class TaskService {
 
         Task task = taskOptional.get();
         BoardColumn column = task.getColumn();
+        Long boardId = column.getBoard().getId();
+
+        if (!boardAccessService.canAccessBoard(boardId)) {
+            return false;
+        }
 
         activityEventService.recordEvent(
                 "TASK_DELETED",
