@@ -2,6 +2,7 @@ package io.github.cataclysmspiral.engineeringboard.repository;
 
 import java.util.List;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -30,6 +31,7 @@ public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Lo
      * @param boardId the ID of the board
      * @return activity events for the board, newest first
      */
+    @EntityGraph(attributePaths = "actor")
     List<ActivityEvent> findByBoardIdOrderByCreatedAtDesc(Long boardId);
 
     /**
@@ -38,6 +40,7 @@ public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Lo
      *
      * @return all activity events, newest first
      */
+    @EntityGraph(attributePaths = "actor")
     List<ActivityEvent> findAllByOrderByCreatedAtDesc();
 
     /**
@@ -50,6 +53,7 @@ public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Lo
      * @param userAccountId registered user-account ID
      * @return accessible activity events ordered newest first
      */
+    @EntityGraph(attributePaths = "actor")
     @Query("""
             SELECT DISTINCT event
             FROM ActivityEvent event
