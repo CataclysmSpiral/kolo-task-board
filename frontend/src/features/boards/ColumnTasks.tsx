@@ -26,7 +26,9 @@ type ColumnTasksProps = {
   column: BoardColumn
   refreshKey: number
   onActivityChanged: () => void
-  onTaskMoved: () => void
+  onTaskMoved: (
+    targetColumn?: BoardColumn,
+  ) => void
 }
 
 type TaskState =
@@ -217,7 +219,10 @@ export function ColumnTasks({
   }
 
   function handleTaskCreated(task: Task) {
-    showTaskSuccess(`Task "${task.title}" was created.`)
+    showTaskSuccess(
+      `Task added to ${column.name}`,
+      'create',
+    )
 
     setState((currentState) => {
       if (currentState.status !== 'success') {
@@ -288,7 +293,7 @@ export function ColumnTasks({
 
       cancelEditingTask()
       onActivityChanged()
-      showTaskSuccess(`Task "${updatedTask.title}" was updated.`)
+      showTaskSuccess('Changes saved', 'update')
     } catch (error) {
       showTaskError(
         error instanceof Error
@@ -333,7 +338,7 @@ export function ColumnTasks({
       }
 
       onActivityChanged()
-      showTaskSuccess(`Task "${task.title}" was deleted.`)
+      showTaskSuccess('Task deleted', 'delete')
     } catch (error) {
       showTaskError(
         error instanceof Error
@@ -368,17 +373,12 @@ export function ColumnTasks({
           ? 0
           : Math.max(...targetTasks.map((targetTask) => targetTask.position)) + 1
 
-      const movedTask = await moveTask(taskId, {
+      await moveTask(taskId, {
         targetColumnId,
         newPosition,
       })
 
-      onTaskMoved()
-      showTaskSuccess(
-        targetColumn
-          ? `Task "${movedTask.title}" was moved to "${targetColumn.name}".`
-          : `Task "${movedTask.title}" was moved.`,
-      )
+      onTaskMoved(targetColumn)
     } catch (error) {
       showTaskError(
         error instanceof Error

@@ -5,11 +5,10 @@ type OperationFeedbackMessageProps = {
 }
 
 /**
- * Displays accessible success or error feedback for a completed operation.
+ * Displays an inline operation error near the controls that caused it.
  *
- * Success feedback uses a polite live region so it does not interrupt other
- * assistive-technology announcements. Errors use alert semantics because they
- * require the user's attention.
+ * Success feedback is rendered once at the application level so every success
+ * popup appears in the same viewport location without overlapping.
  */
 export function OperationFeedbackMessage({
   feedback,
@@ -18,20 +17,8 @@ export function OperationFeedbackMessage({
     return null
   }
 
-  if (feedback.type === 'error') {
-    return (
-      <p className="form-error" role="alert">
-        {feedback.message}
-      </p>
-    )
-  }
-
   return (
-    <p
-      className="form-success"
-      role="status"
-      aria-live="polite"
-    >
+    <p className="form-error" role="alert">
       {feedback.message}
     </p>
   )

@@ -139,7 +139,7 @@ export function BoardList({
 
   function handleBoardCreated(board: Board) {
     setSelectedBoard(board)
-    showBoardSuccess(`Board "${board.name}" was created.`)
+    showBoardSuccess('Board created', 'create')
 
     setState((currentState) => {
       if (currentState.status !== 'success') {
@@ -219,7 +219,7 @@ export function BoardList({
       )
 
       cancelEditingBoard()
-      showBoardSuccess(`Board "${updatedBoard.name}" was updated.`)
+      showBoardSuccess('Changes saved', 'update')
     } catch (error) {
       showBoardError(
         error instanceof Error
@@ -267,7 +267,7 @@ export function BoardList({
         cancelEditingBoard()
       }
 
-      showBoardSuccess(`Board "${board.name}" was deleted.`)
+      showBoardSuccess('Board deleted', 'delete')
     } catch (error) {
       showBoardError(
         error instanceof Error

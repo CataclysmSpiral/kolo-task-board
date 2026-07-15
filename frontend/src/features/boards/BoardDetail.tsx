@@ -50,6 +50,9 @@ export function BoardDetail({
     showError: showColumnError,
     clearFeedback: clearColumnFeedback,
   } = useOperationFeedback()
+  const {
+    showSuccess: showTaskMovementSuccess,
+  } = useOperationFeedback()
 
   useEffect(() => {
     let ignoreResult = false
@@ -93,7 +96,7 @@ export function BoardDetail({
 
   function handleColumnCreated(column: BoardColumn) {
     handleActivityChanged()
-    showColumnSuccess(`Column "${column.name}" was created.`)
+    showColumnSuccess('Column created', 'create')
 
     setState((currentState) => {
       if (currentState.status !== 'success') {
@@ -182,9 +185,7 @@ export function BoardDetail({
 
       cancelEditingColumn()
       handleActivityChanged()
-      showColumnSuccess(
-        `Column "${updatedColumn.name}" was updated.`,
-      )
+      showColumnSuccess('Changes saved', 'update')
     } catch (error) {
       showColumnError(
         error instanceof Error
@@ -232,7 +233,7 @@ export function BoardDetail({
 
       setTaskRefreshKey((currentKey) => currentKey + 1)
       handleActivityChanged()
-      showColumnSuccess(`Column "${column.name}" was deleted.`)
+      showColumnSuccess('Column deleted', 'delete')
     } catch (error) {
       showColumnError(
         error instanceof Error
@@ -248,9 +249,17 @@ export function BoardDetail({
     setActivityRefreshKey((currentKey) => currentKey + 1)
   }
 
-  function handleTaskMoved() {
+  function handleTaskMoved(
+    targetColumn?: BoardColumn,
+  ) {
     setTaskRefreshKey((currentKey) => currentKey + 1)
     handleActivityChanged()
+    showTaskMovementSuccess(
+      targetColumn
+        ? `Task moved to ${targetColumn.name}`
+        : 'Task moved',
+      'move',
+    )
   }
 
   const handleRealtimeActivity = useCallback((event: ActivityEvent) => {

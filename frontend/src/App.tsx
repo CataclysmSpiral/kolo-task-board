@@ -7,6 +7,11 @@ import {
   getAuthSessionExpirationTime,
   getStoredAuthSession,
 } from './api/authenticatedFetch'
+import {
+  OPERATION_SUCCESS_EVENT,
+  type OperationSuccessNotification,
+} from './api/operationSuccess'
+import { OperationSuccessToast } from './components/OperationSuccessToast'
 import { AuthPanel } from './features/auth/AuthPanel'
 import { BoardList } from './features/boards/BoardList'
 import type { AuthSession } from './types/auth'
@@ -15,6 +20,8 @@ function App() {
   const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
     getStoredAuthSession(),
   )
+  const [successNotification, setSuccessNotification] =
+    useState<OperationSuccessNotification | null>(null)
 
   useEffect(() => {
     if (!authSession) {
@@ -77,6 +84,45 @@ function App() {
       window.clearTimeout(expirationTimeout)
     }
   }, [authSession])
+
+  useEffect(() => {
+    function handleOperationSuccess(event: Event) {
+      const successEvent =
+        event as CustomEvent<OperationSuccessNotification>
+
+      setSuccessNotification(successEvent.detail)
+    }
+
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      handleOperationSuccess,
+    )
+
+    return () => {
+      window.removeEventListener(
+        OPERATION_SUCCESS_EVENT,
+        handleOperationSuccess,
+      )
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!successNotification) {
+      return undefined
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setSuccessNotification((currentNotification) =>
+        currentNotification?.id === successNotification.id
+          ? null
+          : currentNotification,
+      )
+    }, 5000)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [successNotification])
 
   function handleAuthenticated(session: AuthSession) {
     window.localStorage.setItem(
@@ -230,6 +276,8 @@ function App() {
           <li>Completed owned and shared board permission workflows.</li>
         </ol>
       </section>
+
+      <OperationSuccessToast notification={successNotification} />
     </main>
   )
 }

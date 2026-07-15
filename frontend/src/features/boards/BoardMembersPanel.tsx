@@ -127,9 +127,7 @@ export function BoardMembersPanel({
       })
 
       setMemberEmail('')
-      showMemberSuccess(
-        `${createdMember.displayName} was added to this board.`,
-      )
+      showMemberSuccess('Member added', 'create')
     } catch (error) {
       showMemberError(
         error instanceof Error
@@ -176,9 +174,7 @@ export function BoardMembersPanel({
         }
       })
 
-      showMemberSuccess(
-        `${member.displayName} was removed from this board.`,
-      )
+      showMemberSuccess('Member removed', 'delete')
     } catch (error) {
       showMemberError(
         error instanceof Error
