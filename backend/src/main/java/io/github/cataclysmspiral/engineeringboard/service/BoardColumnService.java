@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.model.Task;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
 
 /**
  * BoardColumnService contains business logic related to columns inside boards.
@@ -20,15 +23,18 @@ import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnReposito
 public class BoardColumnService {
 
     private final BoardColumnRepository boardColumnRepository;
+    private final TaskRepository taskRepository;
     private final ActivityEventService activityEventService;
     private final BoardAccessService boardAccessService;
 
     public BoardColumnService(
             BoardColumnRepository boardColumnRepository,
+            TaskRepository taskRepository,
             ActivityEventService activityEventService,
             BoardAccessService boardAccessService
     ) {
         this.boardColumnRepository = boardColumnRepository;
+        this.taskRepository = taskRepository;
         this.activityEventService = activityEventService;
         this.boardAccessService = boardAccessService;
     }
@@ -86,5 +92,103 @@ public class BoardColumnService {
         );
 
         return Optional.of(savedColumn);
+    }
+
+    /**
+     * Updates an existing column in an accessible board.
+     *
+     * Owners and board members may update collaborative workflow columns. The
+     * operation records a COLUMN_UPDATED activity event for real-time
+     * synchronization and persisted history.
+     *
+     * @param columnId column ID
+     * @param name updated column name
+     * @param position updated display position
+     * @return updated column, or empty when missing or inaccessible
+     */
+    @Transactional
+    public Optional<BoardColumn> updateColumn(
+            Long columnId,
+            String name,
+            Integer position
+    ) {
+        Optional<BoardColumn> columnOptional =
+                boardColumnRepository.findById(columnId);
+
+        if (columnOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        BoardColumn column = columnOptional.get();
+        Board board = column.getBoard();
+
+        if (!boardAccessService.canAccessBoard(board.getId())) {
+            return Optional.empty();
+        }
+
+        column.setName(name);
+        column.setPosition(position);
+
+        BoardColumn updatedColumn =
+                boardColumnRepository.save(column);
+
+        activityEventService.recordEvent(
+                "COLUMN_UPDATED",
+                "Column \"" + updatedColumn.getName()
+                        + "\" was updated in board \""
+                        + board.getName() + "\".",
+                board.getId(),
+                updatedColumn.getId(),
+                null
+        );
+
+        return Optional.of(updatedColumn);
+    }
+
+    /**
+     * Deletes an existing column and every task contained in it.
+     *
+     * Child tasks are deleted explicitly because the database foreign key does
+     * not cascade column deletion. One COLUMN_DELETED event is retained for the
+     * board history instead of recording a separate event for every child task.
+     *
+     * @param columnId column ID
+     * @return true when an accessible column was deleted
+     */
+    @Transactional
+    public boolean deleteColumn(Long columnId) {
+        Optional<BoardColumn> columnOptional =
+                boardColumnRepository.findById(columnId);
+
+        if (columnOptional.isEmpty()) {
+            return false;
+        }
+
+        BoardColumn column = columnOptional.get();
+        Board board = column.getBoard();
+
+        if (!boardAccessService.canAccessBoard(board.getId())) {
+            return false;
+        }
+
+        List<Task> tasks =
+                taskRepository.findByColumnIdOrderByPositionAsc(
+                        columnId
+                );
+
+        activityEventService.recordEvent(
+                "COLUMN_DELETED",
+                "Column \"" + column.getName()
+                        + "\" was deleted from board \""
+                        + board.getName() + "\".",
+                board.getId(),
+                column.getId(),
+                null
+        );
+
+        taskRepository.deleteAll(tasks);
+        boardColumnRepository.delete(column);
+
+        return true;
     }
 }

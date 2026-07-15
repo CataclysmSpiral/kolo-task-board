@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getBoardColumns } from '../../api/columns'
+import type { FormEvent } from 'react'
+import {
+  deleteBoardColumn,
+  getBoardColumns,
+  updateBoardColumn,
+} from '../../api/columns'
 import { CreateColumnForm } from './CreateColumnForm'
 import { ActivityFeed } from './ActivityFeed'
 import { BoardMembersPanel } from './BoardMembersPanel'
@@ -26,6 +31,20 @@ export function BoardDetail({
   const [taskRefreshKey, setTaskRefreshKey] = useState(0)
   const [activityRefreshKey, setActivityRefreshKey] = useState(0)
   const [columnRefreshKey, setColumnRefreshKey] = useState(0)
+  const [editingColumnId, setEditingColumnId] = useState<number | null>(
+    null,
+  )
+  const [updatingColumnId, setUpdatingColumnId] = useState<number | null>(
+    null,
+  )
+  const [deletingColumnId, setDeletingColumnId] = useState<number | null>(
+    null,
+  )
+  const [editColumnName, setEditColumnName] = useState('')
+  const [editColumnPosition, setEditColumnPosition] = useState('')
+  const [columnActionError, setColumnActionError] = useState<string | null>(
+    null,
+  )
 
   useEffect(() => {
     let ignoreResult = false
@@ -85,6 +104,135 @@ export function BoardDetail({
     })
   }
 
+  function beginEditingColumn(column: BoardColumn) {
+    setEditingColumnId(column.id)
+    setEditColumnName(column.name)
+    setEditColumnPosition(String(column.position))
+    setColumnActionError(null)
+  }
+
+  function cancelEditingColumn() {
+    setEditingColumnId(null)
+    setEditColumnName('')
+    setEditColumnPosition('')
+  }
+
+  async function handleUpdateColumn(
+    column: BoardColumn,
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault()
+
+    const trimmedName = editColumnName.trim()
+    const position = Number(editColumnPosition)
+
+    if (!trimmedName) {
+      setColumnActionError('Column name is required.')
+      return
+    }
+
+    if (trimmedName.length > 120) {
+      setColumnActionError(
+        'Column name must be at most 120 characters.',
+      )
+      return
+    }
+
+    if (!Number.isInteger(position) || position < 0) {
+      setColumnActionError(
+        'Column position must be a non-negative whole number.',
+      )
+      return
+    }
+
+    setUpdatingColumnId(column.id)
+    setColumnActionError(null)
+
+    try {
+      const updatedColumn = await updateBoardColumn(column.id, {
+        name: trimmedName,
+        position,
+      })
+
+      setState((currentState) => {
+        if (currentState.status !== 'success') {
+          return currentState
+        }
+
+        return {
+          status: 'success',
+          columns: currentState.columns
+            .map((currentColumn) =>
+              currentColumn.id === updatedColumn.id
+                ? updatedColumn
+                : currentColumn,
+            )
+            .sort(
+              (firstColumn, secondColumn) =>
+                firstColumn.position - secondColumn.position,
+            ),
+        }
+      })
+
+      cancelEditingColumn()
+      handleActivityChanged()
+    } catch (error) {
+      setColumnActionError(
+        error instanceof Error
+          ? error.message
+          : 'An unknown error occurred while updating the column.',
+      )
+    } finally {
+      setUpdatingColumnId(null)
+    }
+  }
+
+  async function handleDeleteColumn(column: BoardColumn) {
+    const shouldDelete = window.confirm(
+      `Delete column "${column.name}" and all tasks inside it? ` +
+        'This action cannot be undone.',
+    )
+
+    if (!shouldDelete) {
+      return
+    }
+
+    setDeletingColumnId(column.id)
+    setColumnActionError(null)
+
+    try {
+      await deleteBoardColumn(column.id)
+
+      setState((currentState) => {
+        if (currentState.status !== 'success') {
+          return currentState
+        }
+
+        return {
+          status: 'success',
+          columns: currentState.columns.filter(
+            (currentColumn) => currentColumn.id !== column.id,
+          ),
+        }
+      })
+
+      if (editingColumnId === column.id) {
+        cancelEditingColumn()
+      }
+
+      setTaskRefreshKey((currentKey) => currentKey + 1)
+      handleActivityChanged()
+    } catch (error) {
+      setColumnActionError(
+        error instanceof Error
+          ? error.message
+          : 'An unknown error occurred while deleting the column.',
+      )
+    } finally {
+      setDeletingColumnId(null)
+    }
+  }
+
   function handleActivityChanged() {
     setActivityRefreshKey((currentKey) => currentKey + 1)
   }
@@ -95,7 +243,11 @@ export function BoardDetail({
   }
 
   const handleRealtimeActivity = useCallback((event: ActivityEvent) => {
-    if (event.eventType === 'COLUMN_CREATED') {
+    if (
+      event.eventType === 'COLUMN_CREATED' ||
+      event.eventType === 'COLUMN_UPDATED' ||
+      event.eventType === 'COLUMN_DELETED'
+    ) {
       setColumnRefreshKey((currentKey) => currentKey + 1)
       setTaskRefreshKey((currentKey) => currentKey + 1)
       return
@@ -171,24 +323,121 @@ export function BoardDetail({
         </p>
       ) : null}
 
+      {columnActionError ? (
+        <p className="form-error" role="alert">
+          {columnActionError}
+        </p>
+      ) : null}
+
       {state.status === 'success' && state.columns.length > 0 ? (
         <div className="column-board">
-          {state.columns.map((column) => (
-            <article className="column-card" key={column.id}>
-              <div className="column-card-header">
-                <h3>{column.name}</h3>
-                <span>Position {column.position}</span>
-              </div>
+          {state.columns.map((column) => {
+            const isEditing = editingColumnId === column.id
+            const isColumnBusy =
+              updatingColumnId === column.id ||
+              deletingColumnId === column.id
 
-              <ColumnTasks
-                allColumns={state.columns}
-                column={column}
-                refreshKey={taskRefreshKey}
-                onActivityChanged={handleActivityChanged}
-                onTaskMoved={handleTaskMoved}
-              />
-            </article>
-          ))}
+            return (
+              <article className="column-card" key={column.id}>
+                {isEditing ? (
+                  <form
+                    className="column-edit-form"
+                    onSubmit={(event) =>
+                      void handleUpdateColumn(column, event)
+                    }
+                  >
+                    <label>
+                      <span>Column name</span>
+                      <input
+                        disabled={updatingColumnId === column.id}
+                        maxLength={120}
+                        value={editColumnName}
+                        onChange={(event) =>
+                          setEditColumnName(event.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span>Position</span>
+                      <input
+                        disabled={updatingColumnId === column.id}
+                        min={0}
+                        step={1}
+                        type="number"
+                        value={editColumnPosition}
+                        onChange={(event) =>
+                          setEditColumnPosition(event.target.value)
+                        }
+                      />
+                    </label>
+
+                    <div className="column-card-actions">
+                      <button
+                        className="secondary-button small-button"
+                        disabled={updatingColumnId === column.id}
+                        type="submit"
+                      >
+                        {updatingColumnId === column.id
+                          ? 'Saving...'
+                          : 'Save'}
+                      </button>
+
+                      <button
+                        className="ghost-button small-button"
+                        disabled={updatingColumnId === column.id}
+                        type="button"
+                        onClick={cancelEditingColumn}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="column-card-header">
+                      <div>
+                        <h3>{column.name}</h3>
+                        <span>Position {column.position}</span>
+                      </div>
+
+                      <div className="column-card-actions">
+                        <button
+                          className="ghost-button small-button"
+                          disabled={isColumnBusy}
+                          type="button"
+                          onClick={() => beginEditingColumn(column)}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          className="danger-button small-button"
+                          disabled={isColumnBusy}
+                          type="button"
+                          onClick={() =>
+                            void handleDeleteColumn(column)
+                          }
+                        >
+                          {deletingColumnId === column.id
+                            ? 'Deleting...'
+                            : 'Delete'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <ColumnTasks
+                      allColumns={state.columns}
+                      column={column}
+                      refreshKey={taskRefreshKey}
+                      onActivityChanged={handleActivityChanged}
+                      onTaskMoved={handleTaskMoved}
+                    />
+                  </>
+                )}
+              </article>
+            )
+          })}
         </div>
       ) : null}
       <ActivityFeed

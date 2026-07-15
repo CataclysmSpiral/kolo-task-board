@@ -11,3 +11,8 @@ export type CreateBoardColumnRequest = {
   name: string
   position: number
 }
+
+export type UpdateBoardColumnRequest = {
+  name: string
+  position: number
+}

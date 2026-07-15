@@ -11,8 +11,10 @@ import java.util.Optional;
 
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
+import io.github.cataclysmspiral.engineeringboard.model.Task;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.BoardColumnRepository;
+import io.github.cataclysmspiral.engineeringboard.repository.TaskRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +33,9 @@ class BoardColumnServiceTest {
 
     @Mock
     private BoardColumnRepository boardColumnRepository;
+
+    @Mock
+    private TaskRepository taskRepository;
 
     @Mock
     private ActivityEventService activityEventService;
@@ -156,6 +161,155 @@ class BoardColumnServiceTest {
 
         verify(boardAccessService).canAccessBoard(999L);
         verifyNoInteractions(boardColumnRepository);
+    }
+
+    /**
+     * Verifies that an owner or member can update a column and that the change
+     * records a COLUMN_UPDATED activity event.
+     */
+    @Test
+    void updateColumnShouldSaveColumnForAccessibleBoard() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(boardColumnRepository.save(column))
+                .thenReturn(column);
+
+        Optional<BoardColumn> result =
+                boardColumnService.updateColumn(
+                        10L,
+                        "Ready",
+                        2
+                );
+
+        assertThat(result).containsSame(column);
+        assertThat(column.getName()).isEqualTo("Ready");
+        assertThat(column.getPosition()).isEqualTo(2);
+
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(boardColumnRepository).save(column);
+        verify(activityEventService).recordEvent(
+                "COLUMN_UPDATED",
+                "Column \"Ready\" was updated in board "
+                        + "\"Engineering Workflow Board\".",
+                1L,
+                10L,
+                null
+        );
+    }
+
+    /**
+     * Verifies that an inaccessible column cannot be updated and does not
+     * interact with persistence or activity recording after authorization.
+     */
+    @Test
+    void updateColumnShouldReturnEmptyWhenBoardIsInaccessible() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(false);
+
+        Optional<BoardColumn> result =
+                boardColumnService.updateColumn(
+                        10L,
+                        "Ready",
+                        2
+                );
+
+        assertThat(result).isEmpty();
+        assertThat(column.getName()).isEqualTo("To Do");
+        assertThat(column.getPosition()).isZero();
+
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verifyNoInteractions(
+                taskRepository,
+                activityEventService
+        );
+    }
+
+    /**
+     * Verifies that deleting an accessible column removes its child tasks,
+     * records one column deletion event, and then deletes the column.
+     */
+    @Test
+    void deleteColumnShouldDeleteTasksAndRecordActivityEvent() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+        Task task = new Task(
+                column,
+                "Create backend API",
+                "Implement the column endpoints",
+                0
+        );
+
+        ReflectionTestUtils.setField(task, "id", 100L);
+
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(taskRepository.findByColumnIdOrderByPositionAsc(10L))
+                .thenReturn(List.of(task));
+
+        boolean result =
+                boardColumnService.deleteColumn(10L);
+
+        assertThat(result).isTrue();
+
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verify(taskRepository)
+                .findByColumnIdOrderByPositionAsc(10L);
+        verify(activityEventService).recordEvent(
+                "COLUMN_DELETED",
+                "Column \"To Do\" was deleted from board "
+                        + "\"Engineering Workflow Board\".",
+                1L,
+                10L,
+                null
+        );
+        verify(taskRepository).deleteAll(List.of(task));
+        verify(boardColumnRepository).delete(column);
+    }
+
+    /**
+     * Verifies that an inaccessible column cannot be deleted and that no child
+     * tasks, activity, or column data are modified.
+     */
+    @Test
+    void deleteColumnShouldReturnFalseWhenBoardIsInaccessible() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(false);
+
+        boolean result =
+                boardColumnService.deleteColumn(10L);
+
+        assertThat(result).isFalse();
+
+        verify(boardColumnRepository).findById(10L);
+        verify(boardAccessService).canAccessBoard(1L);
+        verifyNoInteractions(
+                taskRepository,
+                activityEventService
+        );
     }
 
     private Board createBoard() {
