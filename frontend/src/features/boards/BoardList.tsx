@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { deleteBoard, getBoards, updateBoard } from '../../api/boards'
 import { subscribeToGlobalActivity } from '../../api/realtimeActivity'
+import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
+import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateBoardForm } from './CreateBoardForm'
 import { BoardDetail } from './BoardDetail'
 import type { ActivityEvent } from '../../types/activity'
@@ -42,7 +44,12 @@ export function BoardList({
   const [deletingBoardId, setDeletingBoardId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
   const [editDescription, setEditDescription] = useState('')
-  const [boardActionError, setBoardActionError] = useState<string | null>(null)
+  const {
+    feedback: boardFeedback,
+    showSuccess: showBoardSuccess,
+    showError: showBoardError,
+    clearFeedback: clearBoardFeedback,
+  } = useOperationFeedback()
 
   const applyLoadedBoards = useCallback((boards: Board[]) => {
     setState({ status: 'success', boards })
@@ -132,6 +139,7 @@ export function BoardList({
 
   function handleBoardCreated(board: Board) {
     setSelectedBoard(board)
+    showBoardSuccess(`Board "${board.name}" was created.`)
 
     setState((currentState) => {
       if (currentState.status !== 'success') {
@@ -149,7 +157,7 @@ export function BoardList({
     setEditingBoardId(board.id)
     setEditName(board.name)
     setEditDescription(board.description ?? '')
-    setBoardActionError(null)
+    clearBoardFeedback()
   }
 
   function cancelEditingBoard() {
@@ -168,22 +176,22 @@ export function BoardList({
     const trimmedDescription = editDescription.trim()
 
     if (!trimmedName) {
-      setBoardActionError('Board name is required.')
+      showBoardError('Board name is required.')
       return
     }
 
     if (trimmedName.length > 120) {
-      setBoardActionError('Board name must be at most 120 characters.')
+      showBoardError('Board name must be at most 120 characters.')
       return
     }
 
     if (trimmedDescription.length > 500) {
-      setBoardActionError('Description must be at most 500 characters.')
+      showBoardError('Description must be at most 500 characters.')
       return
     }
 
     setUpdatingBoardId(board.id)
-    setBoardActionError(null)
+    clearBoardFeedback()
 
     try {
       const updatedBoard = await updateBoard(board.id, {
@@ -211,8 +219,9 @@ export function BoardList({
       )
 
       cancelEditingBoard()
+      showBoardSuccess(`Board "${updatedBoard.name}" was updated.`)
     } catch (error) {
-      setBoardActionError(
+      showBoardError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while updating the board.',
@@ -232,7 +241,7 @@ export function BoardList({
     }
 
     setDeletingBoardId(board.id)
-    setBoardActionError(null)
+    clearBoardFeedback()
 
     try {
       await deleteBoard(board.id)
@@ -257,8 +266,10 @@ export function BoardList({
       if (editingBoardId === board.id) {
         cancelEditingBoard()
       }
+
+      showBoardSuccess(`Board "${board.name}" was deleted.`)
     } catch (error) {
-      setBoardActionError(
+      showBoardError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while deleting the board.',
@@ -306,11 +317,7 @@ export function BoardList({
 
       <CreateBoardForm onBoardCreated={handleBoardCreated} />
 
-      {boardActionError ? (
-        <p className="form-error" role="alert">
-          {boardActionError}
-        </p>
-      ) : null}
+      <OperationFeedbackMessage feedback={boardFeedback} />
 
       {state.boards.length === 0 ? (
         <p className="state-message">

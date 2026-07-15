@@ -5,6 +5,8 @@ import {
   getBoardColumns,
   updateBoardColumn,
 } from '../../api/columns'
+import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
+import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateColumnForm } from './CreateColumnForm'
 import { ActivityFeed } from './ActivityFeed'
 import { BoardMembersPanel } from './BoardMembersPanel'
@@ -42,9 +44,12 @@ export function BoardDetail({
   )
   const [editColumnName, setEditColumnName] = useState('')
   const [editColumnPosition, setEditColumnPosition] = useState('')
-  const [columnActionError, setColumnActionError] = useState<string | null>(
-    null,
-  )
+  const {
+    feedback: columnFeedback,
+    showSuccess: showColumnSuccess,
+    showError: showColumnError,
+    clearFeedback: clearColumnFeedback,
+  } = useOperationFeedback()
 
   useEffect(() => {
     let ignoreResult = false
@@ -88,6 +93,7 @@ export function BoardDetail({
 
   function handleColumnCreated(column: BoardColumn) {
     handleActivityChanged()
+    showColumnSuccess(`Column "${column.name}" was created.`)
 
     setState((currentState) => {
       if (currentState.status !== 'success') {
@@ -108,7 +114,7 @@ export function BoardDetail({
     setEditingColumnId(column.id)
     setEditColumnName(column.name)
     setEditColumnPosition(String(column.position))
-    setColumnActionError(null)
+    clearColumnFeedback()
   }
 
   function cancelEditingColumn() {
@@ -127,26 +133,26 @@ export function BoardDetail({
     const position = Number(editColumnPosition)
 
     if (!trimmedName) {
-      setColumnActionError('Column name is required.')
+      showColumnError('Column name is required.')
       return
     }
 
     if (trimmedName.length > 120) {
-      setColumnActionError(
+      showColumnError(
         'Column name must be at most 120 characters.',
       )
       return
     }
 
     if (!Number.isInteger(position) || position < 0) {
-      setColumnActionError(
+      showColumnError(
         'Column position must be a non-negative whole number.',
       )
       return
     }
 
     setUpdatingColumnId(column.id)
-    setColumnActionError(null)
+    clearColumnFeedback()
 
     try {
       const updatedColumn = await updateBoardColumn(column.id, {
@@ -176,8 +182,11 @@ export function BoardDetail({
 
       cancelEditingColumn()
       handleActivityChanged()
+      showColumnSuccess(
+        `Column "${updatedColumn.name}" was updated.`,
+      )
     } catch (error) {
-      setColumnActionError(
+      showColumnError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while updating the column.',
@@ -189,7 +198,8 @@ export function BoardDetail({
 
   async function handleDeleteColumn(column: BoardColumn) {
     const shouldDelete = window.confirm(
-      `Delete column "${column.name}" and all tasks inside it? ` +
+      `Delete column "${column.name}"? ` +
+        'This also deletes all tasks inside it. ' +
         'This action cannot be undone.',
     )
 
@@ -198,7 +208,7 @@ export function BoardDetail({
     }
 
     setDeletingColumnId(column.id)
-    setColumnActionError(null)
+    clearColumnFeedback()
 
     try {
       await deleteBoardColumn(column.id)
@@ -222,8 +232,9 @@ export function BoardDetail({
 
       setTaskRefreshKey((currentKey) => currentKey + 1)
       handleActivityChanged()
+      showColumnSuccess(`Column "${column.name}" was deleted.`)
     } catch (error) {
-      setColumnActionError(
+      showColumnError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while deleting the column.',
@@ -323,11 +334,7 @@ export function BoardDetail({
         </p>
       ) : null}
 
-      {columnActionError ? (
-        <p className="form-error" role="alert">
-          {columnActionError}
-        </p>
-      ) : null}
+      <OperationFeedbackMessage feedback={columnFeedback} />
 
       {state.status === 'success' && state.columns.length > 0 ? (
         <div className="column-board">

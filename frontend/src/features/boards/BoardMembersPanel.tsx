@@ -5,6 +5,8 @@ import {
   getBoardMembers,
   removeBoardMember,
 } from '../../api/boardMembers'
+import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
+import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import type { BoardMember } from '../../types/boardMember'
 
 type BoardMembersPanelProps = {
@@ -39,12 +41,12 @@ export function BoardMembersPanel({
   const [isAddingMember, setIsAddingMember] = useState(false)
   const [removingUserAccountId, setRemovingUserAccountId] =
     useState<number | null>(null)
-  const [memberActionError, setMemberActionError] = useState<
-    string | null
-  >(null)
-  const [memberActionSuccess, setMemberActionSuccess] = useState<
-    string | null
-  >(null)
+  const {
+    feedback: memberFeedback,
+    showSuccess: showMemberSuccess,
+    showError: showMemberError,
+    clearFeedback: clearMemberFeedback,
+  } = useOperationFeedback()
 
   useEffect(() => {
     let ignoreResult = false
@@ -85,17 +87,16 @@ export function BoardMembersPanel({
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault()
-    setMemberActionSuccess(null)
+    clearMemberFeedback()
 
     const normalizedEmail = memberEmail.trim()
 
     if (!normalizedEmail) {
-      setMemberActionError('Member email is required.')
+      showMemberError('Member email is required.')
       return
     }
 
     setIsAddingMember(true)
-    setMemberActionError(null)
 
     try {
       const createdMember = await addBoardMember(boardId, {
@@ -126,11 +127,11 @@ export function BoardMembersPanel({
       })
 
       setMemberEmail('')
-      setMemberActionSuccess(
+      showMemberSuccess(
         `${createdMember.displayName} was added to this board.`,
       )
     } catch (error) {
-      setMemberActionError(
+      showMemberError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while adding the member.',
@@ -152,8 +153,7 @@ export function BoardMembersPanel({
     }
 
     setRemovingUserAccountId(member.userAccountId)
-    setMemberActionError(null)
-    setMemberActionSuccess(null)
+    clearMemberFeedback()
 
     try {
       await removeBoardMember(
@@ -176,11 +176,11 @@ export function BoardMembersPanel({
         }
       })
 
-      setMemberActionSuccess(
+      showMemberSuccess(
         `${member.displayName} was removed from this board.`,
       )
     } catch (error) {
-      setMemberActionError(
+      showMemberError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while removing the member.',
@@ -215,27 +215,17 @@ export function BoardMembersPanel({
             placeholder="member@example.com"
             type="email"
             value={memberEmail}
-            onChange={(event) =>
+            onChange={(event) => {
               setMemberEmail(event.target.value)
-            }
+
+              if (memberFeedback?.type === 'error') {
+                clearMemberFeedback()
+              }
+            }}
           />
         </label>
 
-        {memberActionError ? (
-          <p className="form-error" role="alert">
-            {memberActionError}
-          </p>
-        ) : null}
-
-        {memberActionSuccess ? (
-          <p
-            className="form-success"
-            role="status"
-            aria-live="polite"
-          >
-            {memberActionSuccess}
-          </p>
-        ) : null}
+        <OperationFeedbackMessage feedback={memberFeedback} />
 
         <button
           className="submit-button"

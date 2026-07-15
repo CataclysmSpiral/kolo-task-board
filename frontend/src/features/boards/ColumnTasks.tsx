@@ -10,6 +10,8 @@ import {
   moveTask,
   updateTask,
 } from '../../api/tasks'
+import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
+import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateTaskForm } from './CreateTaskForm'
 import type { BoardColumn } from '../../types/column'
 import type { Task } from '../../types/task'
@@ -52,7 +54,12 @@ export function ColumnTasks({
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [isDragOverColumn, setIsDragOverColumn] = useState(false)
-  const [taskActionError, setTaskActionError] = useState<string | null>(null)
+  const {
+    feedback: taskFeedback,
+    showSuccess: showTaskSuccess,
+    showError: showTaskError,
+    clearFeedback: clearTaskFeedback,
+  } = useOperationFeedback()
 
   function stopAutoScroll() {
     autoScrollEnabledRef.current = false
@@ -210,6 +217,8 @@ export function ColumnTasks({
   }
 
   function handleTaskCreated(task: Task) {
+    showTaskSuccess(`Task "${task.title}" was created.`)
+
     setState((currentState) => {
       if (currentState.status !== 'success') {
         return { status: 'success', tasks: [task] }
@@ -230,7 +239,7 @@ export function ColumnTasks({
     setEditingTaskId(task.id)
     setEditTitle(task.title)
     setEditDescription(task.description ?? '')
-    setTaskActionError(null)
+    clearTaskFeedback()
   }
 
   function cancelEditingTask() {
@@ -246,12 +255,12 @@ export function ColumnTasks({
     const trimmedDescription = editDescription.trim()
 
     if (!trimmedTitle) {
-      setTaskActionError('Task title is required.')
+      showTaskError('Task title is required.')
       return
     }
 
     setUpdatingTaskId(task.id)
-    setTaskActionError(null)
+    clearTaskFeedback()
 
     try {
       const updatedTask = await updateTask(task.id, {
@@ -279,8 +288,9 @@ export function ColumnTasks({
 
       cancelEditingTask()
       onActivityChanged()
+      showTaskSuccess(`Task "${updatedTask.title}" was updated.`)
     } catch (error) {
-      setTaskActionError(
+      showTaskError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while updating the task.',
@@ -300,7 +310,7 @@ export function ColumnTasks({
     }
 
     setDeletingTaskId(task.id)
-    setTaskActionError(null)
+    clearTaskFeedback()
 
     try {
       await deleteTask(task.id)
@@ -323,8 +333,9 @@ export function ColumnTasks({
       }
 
       onActivityChanged()
+      showTaskSuccess(`Task "${task.title}" was deleted.`)
     } catch (error) {
-      setTaskActionError(
+      showTaskError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while deleting the task.',
@@ -343,8 +354,12 @@ export function ColumnTasks({
       return
     }
 
+    const targetColumn = allColumns.find(
+      (candidateColumn) => candidateColumn.id === targetColumnId,
+    )
+
     setMovingTaskId(taskId)
-    setTaskActionError(null)
+    clearTaskFeedback()
 
     try {
       const targetTasks = await getColumnTasks(targetColumnId)
@@ -353,14 +368,19 @@ export function ColumnTasks({
           ? 0
           : Math.max(...targetTasks.map((targetTask) => targetTask.position)) + 1
 
-      await moveTask(taskId, {
+      const movedTask = await moveTask(taskId, {
         targetColumnId,
         newPosition,
       })
 
       onTaskMoved()
+      showTaskSuccess(
+        targetColumn
+          ? `Task "${movedTask.title}" was moved to "${targetColumn.name}".`
+          : `Task "${movedTask.title}" was moved.`,
+      )
     } catch (error) {
-      setTaskActionError(
+      showTaskError(
         error instanceof Error
           ? error.message
           : 'An unknown error occurred while moving the task.',
@@ -468,11 +488,7 @@ export function ColumnTasks({
         onTaskCreated={handleTaskCreated}
       />
 
-      {taskActionError ? (
-        <p className="form-error" role="alert">
-          {taskActionError}
-        </p>
-      ) : null}
+      <OperationFeedbackMessage feedback={taskFeedback} />
 
       <p className="task-drag-hint">
         Drag tasks into this column or use the Move to dropdown.
