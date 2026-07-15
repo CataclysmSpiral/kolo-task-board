@@ -1,6 +1,7 @@
 package io.github.cataclysmspiral.engineeringboard.service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -126,23 +127,84 @@ public class BoardColumnService {
             return Optional.empty();
         }
 
+        String originalName = column.getName();
+        Integer originalPosition = column.getPosition();
+
         column.setName(name);
         column.setPosition(position);
 
         BoardColumn updatedColumn =
                 boardColumnRepository.save(column);
 
+        String activityMessage = buildColumnUpdatedMessage(
+                originalName,
+                originalPosition,
+                updatedColumn,
+                board
+        );
+
         activityEventService.recordEvent(
                 "COLUMN_UPDATED",
-                "Column \"" + updatedColumn.getName()
-                        + "\" was updated in board \""
-                        + board.getName() + "\".",
+                activityMessage,
                 board.getId(),
                 updatedColumn.getId(),
                 null
         );
 
         return Optional.of(updatedColumn);
+    }
+
+    /**
+     * Builds an audit message describing the exact column fields that changed.
+     *
+     * @param originalName column name before the update
+     * @param originalPosition column position before the update
+     * @param updatedColumn persisted updated column
+     * @param board parent board
+     * @return detailed COLUMN_UPDATED activity message
+     */
+    private String buildColumnUpdatedMessage(
+            String originalName,
+            Integer originalPosition,
+            BoardColumn updatedColumn,
+            Board board
+    ) {
+        boolean nameChanged =
+                !Objects.equals(
+                        originalName,
+                        updatedColumn.getName()
+                );
+        boolean positionChanged =
+                !Objects.equals(
+                        originalPosition,
+                        updatedColumn.getPosition()
+                );
+
+        if (nameChanged && positionChanged) {
+            return "Column renamed from \"" + originalName
+                    + "\" to \"" + updatedColumn.getName()
+                    + "\" and moved from position "
+                    + originalPosition + " to position "
+                    + updatedColumn.getPosition()
+                    + " in board \"" + board.getName() + "\".";
+        }
+
+        if (nameChanged) {
+            return "Column renamed from \"" + originalName
+                    + "\" to \"" + updatedColumn.getName()
+                    + "\" in board \"" + board.getName() + "\".";
+        }
+
+        if (positionChanged) {
+            return "Column \"" + updatedColumn.getName()
+                    + "\" moved from position " + originalPosition
+                    + " to position " + updatedColumn.getPosition()
+                    + " in board \"" + board.getName() + "\".";
+        }
+
+        return "Column \"" + updatedColumn.getName()
+                + "\" was updated in board \""
+                + board.getName() + "\".";
     }
 
     /**

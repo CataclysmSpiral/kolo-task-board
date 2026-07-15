@@ -164,11 +164,11 @@ class BoardColumnServiceTest {
     }
 
     /**
-     * Verifies that an owner or member can update a column and that the change
-     * records a COLUMN_UPDATED activity event.
+     * Verifies that changing both column fields records the original and new
+     * name and position in the COLUMN_UPDATED activity event.
      */
     @Test
-    void updateColumnShouldSaveColumnForAccessibleBoard() {
+    void updateColumnShouldDescribeNameAndPositionChanges() {
         Board board = createBoard();
         BoardColumn column =
                 createColumn(board, 10L, "To Do", 0);
@@ -196,8 +196,85 @@ class BoardColumnServiceTest {
         verify(boardColumnRepository).save(column);
         verify(activityEventService).recordEvent(
                 "COLUMN_UPDATED",
-                "Column \"Ready\" was updated in board "
-                        + "\"Engineering Workflow Board\".",
+                "Column renamed from \"To Do\" to \"Ready\" "
+                        + "and moved from position 0 to position 2 "
+                        + "in board \"Engineering Workflow Board\".",
+                1L,
+                10L,
+                null
+        );
+    }
+
+    /**
+     * Verifies that a name-only update describes the previous and new names
+     * without incorrectly reporting a position change.
+     */
+    @Test
+    void updateColumnShouldDescribeNameOnlyChange() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(boardColumnRepository.save(column))
+                .thenReturn(column);
+
+        Optional<BoardColumn> result =
+                boardColumnService.updateColumn(
+                        10L,
+                        "Ready",
+                        0
+                );
+
+        assertThat(result).containsSame(column);
+        assertThat(column.getName()).isEqualTo("Ready");
+        assertThat(column.getPosition()).isZero();
+
+        verify(activityEventService).recordEvent(
+                "COLUMN_UPDATED",
+                "Column renamed from \"To Do\" to \"Ready\" "
+                        + "in board \"Engineering Workflow Board\".",
+                1L,
+                10L,
+                null
+        );
+    }
+
+    /**
+     * Verifies that a position-only update records both the original and new
+     * positions while retaining the unchanged column name.
+     */
+    @Test
+    void updateColumnShouldDescribePositionOnlyChange() {
+        Board board = createBoard();
+        BoardColumn column =
+                createColumn(board, 10L, "To Do", 0);
+
+        when(boardColumnRepository.findById(10L))
+                .thenReturn(Optional.of(column));
+        when(boardAccessService.canAccessBoard(1L))
+                .thenReturn(true);
+        when(boardColumnRepository.save(column))
+                .thenReturn(column);
+
+        Optional<BoardColumn> result =
+                boardColumnService.updateColumn(
+                        10L,
+                        "To Do",
+                        2
+                );
+
+        assertThat(result).containsSame(column);
+        assertThat(column.getName()).isEqualTo("To Do");
+        assertThat(column.getPosition()).isEqualTo(2);
+
+        verify(activityEventService).recordEvent(
+                "COLUMN_UPDATED",
+                "Column \"To Do\" moved from position 0 to position 2 "
+                        + "in board \"Engineering Workflow Board\".",
                 1L,
                 10L,
                 null
