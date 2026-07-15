@@ -358,6 +358,9 @@ export function ActivityFeed({
                 <span className="activity-type">
                   {formatEventType(event.eventType)}
                 </span>
+                <span className="activity-actor">
+                  By {event.actorDisplayName}
+                </span>
                 <p>{event.message}</p>
               </div>
 

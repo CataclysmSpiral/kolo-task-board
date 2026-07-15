@@ -598,6 +598,14 @@ h2 {
   text-transform: uppercase;
 }
 
+.activity-actor {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 .activity-item p {
   margin: 8px 0 0;
   color: var(--text-muted);
