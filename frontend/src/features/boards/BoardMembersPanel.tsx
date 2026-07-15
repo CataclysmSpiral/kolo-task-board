@@ -42,6 +42,9 @@ export function BoardMembersPanel({
   const [memberActionError, setMemberActionError] = useState<
     string | null
   >(null)
+  const [memberActionSuccess, setMemberActionSuccess] = useState<
+    string | null
+  >(null)
 
   useEffect(() => {
     let ignoreResult = false
@@ -82,6 +85,7 @@ export function BoardMembersPanel({
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault()
+    setMemberActionSuccess(null)
 
     const normalizedEmail = memberEmail.trim()
 
@@ -122,6 +126,9 @@ export function BoardMembersPanel({
       })
 
       setMemberEmail('')
+      setMemberActionSuccess(
+        `${createdMember.displayName} was added to this board.`,
+      )
     } catch (error) {
       setMemberActionError(
         error instanceof Error
@@ -146,6 +153,7 @@ export function BoardMembersPanel({
 
     setRemovingUserAccountId(member.userAccountId)
     setMemberActionError(null)
+    setMemberActionSuccess(null)
 
     try {
       await removeBoardMember(
@@ -167,6 +175,10 @@ export function BoardMembersPanel({
           ),
         }
       })
+
+      setMemberActionSuccess(
+        `${member.displayName} was removed from this board.`,
+      )
     } catch (error) {
       setMemberActionError(
         error instanceof Error
@@ -212,6 +224,16 @@ export function BoardMembersPanel({
         {memberActionError ? (
           <p className="form-error" role="alert">
             {memberActionError}
+          </p>
+        ) : null}
+
+        {memberActionSuccess ? (
+          <p
+            className="form-success"
+            role="status"
+            aria-live="polite"
+          >
+            {memberActionSuccess}
           </p>
         ) : null}
 
