@@ -78,6 +78,27 @@ public class ActivityEventBroadcaster {
         }
     }
 
+    /**
+     * Sends one activity event only to an authenticated user's global queue.
+     *
+     * This supports access-revocation notifications. A removed member must
+     * refresh the accessible-board list but must not receive a board-specific
+     * message after access has been revoked.
+     *
+     * @param event activity event to send
+     * @param recipientEmail affected registered account email
+     */
+    public void broadcastGlobalToUser(
+            ActivityEvent event,
+            String recipientEmail
+    ) {
+        messagingTemplate.convertAndSendToUser(
+                normalizeEmail(recipientEmail),
+                GLOBAL_ACTIVITY_QUEUE,
+                ActivityEventResponse.fromEntity(event)
+        );
+    }
+
     private Set<String> resolveRecipientEmails(
             ActivityEvent event
     ) {

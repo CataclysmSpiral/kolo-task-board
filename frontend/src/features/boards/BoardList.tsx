@@ -17,6 +17,8 @@ const BOARD_LIST_REFRESH_EVENTS = new Set([
   'BOARD_CREATED',
   'BOARD_UPDATED',
   'BOARD_DELETED',
+  'MEMBER_ADDED',
+  'MEMBER_REMOVED',
 ])
 
 function formatDateTime(value: string): string {

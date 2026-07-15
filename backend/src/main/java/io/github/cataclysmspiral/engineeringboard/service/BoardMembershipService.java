@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,15 +28,18 @@ public class BoardMembershipService {
     private final BoardMemberRepository boardMemberRepository;
     private final UserAccountRepository userAccountRepository;
     private final BoardAccessService boardAccessService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public BoardMembershipService(
             BoardMemberRepository boardMemberRepository,
             UserAccountRepository userAccountRepository,
-            BoardAccessService boardAccessService
+            BoardAccessService boardAccessService,
+            ApplicationEventPublisher applicationEventPublisher
     ) {
         this.boardMemberRepository = boardMemberRepository;
         this.userAccountRepository = userAccountRepository;
         this.boardAccessService = boardAccessService;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     /**
@@ -101,7 +105,25 @@ public class BoardMembershipService {
         BoardMember boardMember =
                 new BoardMember(board, userAccount);
 
-        return boardMemberRepository.save(boardMember);
+        BoardMember savedBoardMember =
+                boardMemberRepository.save(boardMember);
+
+        applicationEventPublisher.publishEvent(
+                new BoardMembershipChangedEvent(
+                        "MEMBER_ADDED",
+                        board.getOwner().getDisplayName()
+                                + " added "
+                                + userAccount.getDisplayName()
+                                + " to board "
+                                + board.getName()
+                                + ".",
+                        boardId,
+                        normalizedEmail,
+                        false
+                )
+        );
+
+        return savedBoardMember;
     }
 
     /**
@@ -129,7 +151,27 @@ public class BoardMembershipService {
             return false;
         }
 
-        boardMemberRepository.delete(boardMember.get());
+        BoardMember membership = boardMember.get();
+        UserAccount removedUser = membership.getUserAccount();
+
+        boardMemberRepository.delete(membership);
+
+        applicationEventPublisher.publishEvent(
+                new BoardMembershipChangedEvent(
+                        "MEMBER_REMOVED",
+                        membership.getBoard()
+                                .getOwner()
+                                .getDisplayName()
+                                + " removed "
+                                + removedUser.getDisplayName()
+                                + " from board "
+                                + membership.getBoard().getName()
+                                + ".",
+                        boardId,
+                        normalizeEmail(removedUser.getEmail()),
+                        true
+                )
+        );
 
         return true;
     }

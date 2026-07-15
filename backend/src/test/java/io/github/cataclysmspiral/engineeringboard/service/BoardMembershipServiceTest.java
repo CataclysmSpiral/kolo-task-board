@@ -16,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import io.github.cataclysmspiral.engineeringboard.error.ResourceConflictException;
@@ -41,6 +42,9 @@ class BoardMembershipServiceTest {
 
     @Mock
     private BoardAccessService boardAccessService;
+
+    @Mock
+    private ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
     private BoardMembershipService boardMembershipService;
@@ -155,6 +159,32 @@ class BoardMembershipServiceTest {
                 .isSameAs(board);
         assertThat(capturedMembership.getUserAccount())
                 .isSameAs(member);
+
+        ArgumentCaptor<BoardMembershipChangedEvent> eventCaptor =
+                ArgumentCaptor.forClass(
+                        BoardMembershipChangedEvent.class
+                );
+
+        verify(applicationEventPublisher).publishEvent(
+                eventCaptor.capture()
+        );
+
+        BoardMembershipChangedEvent publishedEvent =
+                eventCaptor.getValue();
+
+        assertThat(publishedEvent.eventType())
+                .isEqualTo("MEMBER_ADDED");
+        assertThat(publishedEvent.message())
+                .isEqualTo(
+                        "Board Owner added Board Member to board "
+                                + "Shared Engineering Board."
+                );
+        assertThat(publishedEvent.boardId()).isEqualTo(10L);
+        assertThat(publishedEvent.affectedUserEmail())
+                .isEqualTo("member@example.com");
+        assertThat(
+                publishedEvent.notifyAffectedUserSeparately()
+        ).isFalse();
     }
 
     /**
@@ -311,6 +341,32 @@ class BoardMembershipServiceTest {
         verify(boardMemberRepository)
                 .findByBoardIdAndUserAccountId(10L, 2L);
         verify(boardMemberRepository).delete(membership);
+
+        ArgumentCaptor<BoardMembershipChangedEvent> eventCaptor =
+                ArgumentCaptor.forClass(
+                        BoardMembershipChangedEvent.class
+                );
+
+        verify(applicationEventPublisher).publishEvent(
+                eventCaptor.capture()
+        );
+
+        BoardMembershipChangedEvent publishedEvent =
+                eventCaptor.getValue();
+
+        assertThat(publishedEvent.eventType())
+                .isEqualTo("MEMBER_REMOVED");
+        assertThat(publishedEvent.message())
+                .isEqualTo(
+                        "Board Owner removed Board Member from board "
+                                + "Shared Engineering Board."
+                );
+        assertThat(publishedEvent.boardId()).isEqualTo(10L);
+        assertThat(publishedEvent.affectedUserEmail())
+                .isEqualTo("member@example.com");
+        assertThat(
+                publishedEvent.notifyAffectedUserSeparately()
+        ).isTrue();
     }
 
     /**

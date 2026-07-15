@@ -315,6 +315,50 @@ class ActivityEventBroadcasterTest {
         verifyNoMoreInteractions(messagingTemplate);
     }
 
+    /**
+     * Verifies that an access-change notification is sent only to one
+     * authenticated user's global activity queue.
+     */
+    @Test
+    void broadcastGlobalToUserShouldSendOnlyGlobalNotification() {
+        UserAccount owner = createOwner();
+
+        ActivityEvent event = new ActivityEvent(
+                owner,
+                "MEMBER_REMOVED",
+                "Board member was removed.",
+                10L,
+                null,
+                null
+        );
+
+        ReflectionTestUtils.setField(event, "id", 10L);
+        ReflectionTestUtils.setField(
+                event,
+                "createdAt",
+                Instant.parse("2026-07-14T14:30:00Z")
+        );
+
+        activityEventBroadcaster.broadcastGlobalToUser(
+                event,
+                "  REMOVED@EXAMPLE.COM  "
+        );
+
+        verify(messagingTemplate).convertAndSendToUser(
+                eq("removed@example.com"),
+                eq("/queue/activity"),
+                org.mockito.ArgumentMatchers.any(
+                        ActivityEventResponse.class
+                )
+        );
+
+        verifyNoInteractions(
+                boardRepository,
+                boardMemberRepository
+        );
+        verifyNoMoreInteractions(messagingTemplate);
+    }
+
     private void verifyRecipient(
             String email,
             Long boardId
