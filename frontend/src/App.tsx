@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import {
+  AUTH_SESSION_CLEARED_EVENT,
   AUTH_SESSION_STORAGE_KEY,
+  clearStoredAuthSession,
+  getAuthSessionExpirationTime,
   getStoredAuthSession,
 } from './api/authenticatedFetch'
 import { AuthPanel } from './features/auth/AuthPanel'
@@ -31,25 +34,49 @@ function App() {
         return
       }
 
-      if (!event.newValue) {
-        setAuthSession(null)
-        return
-      }
+      setAuthSession(getStoredAuthSession())
+    }
 
-      try {
-        setAuthSession(JSON.parse(event.newValue) as AuthSession)
-      } catch {
-        window.localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
-        setAuthSession(null)
-      }
+    function handleSessionCleared() {
+      setAuthSession(null)
     }
 
     window.addEventListener('storage', handleStorageChange)
+    window.addEventListener(
+      AUTH_SESSION_CLEARED_EVENT,
+      handleSessionCleared,
+    )
 
     return () => {
       window.removeEventListener('storage', handleStorageChange)
+      window.removeEventListener(
+        AUTH_SESSION_CLEARED_EVENT,
+        handleSessionCleared,
+      )
     }
   }, [])
+
+  useEffect(() => {
+    if (!authSession) {
+      return undefined
+    }
+
+    const expiresAt = getAuthSessionExpirationTime(authSession)
+
+    if (expiresAt === null || expiresAt <= Date.now()) {
+      clearStoredAuthSession()
+      return undefined
+    }
+
+    const expirationTimeout = window.setTimeout(
+      clearStoredAuthSession,
+      expiresAt - Date.now(),
+    )
+
+    return () => {
+      window.clearTimeout(expirationTimeout)
+    }
+  }, [authSession])
 
   function handleAuthenticated(session: AuthSession) {
     window.localStorage.setItem(
@@ -61,7 +88,7 @@ function App() {
   }
 
   function handleLogout() {
-    setAuthSession(null)
+    clearStoredAuthSession()
   }
 
   return (

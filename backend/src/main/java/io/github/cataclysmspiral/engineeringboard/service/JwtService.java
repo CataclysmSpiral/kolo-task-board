@@ -29,7 +29,7 @@ public class JwtService {
 
     public JwtService(
             @Value("${app.jwt.secret:development-secret-key-for-engineering-board-jwt-please-change}") String jwtSecret,
-            @Value("${app.jwt.expiration-millis:86400000}") long expirationMillis
+            @Value("${app.jwt.expiration-millis}") long expirationMillis
     ) {
         this.signingKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         this.expirationMillis = expirationMillis;

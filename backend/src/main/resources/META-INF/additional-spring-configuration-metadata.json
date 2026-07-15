@@ -1,0 +1,15 @@
+{
+  "properties": [
+    {
+      "name": "app.jwt.secret",
+      "type": "java.lang.String",
+      "description": "Secret key used to sign and verify application JWT bearer tokens."
+    },
+    {
+      "name": "app.jwt.expiration-millis",
+      "type": "java.lang.Long",
+      "description": "JWT bearer-token lifetime in milliseconds. The default is six hours.",
+      "defaultValue": 21600000
+    }
+  ]
+}
