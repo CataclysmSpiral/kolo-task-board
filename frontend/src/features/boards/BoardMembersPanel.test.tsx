@@ -1,0 +1,267 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import {
+  OPERATION_SUCCESS_EVENT,
+  type OperationSuccessNotification,
+} from '../../api/operationSuccess'
+import {
+  addBoardMember,
+  getBoardMembers,
+  removeBoardMember,
+} from '../../api/boardMembers'
+import { BoardMembersPanel } from './BoardMembersPanel'
+import type { BoardMember } from '../../types/boardMember'
+
+vi.mock('../../api/boardMembers', () => ({
+  addBoardMember: vi.fn(),
+  getBoardMembers: vi.fn(),
+  removeBoardMember: vi.fn(),
+}))
+
+const mockedAddBoardMember =
+  vi.mocked(addBoardMember)
+const mockedGetBoardMembers =
+  vi.mocked(getBoardMembers)
+const mockedRemoveBoardMember =
+  vi.mocked(removeBoardMember)
+
+const existingMember: BoardMember = {
+  membershipId: 10,
+  userAccountId: 20,
+  displayName: 'Existing Member',
+  email: 'existing@example.com',
+  createdAt: '2026-07-16T00:00:00Z',
+}
+
+const addedMember: BoardMember = {
+  membershipId: 11,
+  userAccountId: 21,
+  displayName: 'Added Member',
+  email: 'added@example.com',
+  createdAt: '2026-07-16T01:00:00Z',
+}
+
+beforeEach(() => {
+  mockedGetBoardMembers.mockResolvedValue([])
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('BoardMembersPanel feedback lifecycle', () => {
+  it('retains a failed email and clears the error when edited', async () => {
+    const user = userEvent.setup()
+    const failedEmail =
+      'not-registered@example.com'
+
+    mockedAddBoardMember.mockRejectedValue(
+      new Error(
+        `User account not found with email: ${failedEmail}`,
+      ),
+    )
+
+    render(<BoardMembersPanel boardId={1} />)
+
+    await screen.findByText(
+      'No additional members have access to this board.',
+    )
+
+    const emailInput = screen.getByLabelText(
+      'Registered account email',
+    )
+
+    await user.type(emailInput, failedEmail)
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add member',
+      }),
+    )
+
+    const error = await screen.findByRole('alert')
+
+    expect(error).toHaveTextContent(
+      `User account not found with email: ${failedEmail}`,
+    )
+    expect(emailInput).toHaveValue(failedEmail)
+
+    await user.type(emailInput, 'x')
+
+    expect(
+      screen.queryByRole('alert'),
+    ).not.toBeInTheDocument()
+    expect(emailInput).toHaveValue(`${failedEmail}x`)
+  })
+
+  it('clears the email and dispatches create success after addition', async () => {
+    const user = userEvent.setup()
+    const successListener = vi.fn()
+
+    mockedAddBoardMember.mockResolvedValue(
+      addedMember,
+    )
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+
+    render(<BoardMembersPanel boardId={1} />)
+
+    await screen.findByText(
+      'No additional members have access to this board.',
+    )
+
+    const emailInput = screen.getByLabelText(
+      'Registered account email',
+    )
+
+    await user.type(emailInput, ' added@example.com ')
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add member',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mockedAddBoardMember).toHaveBeenCalledWith(
+        1,
+        {
+          email: 'added@example.com',
+        },
+      )
+    })
+
+    expect(emailInput).toHaveValue('')
+    expect(
+      await screen.findByText('Added Member'),
+    ).toBeInTheDocument()
+    expect(successListener).toHaveBeenCalledOnce()
+
+    const event = successListener.mock.calls[0][0] as
+      CustomEvent<OperationSuccessNotification>
+
+    expect(event.detail).toMatchObject({
+      message: 'Member added',
+      variant: 'create',
+    })
+
+    window.removeEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+  })
+
+  it('does not remove a member when confirmation is cancelled', async () => {
+    const user = userEvent.setup()
+
+    mockedGetBoardMembers.mockResolvedValue([
+      existingMember,
+    ])
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+    render(<BoardMembersPanel boardId={1} />)
+
+    expect(
+      await screen.findByText('Existing Member'),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove',
+      }),
+    )
+
+    expect(window.confirm).toHaveBeenCalledWith(
+      'Remove Existing Member from this board?',
+    )
+    expect(
+      mockedRemoveBoardMember,
+    ).not.toHaveBeenCalled()
+    expect(
+      screen.getByText('Existing Member'),
+    ).toBeInTheDocument()
+  })
+
+  it('removes a member and dispatches delete success', async () => {
+    const user = userEvent.setup()
+    const successListener = vi.fn()
+
+    mockedGetBoardMembers.mockResolvedValue([
+      existingMember,
+    ])
+    mockedRemoveBoardMember.mockResolvedValue()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+
+    render(<BoardMembersPanel boardId={1} />)
+
+    expect(
+      await screen.findByText('Existing Member'),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(
+        mockedRemoveBoardMember,
+      ).toHaveBeenCalledWith(1, 20)
+    })
+
+    expect(
+      screen.queryByText('Existing Member'),
+    ).not.toBeInTheDocument()
+    expect(successListener).toHaveBeenCalledOnce()
+
+    const event = successListener.mock.calls[0][0] as
+      CustomEvent<OperationSuccessNotification>
+
+    expect(event.detail).toMatchObject({
+      message: 'Member removed',
+      variant: 'delete',
+    })
+
+    window.removeEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+  })
+
+  it('shows the required-email error without calling the API', async () => {
+    render(<BoardMembersPanel boardId={1} />)
+
+    await screen.findByText(
+      'No additional members have access to this board.',
+    )
+
+    fireEvent.submit(
+      screen.getByRole('button', {
+        name: 'Add member',
+      }).closest('form')!,
+    )
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent('Member email is required.')
+    expect(mockedAddBoardMember).not.toHaveBeenCalled()
+  })
+})

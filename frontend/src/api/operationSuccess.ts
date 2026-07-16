@@ -13,6 +13,8 @@ export type OperationSuccessNotification = {
   variant: OperationSuccessVariant
 }
 
+let nextNotificationId = 0
+
 /**
  * Sends one application-wide success notification.
  *
@@ -29,7 +31,7 @@ export function showOperationSuccess(
       OPERATION_SUCCESS_EVENT,
       {
         detail: {
-          id: Date.now(),
+          id: ++nextNotificationId,
           message,
           variant,
         },
