@@ -154,6 +154,14 @@ export function BoardDetail({
       return
     }
 
+    const nameChanged = trimmedName !== column.name
+    const positionChanged = position !== column.position
+
+    if (!nameChanged && !positionChanged) {
+      showColumnError('Change the column name or position before saving')
+      return
+    }
+
     setUpdatingColumnId(column.id)
     clearColumnFeedback()
 
@@ -185,7 +193,23 @@ export function BoardDetail({
 
       cancelEditingColumn()
       handleActivityChanged()
-      showColumnSuccess('Changes saved', 'update')
+
+      if (nameChanged && positionChanged) {
+        showColumnSuccess(
+          `Column renamed to “${updatedColumn.name}” and moved from position ${column.position} to ${updatedColumn.position}`,
+          'update',
+        )
+      } else if (positionChanged) {
+        showColumnSuccess(
+          `Column moved to position ${updatedColumn.position}`,
+          'move',
+        )
+      } else {
+        showColumnSuccess(
+          `Column renamed to “${updatedColumn.name}”`,
+          'update',
+        )
+      }
     } catch (error) {
       showColumnError(
         error instanceof Error

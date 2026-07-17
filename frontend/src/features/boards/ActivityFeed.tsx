@@ -5,6 +5,11 @@ import {
   type ActivityConnectionStatus,
 } from '../../api/realtimeActivity'
 import type { ActivityEvent } from '../../types/activity'
+import {
+  formatRelativeActivityTime,
+  getActivityPresentation,
+  type ActivityVariant,
+} from './activityPresentation'
 
 const POLLING_INTERVAL_MS = 5000
 
@@ -61,12 +66,70 @@ function getConnectionStatusLabel(
   return 'Offline'
 }
 
-function formatEventType(value: string): string {
-  return value
-    .toLowerCase()
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
+function ActivityIcon({ variant }: { variant: ActivityVariant }) {
+  if (variant === 'create') {
+    return (
+      <svg
+        aria-hidden="true"
+        className="activity-item-icon-svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    )
+  }
+
+  if (variant === 'update') {
+    return (
+      <svg
+        aria-hidden="true"
+        className="activity-item-icon-svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path d="m5 12 4 4L19 6" />
+      </svg>
+    )
+  }
+
+  if (variant === 'move') {
+    return (
+      <svg
+        aria-hidden="true"
+        className="activity-item-icon-svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path d="M5 12h14M14 7l5 5-5 5" />
+      </svg>
+    )
+  }
+
+  if (variant === 'delete') {
+    return (
+      <svg
+        aria-hidden="true"
+        className="activity-item-icon-svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="activity-item-icon-svg"
+      fill="none"
+      viewBox="0 0 24 24"
+    >
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4M12 16h.01" />
+    </svg>
+  )
 }
 
 function getEventIds(events: ActivityEvent[]): Set<number> {
@@ -89,9 +152,21 @@ export function ActivityFeed({
     null,
   )
   const [isManualRefreshRunning, setIsManualRefreshRunning] = useState(false)
+  const [relativeTimeNow, setRelativeTimeNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setRelativeTimeNow(new Date())
+    }, 30_000)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [])
 
   useEffect(() => {
     setPollingRequestCount(0)
+
     setLastPollingCheckAt(null)
   }, [boardId, syncMode])
 
@@ -248,15 +323,19 @@ export function ActivityFeed({
   return (
     <section className="activity-feed" aria-label="Board activity feed">
       <div className="section-heading activity-feed-heading">
-        <div>
-          <p className="eyebrow">Activity history</p>
-          <h3>Recent board activity</h3>
+        <div className="activity-heading-copy">
+          <p className="eyebrow">Activity</p>
+          <h3>Board activity</h3>
+          <p className="activity-heading-description">
+            See board changes as they happen, no refresh needed
+          </p>
         </div>
 
         <div className="activity-controls">
           <label className="activity-sync-mode">
-            <span>Sync mode</span>
+            <span>Sync</span>
             <select
+              aria-label="Activity synchronization mode"
               value={syncMode}
               onChange={(event) =>
                 setSyncMode(event.target.value as ActivitySyncMode)
@@ -278,6 +357,7 @@ export function ActivityFeed({
               syncMode === 'websocket' ? connectionStatus : syncMode
             }`}
           >
+            <span aria-hidden="true" className="activity-connection-dot" />
             {getConnectionStatusLabel(syncMode, connectionStatus)}
           </span>
         </div>
@@ -286,8 +366,8 @@ export function ActivityFeed({
       {syncMode === 'polling' ? (
         <>
           <p className="activity-mode-note">
-            Polling mode checks for board activity every 5 seconds for research
-            comparison.
+            Polling checks for board activity every 5 seconds for research
+            comparison
           </p>
 
           <dl className="polling-metrics">
@@ -311,8 +391,7 @@ export function ActivityFeed({
       {syncMode === 'manual' ? (
         <div className="manual-refresh-panel">
           <p className="activity-mode-note">
-            Manual mode does not auto-update. Use the button to reload persisted
-            activity through REST.
+            Manual mode waits for you to reload persisted activity through REST
           </p>
 
           <button
@@ -328,8 +407,7 @@ export function ActivityFeed({
 
       {syncMode === 'websocket' ? (
         <p className="activity-mode-note">
-          WebSocket mode receives board activity events as the backend broadcasts
-          them.
+          WebSocket mode receives board activity as it happens
         </p>
       ) : null}
 
@@ -339,36 +417,53 @@ export function ActivityFeed({
 
       {state.status === 'error' ? (
         <div className="state-message error-message" role="alert">
-          <strong>Could not load activity.</strong>
+          <strong>Could not load activity</strong>
           <span>{state.message}</span>
         </div>
       ) : null}
 
       {state.status === 'success' && state.events.length === 0 ? (
         <p className="state-message">
-          No activity events exist for this board yet.
+          No activity has been recorded for this board yet
         </p>
       ) : null}
 
       {state.status === 'success' && state.events.length > 0 ? (
         <ol className="activity-list">
-          {state.events.map((event) => (
-            <li className="activity-item" key={event.id}>
-              <div>
-                <span className="activity-type">
-                  {formatEventType(event.eventType)}
-                </span>
-                <span className="activity-actor">
-                  By {event.actorDisplayName}
-                </span>
-                <p>{event.message}</p>
-              </div>
+          {state.events.map((event) => {
+            const presentation = getActivityPresentation(event)
+            const exactTime = formatActivityTime(event.createdAt)
 
-              <time dateTime={event.createdAt}>
-                {formatActivityTime(event.createdAt)}
-              </time>
-            </li>
-          ))}
+            return (
+              <li
+                className={`activity-item ${presentation.variant}`}
+                key={event.id}
+              >
+                <span
+                  aria-hidden="true"
+                  className="activity-item-icon"
+                >
+                  <ActivityIcon variant={presentation.variant} />
+                </span>
+
+                <p className="activity-item-message">
+                  {presentation.message}
+                </p>
+
+                <time
+                  aria-label={`Recorded ${exactTime}`}
+                  className="activity-item-time"
+                  dateTime={event.createdAt}
+                  title={exactTime}
+                >
+                  {formatRelativeActivityTime(
+                    event.createdAt,
+                    relativeTimeNow,
+                  )}
+                </time>
+              </li>
+            )
+          })}
         </ol>
       ) : null}
     </section>
