@@ -10,6 +10,7 @@ import {
   moveTask,
   updateTask,
 } from '../../api/tasks'
+import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateTaskForm } from './CreateTaskForm'
@@ -55,6 +56,7 @@ export function ColumnTasks({
   const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
+  const [taskEditWarning, setTaskEditWarning] = useState<string | null>(null)
   const [isDragOverColumn, setIsDragOverColumn] = useState(false)
   const {
     feedback: taskFeedback,
@@ -244,6 +246,7 @@ export function ColumnTasks({
     setEditingTaskId(task.id)
     setEditTitle(task.title)
     setEditDescription(task.description ?? '')
+    setTaskEditWarning(null)
     clearTaskFeedback()
   }
 
@@ -251,6 +254,7 @@ export function ColumnTasks({
     setEditingTaskId(null)
     setEditTitle('')
     setEditDescription('')
+    setTaskEditWarning(null)
   }
 
   async function handleUpdateTask(task: Task, event: FormEvent<HTMLFormElement>) {
@@ -260,10 +264,23 @@ export function ColumnTasks({
     const trimmedDescription = editDescription.trim()
 
     if (!trimmedTitle) {
-      showTaskError('Task title is required.')
+      setTaskEditWarning('Task title is required')
       return
     }
 
+    const originalDescription = task.description?.trim() ?? ''
+    const titleChanged = trimmedTitle !== task.title
+    const descriptionChanged =
+      trimmedDescription !== originalDescription
+
+    if (!titleChanged && !descriptionChanged) {
+      setTaskEditWarning(
+        'Change the task title or description before saving',
+      )
+      return
+    }
+
+    setTaskEditWarning(null)
     setUpdatingTaskId(task.id)
     clearTaskFeedback()
 
@@ -491,7 +508,7 @@ export function ColumnTasks({
       <OperationFeedbackMessage feedback={taskFeedback} />
 
       <p className="task-drag-hint">
-        Drag tasks into this column or use the Move to dropdown.
+        Drag tasks into this column or use the Move to dropdown
       </p>
 
       <div
@@ -503,8 +520,8 @@ export function ColumnTasks({
       >
         {state.tasks.length === 0 ? (
           <div className="task-placeholder">
-            No tasks in this column yet. Use the form above to create the first
-            task, or drag a task here.
+            No tasks in this column yet, use the form above to create the first
+            task or drag a task here
           </div>
         ) : (
           <div className="task-list">
@@ -536,9 +553,13 @@ export function ColumnTasks({
                           disabled={updatingTaskId === task.id}
                           maxLength={160}
                           value={editTitle}
-                          onChange={(event) =>
+                          onChange={(event) => {
                             setEditTitle(event.target.value)
-                          }
+
+                            if (taskEditWarning) {
+                              setTaskEditWarning(null)
+                            }
+                          }}
                         />
                       </label>
 
@@ -549,15 +570,28 @@ export function ColumnTasks({
                           maxLength={1000}
                           rows={3}
                           value={editDescription}
-                          onChange={(event) =>
+                          onChange={(event) => {
                             setEditDescription(event.target.value)
-                          }
+
+                            if (taskEditWarning) {
+                              setTaskEditWarning(null)
+                            }
+                          }}
                         />
                       </label>
 
-                      <div className="task-card-actions">
+                      {taskEditWarning ? (
+                        <p
+                          className="form-error edit-form-warning"
+                          role="alert"
+                        >
+                          {taskEditWarning}
+                        </p>
+                      ) : null}
+
+                      <div className="task-card-actions edit-form-actions">
                         <button
-                          className="secondary-button small-button"
+                          className="secondary-button small-button edit-save-button"
                           disabled={updatingTaskId === task.id}
                           type="submit"
                         >
@@ -565,7 +599,7 @@ export function ColumnTasks({
                         </button>
 
                         <button
-                          className="ghost-button small-button"
+                          className="ghost-button small-button edit-cancel-button"
                           disabled={updatingTaskId === task.id}
                           type="button"
                           onClick={cancelEditingTask}
@@ -576,68 +610,73 @@ export function ColumnTasks({
                     </form>
                   ) : (
                     <>
-                      <div className="task-card-header">
-                        <h4>{task.title}</h4>
+                      <div className="task-card-content">
+                        <div className="task-card-header">
+                          <h4>{task.title}</h4>
 
-                        <div className="task-card-actions">
-                          <button
-                            className="ghost-button small-button"
-                            disabled={isTaskBusy}
-                            type="button"
-                            onClick={() => beginEditingTask(task)}
+                          <div
+                            className="task-card-actions"
+                            aria-label={`Actions for task ${task.title}`}
                           >
-                            Edit
-                          </button>
+                            <IconActionButton
+                              disabled={isTaskBusy}
+                              label={`Edit task ${task.title}`}
+                              variant="edit"
+                              onClick={() => beginEditingTask(task)}
+                            />
 
-                          <button
-                            className="danger-button small-button"
-                            disabled={isTaskBusy}
-                            type="button"
-                            onClick={() => void handleDeleteTask(task)}
-                          >
-                            {deletingTaskId === task.id
-                              ? 'Deleting...'
-                              : 'Delete'}
-                          </button>
+                            <IconActionButton
+                              disabled={isTaskBusy}
+                              label={
+                                deletingTaskId === task.id
+                                  ? `Deleting task ${task.title}`
+                                  : `Delete task ${task.title}`
+                              }
+                              variant="delete"
+                              onClick={() => void handleDeleteTask(task)}
+                            />
+                          </div>
                         </div>
+
+                        {task.description ? (
+                          <p>{task.description}</p>
+                        ) : (
+                          <p className="muted-text">No description provided</p>
+                        )}
+
                       </div>
 
-                      {task.description ? (
-                        <p>{task.description}</p>
-                      ) : (
-                        <p className="muted-text">No description provided.</p>
-                      )}
+                      <div className="task-card-movement">
+                        <label className="task-move-field">
+                          <span>Move to</span>
+                          <select
+                            aria-label="Move to"
+                            disabled={isTaskBusy}
+                            value=""
+                            onChange={(event) =>
+                              void handleMoveTask(task, event)
+                            }
+                          >
+                            <option disabled value="">
+                              Choose column
+                            </option>
 
-                      <span className="task-position">
-                        Position {task.position}
-                      </span>
-
-                      <label className="task-move-field">
-                        <span>Move to</span>
-                        <select
-                          disabled={isTaskBusy}
-                          value=""
-                          onChange={(event) => void handleMoveTask(task, event)}
-                        >
-                          <option disabled value="">
-                            Choose column
-                          </option>
-
-                          {allColumns
-                            .filter(
-                              (targetColumn) =>
-                                targetColumn.id !== task.columnId,
-                            )
-                            .map((targetColumn) => (
-                              <option
-                                key={targetColumn.id}
-                                value={targetColumn.id}
-                              >
-                                {targetColumn.name}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
+                            {allColumns
+                              .filter(
+                                (targetColumn) =>
+                                  targetColumn.id !== task.columnId,
+                              )
+                              .map((targetColumn) => (
+                                <option
+                                  key={targetColumn.id}
+                                  value={targetColumn.id}
+                                >
+                                  {targetColumn.name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      </div>
                     </>
                   )}
                 </article>

@@ -44,6 +44,7 @@ export function BoardList({
   const [deletingBoardId, setDeletingBoardId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
   const [editDescription, setEditDescription] = useState('')
+  const [boardEditWarning, setBoardEditWarning] = useState<string | null>(null)
   const {
     feedback: boardFeedback,
     showSuccess: showBoardSuccess,
@@ -157,6 +158,7 @@ export function BoardList({
     setEditingBoardId(board.id)
     setEditName(board.name)
     setEditDescription(board.description ?? '')
+    setBoardEditWarning(null)
     clearBoardFeedback()
   }
 
@@ -164,6 +166,7 @@ export function BoardList({
     setEditingBoardId(null)
     setEditName('')
     setEditDescription('')
+    setBoardEditWarning(null)
   }
 
   async function handleUpdateBoard(
@@ -190,6 +193,19 @@ export function BoardList({
       return
     }
 
+    const originalDescription = board.description?.trim() ?? ''
+    const nameChanged = trimmedName !== board.name
+    const descriptionChanged =
+      trimmedDescription !== originalDescription
+
+    if (!nameChanged && !descriptionChanged) {
+      setBoardEditWarning(
+        'Change the board name or description before saving',
+      )
+      return
+    }
+
+    setBoardEditWarning(null)
     setUpdatingBoardId(board.id)
     clearBoardFeedback()
 
@@ -352,7 +368,13 @@ export function BoardList({
                         disabled={updatingBoardId === board.id}
                         maxLength={120}
                         value={editName}
-                        onChange={(event) => setEditName(event.target.value)}
+                        onChange={(event) => {
+                          setEditName(event.target.value)
+
+                          if (boardEditWarning) {
+                            setBoardEditWarning(null)
+                          }
+                        }}
                       />
                     </label>
 
@@ -363,15 +385,28 @@ export function BoardList({
                         maxLength={500}
                         rows={3}
                         value={editDescription}
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setEditDescription(event.target.value)
-                        }
+
+                          if (boardEditWarning) {
+                            setBoardEditWarning(null)
+                          }
+                        }}
                       />
                     </label>
 
-                    <div className="board-card-actions">
+                    {boardEditWarning ? (
+                      <p
+                        className="form-error edit-form-warning"
+                        role="alert"
+                      >
+                        {boardEditWarning}
+                      </p>
+                    ) : null}
+
+                    <div className="board-card-actions edit-form-actions">
                       <button
-                        className="secondary-button small-button"
+                        className="secondary-button small-button edit-save-button"
                         disabled={updatingBoardId === board.id}
                         type="submit"
                       >
@@ -379,7 +414,7 @@ export function BoardList({
                       </button>
 
                       <button
-                        className="ghost-button small-button"
+                        className="ghost-button small-button edit-cancel-button"
                         disabled={updatingBoardId === board.id}
                         type="button"
                         onClick={cancelEditingBoard}

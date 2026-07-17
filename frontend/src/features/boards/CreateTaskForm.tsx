@@ -29,14 +29,14 @@ export function CreateTaskForm({
     const trimmedDescription = description.trim()
 
     if (!trimmedTitle) {
-      setStatus({ type: 'error', message: 'Task title is required.' })
+      setStatus({ type: 'error', message: 'Task title is required' })
       return
     }
 
     if (trimmedTitle.length > 160) {
       setStatus({
         type: 'error',
-        message: 'Task title must be at most 160 characters.',
+        message: 'Task title must be at most 160 characters',
       })
       return
     }
@@ -44,7 +44,7 @@ export function CreateTaskForm({
     if (trimmedDescription.length > 1000) {
       setStatus({
         type: 'error',
-        message: 'Task description must be at most 1000 characters.',
+        message: 'Task description must be at most 1000 characters',
       })
       return
     }
@@ -68,7 +68,7 @@ export function CreateTaskForm({
         message:
           error instanceof Error
             ? error.message
-            : 'An unknown error occurred while creating the task.',
+            : 'An unknown error occurred while creating the task',
       })
     }
   }
@@ -77,9 +77,8 @@ export function CreateTaskForm({
 
   return (
     <form className="create-task-form" onSubmit={handleSubmit}>
-      <div className="form-header compact">
-        <p className="eyebrow">Create work item</p>
-        <h4>New task</h4>
+      <div className="form-header compact create-task-form-header">
+        <h4>Add task</h4>
       </div>
 
       <label className="form-field">
@@ -87,10 +86,16 @@ export function CreateTaskForm({
         <input
           maxLength={160}
           name="title"
-          placeholder="Example: Build task form"
+          placeholder="e.g. Build task form"
           type="text"
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => {
+            setTitle(event.target.value)
+
+            if (status.type === 'error') {
+              setStatus({ type: 'idle' })
+            }
+          }}
         />
       </label>
 
@@ -102,7 +107,13 @@ export function CreateTaskForm({
           placeholder="Optional task details"
           rows={3}
           value={description}
-          onChange={(event) => setDescription(event.target.value)}
+          onChange={(event) => {
+            setDescription(event.target.value)
+
+            if (status.type === 'error') {
+              setStatus({ type: 'idle' })
+            }
+          }}
         />
       </label>
 
@@ -112,7 +123,22 @@ export function CreateTaskForm({
         </p>
       ) : null}
 
-      <button className="submit-button compact" disabled={isSubmitting} type="submit">
+      <button
+        className="submit-button compact create-task-submit"
+        disabled={isSubmitting}
+        type="submit"
+      >
+        {!isSubmitting ? (
+          <svg
+            aria-hidden="true"
+            className="create-task-submit-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        ) : null}
+
         {isSubmitting ? 'Creating task...' : 'Create task'}
       </button>
     </form>

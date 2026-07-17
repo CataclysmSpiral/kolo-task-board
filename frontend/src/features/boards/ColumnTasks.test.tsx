@@ -15,7 +15,12 @@ import {
 import {
   getColumnTasks,
   moveTask,
+  updateTask,
 } from '../../api/tasks'
+import {
+  OPERATION_SUCCESS_EVENT,
+  type OperationSuccessNotification,
+} from '../../api/operationSuccess'
 import { ColumnTasks } from './ColumnTasks'
 import type { BoardColumn } from '../../types/column'
 import type { Task } from '../../types/task'
@@ -35,6 +40,8 @@ const mockedGetColumnTasks =
   vi.mocked(getColumnTasks)
 const mockedMoveTask =
   vi.mocked(moveTask)
+const mockedUpdateTask =
+  vi.mocked(updateTask)
 
 const toDoColumn: BoardColumn = {
   id: 1,
@@ -216,5 +223,215 @@ describe('ColumnTasks movement routing', () => {
     expect(
       screen.queryByRole('status'),
     ).not.toBeInTheDocument()
+  })
+})
+
+
+describe('ColumnTasks task editing', () => {
+  it('blocks an unchanged task save without success or activity', async () => {
+    const user = userEvent.setup()
+    const onActivityChanged = vi.fn()
+    const successListener = vi.fn()
+
+    mockedGetColumnTasks.mockResolvedValue([task])
+
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={onActivityChanged}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    expect(
+      await screen.findByText(task.title),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Edit task ${task.title}`,
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent(
+      'Change the task title or description before saving',
+    )
+
+    expect(
+      screen.getByLabelText('Title'),
+    ).toBeInTheDocument()
+    expect(mockedUpdateTask).not.toHaveBeenCalled()
+    expect(onActivityChanged).not.toHaveBeenCalled()
+    expect(successListener).not.toHaveBeenCalled()
+
+    window.removeEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+  })
+
+  it('clears the unchanged-save warning when either field changes', async () => {
+    const user = userEvent.setup()
+
+    mockedGetColumnTasks.mockResolvedValue([task])
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Edit task ${task.title}`,
+      }),
+    )
+
+    const titleInput =
+      screen.getByLabelText('Title')
+    const descriptionInput =
+      screen.getByLabelText('Description')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent(
+      'Change the task title or description before saving',
+    )
+
+    await user.type(
+      descriptionInput,
+      'New description',
+    )
+
+    expect(
+      screen.queryByRole('alert'),
+    ).not.toBeInTheDocument()
+
+    await user.clear(descriptionInput)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent(
+      'Change the task title or description before saving',
+    )
+
+    await user.type(titleInput, ' updated')
+
+    expect(
+      screen.queryByRole('alert'),
+    ).not.toBeInTheDocument()
+    expect(mockedUpdateTask).not.toHaveBeenCalled()
+  })
+
+  it('submits a genuine task change and reports success', async () => {
+    const user = userEvent.setup()
+    const onActivityChanged = vi.fn()
+    const successListener = vi.fn()
+
+    const updatedTask: Task = {
+      ...task,
+      title: 'Updated regression task',
+      updatedAt: '2026-07-18T01:00:00Z',
+    }
+
+    mockedGetColumnTasks.mockResolvedValue([task])
+    mockedUpdateTask.mockResolvedValue(updatedTask)
+
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={onActivityChanged}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Edit task ${task.title}`,
+      }),
+    )
+
+    const titleInput =
+      screen.getByLabelText('Title')
+
+    await user.clear(titleInput)
+    await user.type(
+      titleInput,
+      'Updated regression task',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mockedUpdateTask).toHaveBeenCalledWith(
+        task.id,
+        {
+          title: 'Updated regression task',
+          description: null,
+        },
+      )
+    })
+
+    expect(onActivityChanged).toHaveBeenCalledOnce()
+    expect(
+      await screen.findByText('Updated regression task'),
+    ).toBeInTheDocument()
+
+    expect(successListener).toHaveBeenCalledOnce()
+
+    const successEvent =
+      successListener.mock.calls[0][0] as CustomEvent<OperationSuccessNotification>
+
+    expect(successEvent.detail).toMatchObject({
+      message: 'Changes saved',
+      variant: 'update',
+    })
+
+    window.removeEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
   })
 })

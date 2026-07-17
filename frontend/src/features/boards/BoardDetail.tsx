@@ -5,6 +5,7 @@ import {
   getBoardColumns,
   updateBoardColumn,
 } from '../../api/columns'
+import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateColumnForm } from './CreateColumnForm'
@@ -44,6 +45,8 @@ export function BoardDetail({
   )
   const [editColumnName, setEditColumnName] = useState('')
   const [editColumnPosition, setEditColumnPosition] = useState('')
+  const [columnEditWarning, setColumnEditWarning] =
+    useState<string | null>(null)
   const {
     feedback: columnFeedback,
     showSuccess: showColumnSuccess,
@@ -117,6 +120,7 @@ export function BoardDetail({
     setEditingColumnId(column.id)
     setEditColumnName(column.name)
     setEditColumnPosition(String(column.position))
+    setColumnEditWarning(null)
     clearColumnFeedback()
   }
 
@@ -124,6 +128,7 @@ export function BoardDetail({
     setEditingColumnId(null)
     setEditColumnName('')
     setEditColumnPosition('')
+    setColumnEditWarning(null)
   }
 
   async function handleUpdateColumn(
@@ -158,10 +163,13 @@ export function BoardDetail({
     const positionChanged = position !== column.position
 
     if (!nameChanged && !positionChanged) {
-      showColumnError('Change the column name or position before saving')
+      setColumnEditWarning(
+        'Change the column name or position before saving',
+      )
       return
     }
 
+    setColumnEditWarning(null)
     setUpdatingColumnId(column.id)
     clearColumnFeedback()
 
@@ -392,9 +400,13 @@ export function BoardDetail({
                         disabled={updatingColumnId === column.id}
                         maxLength={120}
                         value={editColumnName}
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setEditColumnName(event.target.value)
-                        }
+
+                          if (columnEditWarning) {
+                            setColumnEditWarning(null)
+                          }
+                        }}
                       />
                     </label>
 
@@ -406,15 +418,28 @@ export function BoardDetail({
                         step={1}
                         type="number"
                         value={editColumnPosition}
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setEditColumnPosition(event.target.value)
-                        }
+
+                          if (columnEditWarning) {
+                            setColumnEditWarning(null)
+                          }
+                        }}
                       />
                     </label>
 
-                    <div className="column-card-actions">
+                    {columnEditWarning ? (
+                      <p
+                        className="form-error edit-form-warning"
+                        role="alert"
+                      >
+                        {columnEditWarning}
+                      </p>
+                    ) : null}
+
+                    <div className="column-card-actions edit-form-actions">
                       <button
-                        className="secondary-button small-button"
+                        className="secondary-button small-button edit-save-button"
                         disabled={updatingColumnId === column.id}
                         type="submit"
                       >
@@ -424,7 +449,7 @@ export function BoardDetail({
                       </button>
 
                       <button
-                        className="ghost-button small-button"
+                        className="ghost-button small-button edit-cancel-button"
                         disabled={updatingColumnId === column.id}
                         type="button"
                         onClick={cancelEditingColumn}
@@ -436,33 +461,34 @@ export function BoardDetail({
                 ) : (
                   <>
                     <div className="column-card-header">
-                      <div>
+                      <div className="column-card-title">
                         <h3>{column.name}</h3>
                         <span>Position {column.position}</span>
                       </div>
 
-                      <div className="column-card-actions">
-                        <button
-                          className="ghost-button small-button"
+                      <div
+                        className="column-card-actions"
+                        aria-label={`Actions for column ${column.name}`}
+                      >
+                        <IconActionButton
                           disabled={isColumnBusy}
-                          type="button"
+                          label={`Edit column ${column.name}`}
+                          variant="edit"
                           onClick={() => beginEditingColumn(column)}
-                        >
-                          Edit
-                        </button>
+                        />
 
-                        <button
-                          className="danger-button small-button"
+                        <IconActionButton
                           disabled={isColumnBusy}
-                          type="button"
+                          label={
+                            deletingColumnId === column.id
+                              ? `Deleting column ${column.name}`
+                              : `Delete column ${column.name}`
+                          }
+                          variant="delete"
                           onClick={() =>
                             void handleDeleteColumn(column)
                           }
-                        >
-                          {deletingColumnId === column.id
-                            ? 'Deleting...'
-                            : 'Delete'}
-                        </button>
+                        />
                       </div>
                     </div>
 
