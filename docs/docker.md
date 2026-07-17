@@ -2,19 +2,22 @@
 
 ## Overview
 
-This document explains how Docker is used in the Real-Time Collaborative Engineering Board project.
+This document explains the current Docker architecture and the planned full-stack containerization of the Real-Time Collaborative Engineering Board.
 
-Docker provides a reproducible PostgreSQL development database through Docker Compose. The Spring Boot backend and React frontend currently run directly on the development machine.
+Docker currently provides a reproducible PostgreSQL development database through Docker Compose. The Spring Boot backend runs locally through Maven, and the React frontend runs locally through Vite.
 
 Current Docker setup:
 
-- PostgreSQL 17 runs in Docker;
-- PostgreSQL is exposed on host port `5433`;
-- Spring Boot runs locally through Maven;
-- React runs locally through Vite;
-- Flyway manages database schema migrations;
-- Hibernate validates the Flyway-managed schema;
-- the backend connects to Docker PostgreSQL through environment variables.
+- PostgreSQL 17 runs in Docker
+- PostgreSQL is exposed on host port `5433`
+- PostgreSQL data is preserved in a named Docker volume
+- Spring Boot runs locally through Maven
+- React runs locally through Vite
+- Flyway applies migrations `V1` through `V4`
+- Hibernate validates the Flyway-managed schema
+- the backend connects to Docker PostgreSQL through environment variables
+
+The repository currently contains only the root `docker-compose.yml` for PostgreSQL. Backend and frontend Dockerfiles, `.dockerignore` files, and `.env.example` have not yet been created.
 
 ---
 
@@ -262,15 +265,25 @@ SPRING_DATASOURCE_PASSWORD=taskboard_password \
 ./mvnw test
 ```
 
-The completed ownership and authenticated WebSocket milestone currently passes:
+The complete backend test suite currently passes:
 
 ```text
-Tests run: 81
+Tests run: 136
 Failures: 0
 Errors: 0
 Skipped: 0
 BUILD SUCCESS
 ```
+
+The frontend is verified separately with:
+
+```text
+32 passing tests across seven test files
+0 lint warnings and 0 errors
+successful production build
+```
+
+Separate backend and frontend GitHub Actions workflows are configured. Remote workflow execution has not yet been verified because the repository is not connected to GitHub.
 
 ---
 
@@ -283,9 +296,19 @@ Current migrations:
 ```text
 V1__initial_schema.sql
 V2__add_board_ownership.sql
+V3__rename_activity_owner_to_actor.sql
+V4__add_board_members.sql
 ```
 
-The existing development database was baselined at version `1`. Version `2` added mandatory ownership to boards and activity events, backfilled existing rows, and added ownership constraints and indexes.
+The existing development database was baselined at version `1`.
+
+Migration responsibilities:
+
+- version `2` added authoritative board ownership and the original activity-owner relationship
+- version `3` renamed activity ownership to actor attribution
+- version `4` added shared-board membership, foreign keys, cascade behavior, a uniqueness constraint, and a member lookup index
+
+The current schema supports authoritative board ownership, shared-board collaboration, and actor-attributed activity history.
 
 Hibernate validates the migrated schema:
 
@@ -349,22 +372,31 @@ Authenticated user destinations:
 /user/queue/boards/{boardId}/activity
 ```
 
-The frontend sends the JWT bearer token in the STOMP `CONNECT` headers. The backend authenticates the WebSocket principal and sends activity only to sessions associated with the event owner.
+The frontend sends the JWT bearer token in the STOMP `CONNECT` headers. The backend authenticates the WebSocket principal and delivers relevant notifications through targeted private user destinations.
 
 The React frontend uses the backend integrations to:
 
-- register and log in;
-- send JWT bearer tokens with protected REST requests;
-- load only boards owned by the authenticated user;
-- create boards owned by the authenticated user;
-- edit and delete owned boards;
-- load and create columns within owned boards;
-- load, create, edit, move, and delete tasks within owned boards;
-- load owner-scoped activity history;
-- connect to `/ws` with the JWT in the STOMP `CONNECT` headers;
-- receive owner-specific board-list and selected-board events;
-- receive same-account cross-tab updates;
-- prevent cross-account WebSocket event delivery.
+- register and sign in
+- validate and persist the authenticated session
+- clear malformed, expired, or backend-rejected sessions
+- send JWT bearer tokens with protected REST requests
+- load boards owned by or shared with the authenticated account
+- create boards owned by the authenticated account
+- edit and delete owned boards
+- allow owners to list, add, and remove registered board members
+- allow owners and approved members to collaborate on columns and tasks
+- create, edit, reorder, and delete columns
+- create, edit, move, and delete tasks
+- load actor-attributed activity history
+- connect to `/ws` with the JWT in the STOMP `CONNECT` headers
+- receive participant-targeted board-list and selected-board events
+- receive targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- receive same-account and shared-member real-time updates
+- prevent unrelated-account REST and WebSocket access
+
+REST remains the source of persisted state. WebSocket notifications trigger immediate frontend updates or protected REST reloads.
+
+A removed member loses backend access immediately. Automatic removal of the stale board card and selected-board shell remains a known frontend issue.
 
 The backend connects to Docker PostgreSQL using explicit datasource environment variables:
 
@@ -379,38 +411,78 @@ This setup keeps the database reproducible while allowing fast local development
 
 ---
 
-# Planned Docker Improvements
+# Containerization Status
 
-Planned Docker improvements include:
+Currently implemented:
+
+- root `docker-compose.yml`
+- PostgreSQL 17 service
+- named PostgreSQL data volume
+- PostgreSQL readiness checks
+- host port `5433`
+- environment-based backend datasource configuration
+- Flyway migration support
+- Hibernate schema validation
+- local Maven backend connected to Docker PostgreSQL
+- local Vite frontend connected to the backend
+
+Not yet implemented:
 
 - backend Dockerfile
 - frontend Dockerfile
-- full-stack docker-compose.yml
-- backend Dockerfile environment variable wiring
-- .env.example file
-- Docker-based local development instructions
-- Docker-based integration testing setup
+- backend `.dockerignore`
+- frontend `.dockerignore`
+- `.env.example`
+- backend service in Docker Compose
+- frontend service in Docker Compose
+- container-to-container backend database configuration
+- frontend reverse-proxy or production-serving configuration
+- Docker-based full-stack integration testing
 
 ---
 
-# Intended Future Full-Stack Docker Setup
+# Planned Full-Stack Docker Architecture
 
-The future full Docker setup may include:
+Full-stack containerization will be added after application behavior and UI work are stable.
+
+The intended architecture is:
 
 ```text
+Browser
+    |
+    v
 React frontend container
     |
+    | REST and WebSocket communication
     v
 Spring Boot backend container
     |
+    | PostgreSQL protocol over the Compose network
     v
 PostgreSQL database container
 ```
 
-The final goal is to start the full application with:
+The intended reviewer workflow is:
 
 ```bash
-docker compose up
+docker compose up --build
 ```
 
-This will make the project easier to run on another machine.
+The final setup should provide:
+
+- one-command full-stack startup
+- internal Compose networking
+- environment-driven configuration
+- persistent PostgreSQL storage
+- backend health checks
+- frontend access from the host browser
+- clear startup and shutdown instructions
+- reproducible behavior on a clean reviewer machine
+
+Until those files are created and verified, the documented current workflow remains:
+
+```text
+PostgreSQL in Docker
+Spring Boot through local Maven
+React through local Vite
+```

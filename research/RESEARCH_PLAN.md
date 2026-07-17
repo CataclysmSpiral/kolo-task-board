@@ -162,129 +162,161 @@ The final research report includes:
 
 ## Connection to System Architecture
 
-The backend activity event system is intentionally designed to support this research.
+The backend activity-event system was intentionally designed to support this research.
 
-Current event types include:
+Experiment-relevant event types included:
 
-- BOARD_CREATED
-- COLUMN_CREATED
-- TASK_CREATED
-- TASK_MOVED
+- `BOARD_CREATED`
+- `COLUMN_CREATED`
+- `TASK_CREATED`
+- `TASK_MOVED`
 
-These events are used as the persisted foundation for WebSocket notifications.
+The current persisted event model also includes:
 
-This allows the same owner-scoped event-history system to support both:
+- `BOARD_UPDATED`
+- `BOARD_DELETED`
+- `COLUMN_UPDATED`
+- `COLUMN_DELETED`
+- `TASK_UPDATED`
+- `TASK_DELETED`
 
-- persistent activity history;
-- authenticated real-time client synchronization;
-- HTTP polling comparison;
-- manual-refresh comparison.
+Persisted activity provides a common foundation for:
 
-The original synchronization experiment used a shared board-specific WebSocket topic. After the experiment, event delivery was secured through JWT-authenticated STOMP connections and private user destinations.
+- activity history
+- WebSocket live synchronization
+- HTTP polling comparison
+- manual-refresh comparison
+
+The original synchronization experiment used a shared board-specific WebSocket topic:
+
+```text
+/topic/boards/{boardId}/activity
+```
+
+After the experiment, the product evolved to JWT-authenticated STOMP connections, actor-attributed activity, shared-board membership, and participant-targeted private user destinations:
+
+```text
+/user/queue/activity
+/user/queue/boards/{boardId}/activity
+```
+
+This later architecture preserves the original synchronization principle. REST remains authoritative for persisted state, while WebSocket notifications tell authorized clients when relevant state has changed.
 
 ## Current Status
 
-Implemented:
+The planned synchronization research has been completed.
 
-- React TypeScript frontend app shell
-- frontend board listing through REST API
-- frontend board creation through REST API
-- browser-tested frontend-backend board flow
-- frontend board detail selection
-- frontend column listing through REST API
-- frontend column creation through REST API
-- browser-tested frontend-backend column flow
-- frontend task listing through REST API
-- frontend task creation through REST API
-- browser-tested frontend-backend task flow
-- frontend task movement through REST API
-- frontend board-specific activity feed through REST API
-- frontend WebSocket/STOMP dependency setup
-- frontend board-specific WebSocket activity subscription
-- real-time activity feed updates across browser tabs
-- real-time board refresh after activity events
-- browser-tested WebSocket activity update flow
-- Vite `globalThis` compatibility fix for `sockjs-client`
-- improved WebSocket connection status handling
-- browser-tested WebSocket reconnect behavior after backend restart
-- duplicate board activity subscription prevention during reconnects
-- browser-tested frontend activity feed UI
-- REST-based activity refresh after frontend actions
-- browser-tested frontend-backend task movement flow
-- backend transactional fix for task movement activity-event recording
-- optional HTTP polling synchronization comparison mode
-- polling request count and last-checked activity metrics
-- browser-tested polling comparison UI
-- manual refresh baseline mode for synchronization comparison
-- browser-tested manual refresh baseline UI
-- three-mode synchronization comparison setup
-- completed manual-refresh, HTTP polling, and WebSocket synchronization experiment
-- recorded manual refresh baseline experiment result
-- recorded HTTP polling experiment result
-- recorded WebSocket live update experiment result
-- recorded WebSocket reconnect experiment result
+### Research Outputs
+
+Completed research outputs include:
+
+- manual-refresh baseline experiment
+- HTTP polling experiment using a five-second interval
+- WebSocket live-update experiment
+- WebSocket reconnect experiment
+- combined result analysis
 - final synchronization research report
-- research screenshot evidence
-- research evidence README
+- eight required evidence screenshots
+- evidence-scope documentation
+
+The recorded results remain:
+
+```text
+Manual refresh
+    -> user-triggered update
+
+HTTP polling
+    -> approximately 3-second observed delay
+    -> request count increased from 57 to 58
+    -> repeated checks every 5 seconds
+
+WebSocket live
+    -> almost-instant observed update
+    -> no manual refresh required
+
+WebSocket reconnect
+    -> Live -> Connecting -> Live
+    -> real-time updates continued after reconnect
+```
+
+### Current Product Implementation
+
+The product has evolved beyond the original experiment and now includes:
+
+- React TypeScript frontend
 - Spring Boot backend
 - PostgreSQL persistence
-- Flyway-managed database migrations
+- Flyway migrations `V1` through `V4`
 - Hibernate schema validation
-- persisted user accounts
-- backend registration and login
-- frontend registration and login
-- JWT-protected board, column, task, and activity APIs
-- user-specific board lists
-- automatic board-owner assignment
-- mandatory board ownership
-- mandatory activity ownership
-- owner-scoped board, column, task, and activity access
-- authenticated STOMP connections
-- private `/user/queue/activity` delivery
-- private `/user/queue/boards/{boardId}/activity` delivery
-- same-account cross-tab real-time updates
-- cross-account REST and WebSocket isolation
-- two-account browser verification
-- 81 passing backend tests
-- successful frontend lint and production build
-- Spring Boot backend
-- PostgreSQL persistence
-- board API
-- column API
-- task API
-- task movement API
-- activity event history
-- authenticated backend WebSocket/STOMP communication
-- owner-specific activity-event delivery with `convertAndSendToUser(...)`
-- CORS configuration for local frontend integration
-- structured not-found error responses
-- structured validation error responses
+- registered user accounts
+- backend and frontend authentication
+- JWT-protected board, membership, column, task, and activity APIs
+- authoritative board ownership
+- owner-managed shared-board membership
+- owned and shared board lists
+- owner-only board and membership administration
+- owner-or-member collaboration access
+- complete column lifecycle, including editing and deletion
+- complete task workflows, including drag-and-drop and dropdown movement
+- actor-attributed activity history
+- JWT-authenticated STOMP connections
+- participant-targeted private user destinations
+- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- same-account and shared-member real-time updates
+- unrelated-account REST and WebSocket isolation
+- JWT expiration and frontend session cleanup
+- inline operation errors
+- application-level semantic success notifications
 - Docker Compose PostgreSQL service
-- environment-based database configuration
-- controller tests
-- service tests
-- broadcaster tests
-- backend CI workflow
-- API documentation
-- database schema documentation
-- architecture documentation
-- WebSocket design documentation
-- Docker documentation
+- separate backend and frontend GitHub Actions workflow configurations
 
-Planned:
+### Current Verification
 
-- board membership and shared-board access;
-- owner-managed board membership;
-- owner-or-member authorization for shared boards;
-- real-time event delivery to every authorized board participant;
-- deployed-environment synchronization measurements if the project is later hosted;
-- larger authenticated multi-user synchronization scenarios;
-- more precise timestamp-based delay measurements;
-- investigation of a production-grade external message broker.
+Current verification includes:
+
+```text
+Backend tests:   136 passing
+Frontend tests:  32 passing across seven test files
+Frontend lint:   0 warnings and 0 errors
+Frontend build:  successful
+```
+
+Three-account acceptance testing distinguishes:
+
+```text
+Account A: authoritative board owner
+Account B: approved board member
+Account C: unrelated account
+```
+
+Remote GitHub Actions execution has not yet been verified because the repository is not connected to GitHub.
+
+### Remaining Product Work
+
+Remaining product work includes:
+
+- automatically removing a revoked shared board from the affected account’s board list
+- automatically closing stale selected-board state after membership revocation
+- persisting membership additions and removals in board activity history
+- adding revoked-board cleanup regression coverage
+- completing remaining planned application features
+- final UI and responsive-design polish
+- final architecture diagrams and supporting technical evidence
+- full-stack containerization
+
+### Possible Future Research
+
+Possible future research includes:
+
+- deployed-environment synchronization measurements
+- larger authenticated multi-user scenarios
+- more precise timestamp-based delay measurements
+- simultaneous-update conflict experiments
+- external-broker behavior in a multi-instance deployment
 
 ## Post-Experiment Implementation Note
 
-The synchronization experiment was completed before the final authenticated ownership layer.
+The synchronization experiment was completed before the secured collaboration architecture was introduced.
 
 The original experiment used:
 
@@ -292,14 +324,25 @@ The original experiment used:
 /topic/boards/{boardId}/activity
 ```
 
-The current secured product implementation uses:
+The current product uses:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
 
-This change adds authentication and cross-account isolation without changing the original synchronization comparison:
+The post-experiment architecture adds:
+
+- JWT-authenticated REST and STOMP communication
+- authoritative board ownership
+- owner-managed shared-board membership
+- owner-or-member collaboration
+- actor-attributed activity
+- participant-targeted private delivery
+- targeted membership-change notifications
+- unrelated-account isolation
+
+These additions do not change the original synchronization comparison:
 
 ```text
 Manual refresh
@@ -312,4 +355,6 @@ WebSocket
     -> backend-pushed
 ```
 
-The original experiment results and screenshots remain valid historical evidence. The later security milestone was verified separately with automated tests and two-account browser testing.
+The original experiment results and screenshots remain valid historical evidence for synchronization behavior only.
+
+The later product functionality was verified separately through automated tests and three-account acceptance testing. It must not be presented as though it existed during the original experiment.

@@ -9,8 +9,8 @@ import jakarta.validation.constraints.Size;
  *
  * Example JSON:
  * {
- *   "name": "Saxion Portfolio Plan",
- *   "description": "Tasks for building my admissions portfolio"
+ *   "name": "Engineering Workflow Plan",
+ *   "description": "Tasks for the engineering workflow"
  * }
  */
 public class CreateBoardRequest {

@@ -310,13 +310,20 @@ Experiment-time limitations:
 
 Post-experiment implementation update:
 
-- board, column, task, and activity APIs are now JWT-protected;
-- board lists are now user-specific;
-- board, column, task, and activity access is owner-scoped;
-- STOMP connections now require JWT authentication;
-- shared activity topics were replaced by private `/user/queue/...` destinations;
-- same-account live updates and cross-account event isolation were verified;
-- board membership remains future work.
+- board, membership, column, task, and activity APIs are JWT-protected
+- board lists include boards owned by or shared with the authenticated account
+- board editing, deletion, and membership administration are owner-only
+- board lookup, column workflows, task workflows, and board-specific activity allow the owner or an approved member
+- persisted activity identifies the account that performed each operation
+- STOMP connections require JWT authentication
+- shared activity topics were replaced by participant-targeted `/user/queue/...` destinations
+- membership addition and removal publish targeted board-list notifications
+- same-account and shared-member real-time updates were verified
+- unrelated-account REST and WebSocket isolation was verified
+- membership changes are not yet persisted in board activity history
+- automatic cleanup of stale revoked-board frontend state remains follow-up work
+
+These items describe product evolution after the experiment and are not part of the original experimental evidence.
 
 ---
 
@@ -332,26 +339,40 @@ This experiment preparation is successful when:
 
 ---
 
-## Post-Experiment Security Evolution
+## Post-Experiment Security and Collaboration Evolution
 
-After the synchronization experiment was completed, the application retained the WebSocket push model while adding an owner-specific security layer.
+After the synchronization experiment was completed, the application retained the WebSocket push model while adding a secured collaboration architecture.
 
-Current secured destinations:
+Current private destinations:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
 
-This later security work does not alter the original experiment results. The experiment compared manual refresh, periodic polling, and push-based WebSocket synchronization. The secured implementation still uses push-based WebSocket notifications, but delivery is now limited to authenticated sessions belonging to the event owner.
+The current product adds:
 
-Board membership and delivery to shared-board participants remain future work.
+- JWT-authenticated REST and STOMP communication
+- authoritative board ownership
+- owner-managed shared-board membership
+- owner-or-member collaboration access
+- actor-attributed activity history
+- participant-targeted private WebSocket delivery
+- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- same-account and shared-member synchronization
+- unrelated-account isolation
+
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports activity and board-state synchronization for authorized participants.
+
+This later product evolution does not alter the original experiment results. The experiment compared manual refresh, periodic HTTP polling, and backend-pushed WebSocket synchronization using the experiment-time shared topic.
+
+The current architecture preserves the same push-based synchronization principle while applying stronger authentication, authorization, attribution, and delivery rules.
 
 ## Current Outcome
 
-The planned experiment has been completed for the current project scope.
+The planned synchronization experiment has been completed for the documented local-development scope.
 
-File:
+Measured results are recorded in:
 
 ```text
 research/EXPERIMENT_RESULTS.md
@@ -361,10 +382,17 @@ Completed outputs:
 
 - manual refresh baseline result recorded
 - HTTP polling result recorded
-- WebSocket live update result recorded
+- WebSocket live-update result recorded
 - WebSocket reconnect result recorded
 - combined experiment results documented in `research/EXPERIMENT_RESULTS.md`
-- final research report documented in `research/RESEARCH_REPORT.md`
-- screenshot evidence documented in `research/evidence/README.md`
+- final interpretation documented in `research/RESEARCH_REPORT.md`
+- all eight required screenshots documented in `research/evidence/README.md`
 
-Future work may include deployed-environment measurements or larger multi-user synchronization scenarios if required.
+The original experiment evidence demonstrates synchronization behavior only. It does not demonstrate the authentication, membership, actor-attribution, or participant-targeted delivery features implemented afterward.
+
+Possible future research could include:
+
+- deployed-environment timing measurements
+- larger multi-user synchronization scenarios
+- concurrent-update conflict experiments
+- external-broker behavior in a multi-instance deployment

@@ -4,28 +4,32 @@
 
 This document explains the authenticated WebSocket/STOMP design for the Real-Time Collaborative Engineering Board.
 
-The backend records owner-scoped activity events and delivers them only to WebSocket sessions authenticated as the event owner.
+The backend records actor-attributed activity events and delivers relevant notifications through private user destinations to authorized board participants.
 
-The React frontend uses JWT-protected REST APIs for persisted board state and private WebSocket user destinations for real-time notifications:
+The React frontend uses JWT-protected REST APIs as the source of persisted board state and private WebSocket user destinations for real-time notifications:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
 
-Multiple tabs authenticated as the same account receive live updates. Sessions authenticated as different accounts do not receive each other's board or activity events.
+Multiple tabs authenticated as the same account receive relevant updates. Approved members receive events for shared boards, while unrelated accounts do not receive those board or activity events.
+
+Membership addition and removal use targeted account-specific notifications so the affected account can reload its owned and shared board list.
 
 ---
 
 # Purpose
 
-The purpose of WebSocket support is to provide low-latency notifications while preserving the same authorization boundary used by the REST API.
+The purpose of WebSocket support is to provide low-latency notifications while preserving the authorization boundaries enforced by the REST API.
 
-When an authenticated user creates, updates, or deletes owned board data, other browser tabs authenticated as the same account should receive the update without refreshing the page.
+When an authenticated owner or approved member changes shared board data, relevant sessions belonging to authorized participants should receive the update without requiring a manual refresh.
 
-A different account must not receive that event.
+Membership changes should also notify the affected account when board access is granted or revoked.
 
-REST remains the source of persisted state. WebSocket messages notify authorized clients that owner-accessible state has changed.
+An unrelated account must not receive the board event or membership notification.
+
+REST remains the authoritative source of persisted state. WebSocket messages notify authenticated clients that accessible state has changed and should be updated or reloaded through protected REST requests.
 
 ---
 
@@ -33,21 +37,27 @@ REST remains the source of persisted state. WebSocket messages notify authorized
 
 The backend currently includes:
 
-- `WebSocketConfig`;
-- `WebSocketAuthenticationInterceptor`;
-- `ActivityEventBroadcaster`;
-- `ActivityEventService` integration;
-- JWT authentication for STOMP `CONNECT` frames;
-- authenticated WebSocket principals;
-- owner-targeted user destinations;
-- focused WebSocket authentication tests;
-- owner-targeted broadcaster tests;
-- runtime verification through the frontend;
-- same-account cross-tab real-time updates;
-- cross-account event isolation;
-- real-time connection-status display;
-- reconnect handling;
-- duplicate-subscription prevention during reconnect.
+- `WebSocketConfig`
+- `WebSocketAuthenticationInterceptor`
+- `ActivityEventBroadcaster`
+- `ActivityEventService` integration
+- `BoardMembershipChangedEvent`
+- `BoardMembershipChangedListener`
+- `BoardAccessService`
+- JWT authentication for STOMP `CONNECT` frames
+- authenticated WebSocket principals
+- participant-targeted private user destinations
+- account-specific membership-change notifications
+- focused WebSocket authentication tests
+- participant-targeted broadcaster tests
+- membership-listener tests
+- runtime verification through the frontend
+- same-account cross-tab real-time updates
+- shared-member real-time updates
+- unrelated-account event isolation
+- real-time connection-status display
+- reconnect handling
+- duplicate-subscription prevention during reconnect
 
 The WebSocket/SockJS endpoint is:
 
@@ -55,13 +65,13 @@ The WebSocket/SockJS endpoint is:
 /ws
 ```
 
-The owner-specific board-list destination is:
+The account-specific board-list destination is:
 
 ```text
 /user/queue/activity
 ```
 
-The owner-specific board destination format is:
+The board-specific participant destination format is:
 
 ```text
 /user/queue/boards/{boardId}/activity
@@ -103,8 +113,7 @@ The simple in-memory broker supports:
 /topic
 /queue
 ```
-
-The current activity workflow does not use shared `/topic/...` destinations. Owner-specific activity is delivered through Spring user destinations backed by `/queue`.
+The current activity workflow does not use shared `/topic/...` destinations. Relevant activity and membership notifications are delivered through targeted Spring user destinations backed by `/queue`.
 
 ## User Destination Prefix
 
@@ -193,31 +202,33 @@ The connection is rejected when:
 
 Non-`CONNECT` STOMP frames continue without repeating the authentication process. Spring reuses the principal established during the connection.
 
-The authenticated principal name matches the owner email used by `ActivityEventBroadcaster.convertAndSendToUser(...)`.
+The authenticated principal name matches the normalized account email used by `ActivityEventBroadcaster.convertAndSendToUser(...)` and membership-change delivery.
 
 ---
 
 # Current Activity Event Flow
 
-The activity event system is the foundation for real-time updates.
+The activity-event system is the foundation for persisted history and board-specific real-time updates.
 
-Current event types include:
+Current persisted activity event types include:
 
-- BOARD_CREATED
-- BOARD_UPDATED
-- BOARD_DELETED
-- COLUMN_CREATED
-- TASK_CREATED
-- TASK_UPDATED
-- TASK_MOVED
-- TASK_DELETED
+- `BOARD_CREATED`
+- `BOARD_UPDATED`
+- `BOARD_DELETED`
+- `COLUMN_CREATED`
+- `COLUMN_UPDATED`
+- `COLUMN_DELETED`
+- `TASK_CREATED`
+- `TASK_UPDATED`
+- `TASK_MOVED`
+- `TASK_DELETED`
 
-When an authenticated user performs an important action, the backend records an owner-scoped `ActivityEvent`.
+When an authenticated owner or approved member performs an important board operation, the backend records an actor-attributed `ActivityEvent`.
 
 Current flow:
 
 ```text
-Authenticated user performs an action through a protected REST API
+Authenticated account performs an action through a protected REST API
     |
     v
 JwtAuthenticationFilter validates the bearer token
@@ -226,43 +237,58 @@ JwtAuthenticationFilter validates the bearer token
 CurrentUserService resolves the UserAccount
     |
     v
-Owner-aware service performs business logic
+BoardAccessService applies the required authorization rule
+    |
+    v
+Service layer performs the business operation
     |
     v
 Repository saves the domain change
     |
     v
-ActivityEventService assigns the current user as event owner
+ActivityEventService assigns the current account as event actor
     |
     v
 ActivityEventRepository saves the event in PostgreSQL
     |
     v
-ActivityEventBroadcaster targets the owner's principal name
+ActivityEventBroadcaster resolves authorized board participants
     |
     v
-Only WebSocket sessions authenticated as that owner receive the event
+Targeted private user destinations receive the notification
 ```
+
+The activity actor can be the authoritative board owner or an approved member.
+
+`MEMBER_ADDED` and `MEMBER_REMOVED` are separate targeted membership-change notifications. They synchronize the affected account's board list but are not yet persisted in board activity history.
 
 ---
 
-# Owner-Specific User Destinations
+# Participant-Targeted User Destinations
 
-## Owner Activity Queue
+## Account-Specific Activity Queue
 
-Every owner-scoped activity event is sent to the event owner's logical queue:
+Relevant board-list and membership notifications are sent through each affected account's logical queue:
 
 ```text
 /user/queue/activity
 ```
 
-This destination supports board-list updates for sessions authenticated as the same owner.
+This destination supports:
 
-This queue is not a system-wide activity feed. Another account cannot subscribe to the first account's logical user destination and receive that account's events.
+- owned-board list synchronization
+- shared-board list synchronization
+- same-account cross-tab updates
+- targeted `MEMBER_ADDED` notifications
+- targeted `MEMBER_REMOVED` notifications
 
-## Owner Board-Specific Queue
+This queue is not a system-wide activity feed. Spring resolves the logical user destination separately for each authenticated principal.
 
-When an activity event has a board ID, the event is also sent to:
+An unrelated account cannot subscribe to another account's logical destination and receive that account's notifications.
+
+## Board-Specific Participant Queue
+
+When a persisted activity event has a board ID, authorized board participants receive the event through:
 
 ```text
 /user/queue/boards/{boardId}/activity
@@ -274,9 +300,15 @@ Example:
 /user/queue/boards/1/activity
 ```
 
-This destination supports the selected board's activity feed and relevant board-state refresh behavior.
+This destination supports:
 
-The backend still verifies ownership through the REST API when persisted state is loaded. Receiving a WebSocket notification does not replace REST authorization.
+- selected-board activity-feed updates
+- board, column, and task state refresh
+- owner-and-member collaboration across browser sessions
+
+The backend verifies owner-or-member access again when persisted state is loaded through REST. Receiving a WebSocket notification never replaces REST authorization.
+
+A removed member loses backend access immediately. Automatic removal of the stale selected-board shell and board card remains a known frontend issue.
 
 ---
 
@@ -290,61 +322,134 @@ backend/src/main/java/io/github/cataclysmspiral/engineeringboard/service/Activit
 
 The broadcaster:
 
-1. converts an `ActivityEvent` into an `ActivityEventResponse`;
-2. reads the event owner's normalized email;
-3. targets the owner with `convertAndSendToUser(...)`;
-4. sends every event to the owner's activity queue;
-5. additionally sends board events to the owner's board-specific queue.
+1. converts an `ActivityEvent` into an `ActivityEventResponse`
+2. includes the event actor ID and actor display name in the response
+3. resolves the authoritative board owner
+4. resolves the board's approved members
+5. removes duplicate participant accounts
+6. sends the relevant notification to each participant with `convertAndSendToUser(...)`
+7. sends board-specific events to each participant's board queue
+8. avoids shared `/topic/...` broadcasting
 
-Current global owner-delivery behavior:
+Representative participant delivery:
 
 ```text
-convertAndSendToUser(
-    ownerEmail,
-    "/queue/activity",
-    response
-)
+for each authorized participant:
+    convertAndSendToUser(
+        participantEmail,
+        "/queue/activity",
+        response
+    )
 ```
 
 When `boardId` is present:
 
 ```text
-convertAndSendToUser(
-    ownerEmail,
-    "/queue/boards/{boardId}/activity",
-    response
-)
+for each authorized participant:
+
+    convertAndSendToUser(
+        participantEmail,
+        "/queue/boards/{boardId}/activity",
+        response
+    )
 ```
 
-The frontend subscribes with the `/user` prefix, while the broadcaster sends to destinations beginning with `/queue`. Spring resolves the authenticated user destination internally.
+The frontend subscribes with the `/user` prefix, while the broadcaster sends to destinations beginning with `/queue`. Spring resolves each authenticated user destination internally.
+
+Board deletion events retain the participant recipients required for delivery even though the board is removed after the activity event is recorded.
+
+## Membership-Change Delivery
+
+Membership synchronization uses application events separate from persisted `ActivityEvent` records.
+
+Current addition flow:
+
+```text
+Board owner adds a registered member
+    |
+    v
+BoardMembershipService saves the BoardMember row
+    |
+    v
+BoardMembershipChangedEvent publishes MEMBER_ADDED
+    |
+    v
+BoardMembershipChangedListener receives the committed change
+    |
+    v
+The affected account receives /user/queue/activity
+    |
+    v
+Frontend reloads GET /api/boards
+    |
+    v
+The newly shared board appears
+```
+
+Current removal flow:
+
+```text
+Board owner removes a member
+    |
+    v
+BoardMembershipService deletes the BoardMember row
+    |
+    v
+BoardMembershipChangedEvent publishes MEMBER_REMOVED
+    |
+    v
+BoardMembershipChangedListener receives the committed change
+    |
+    v
+The removed account receives /user/queue/activity
+    |
+    v
+Frontend reloads GET /api/boards
+    |
+    v
+Backend rejects subsequent access to the revoked board
+```
+
+The membership listener uses targeted global delivery because the affected account's board list must change.
+
+Membership addition and removal are not yet persisted as board activity-history events. Operation-success feedback is also handled separately in the frontend.
 
 ---
 
 # ActivityEventService Integration
 
-ActivityEventService is responsible for recording events.
+`ActivityEventService` is responsible for recording actor-attributed activity events.
 
 The current behavior is:
 
-    recordEvent(...)
-        |
-        v
-    create ActivityEvent object
-        |
-        v
-    save event using ActivityEventRepository
-        |
-        v
-    broadcast saved event using ActivityEventBroadcaster
-        |
-        v
-    return saved event
+```text
+recordEvent(...)
+    |
+    v
+CurrentUserService resolves the authenticated account
+    |
+    v
+ActivityEventService creates the ActivityEvent with that account as actor
+    |
+    v
+ActivityEventRepository saves the event
+    |
+    v
+The saved event receives its database ID and creation timestamp
+    |
+    v
+ActivityEventBroadcaster resolves authorized board participants
+    |
+    v
+The saved event is delivered through targeted private user destinations
+    |
+    v
+ActivityEventService returns the saved event
+```
 
 This order is intentional.
 
-The event is saved first, then broadcast.
-
-This ensures that real-time clients receive an event that already exists in persistent storage.
+The event is saved before it is broadcast. Real-time clients therefore receive an event that already exists in persistent storage and can be retrieved through the protected activity REST APIs.
 
 ---
 
@@ -404,10 +509,11 @@ PATCH /api/boards/{id}
 Backend result:
 
 ```text
-authenticated owner is verified
+authoritative board owner is verified
 board name and description are updated
-owner-scoped BOARD_UPDATED event is saved
-event is sent to the owner's private user queues
+BOARD_UPDATED is saved with the authenticated account as actor
+authorized board participants are resolved
+event is sent through targeted private user queues
 ```
 
 WebSocket destinations:
@@ -428,12 +534,13 @@ DELETE /api/boards/{id}
 Backend result:
 
 ```text
-authenticated owner is verified
-owner-scoped BOARD_DELETED event is saved before deletion
+authoritative board owner is verified
+BOARD_DELETED is saved with the authenticated account as actor
+authorized participant recipients are retained before deletion
 child tasks are deleted
 child columns are deleted
 board is deleted
-event is sent to the owner's private user queues
+event is sent through targeted private user queues
 ```
 
 WebSocket destinations:
@@ -443,7 +550,7 @@ WebSocket destinations:
 /user/queue/boards/{boardId}/activity
 ```
 
-The delete event is recorded before the board is deleted so the event can retain the owner, board ID, board name, and historical message. Existing activity history remains available because each event has a mandatory owner and retains related scalar IDs independently of the deleted board.
+The delete event is recorded before the board is deleted so the event can retain the actor, board ID, board name, participant recipients, and historical message. Existing activity history remains available because each event has a mandatory actor and retains related scalar IDs independently of the deleted board.
 
 ## Board List Real-Time Refresh
 
@@ -453,19 +560,25 @@ REST command used after create/update events:
 GET /api/boards
 ```
 
-WebSocket events:
+WebSocket and membership notifications:
 
-1. BOARD_CREATED
-2. BOARD_UPDATED
-3. BOARD_DELETED
+1. `BOARD_CREATED`
+2. `BOARD_UPDATED`
+3. `BOARD_DELETED`
+4. `MEMBER_ADDED`
+5. `MEMBER_REMOVED`
 
 Frontend behavior:
 
-1. BOARD_CREATED -> reload board list through REST
-2. BOARD_UPDATED -> reload board list through REST
-3. BOARD_DELETED -> remove board immediately using event.boardId
+1. `BOARD_CREATED` -> reload the owned-and-shared board list through REST
+2. `BOARD_UPDATED` -> reload the owned-and-shared board list through REST
+3. `BOARD_DELETED` -> remove the board immediately using `event.boardId`
+4. `MEMBER_ADDED` -> reload the affected account's board list
+5. `MEMBER_REMOVED` -> reload the affected account's board list
 
-The delete case is handled directly from the event payload because the backend records the owner-scoped `BOARD_DELETED` event before deleting the board and its child data. The event is delivered only to sessions authenticated as that owner.
+The delete case can be handled directly from the event payload because the backend records `BOARD_DELETED` before deleting the board and its child data. Authorized participant recipients are retained for delivery.
+
+Membership notifications target only the account gaining or losing access. They are not yet persisted as board activity-history events.
 
 ---
 
@@ -480,10 +593,11 @@ POST /api/columns/{columnId}/tasks
 Backend result:
 
 ```text
-authenticated ownership of the parent board is verified
+owner-or-member access to the parent board is verified
 task is saved
-owner-scoped TASK_CREATED event is saved
-event is sent to the owner's private user queues
+TASK_CREATED is saved with the authenticated account as actor
+authorized board participants are resolved
+event is sent through targeted private user queues
 ```
 
 WebSocket destinations:
@@ -504,12 +618,13 @@ PATCH /api/tasks/{taskId}/move
 Backend result:
 
 ```text
-ownership of the existing task is verified
-ownership of the target column is verified
+owner-or-member access to the existing task is verified
+owner-or-member access to the target column is verified
 task column is updated
 task position is updated
-owner-scoped TASK_MOVED event is saved
-event is sent to the owner's private user queues
+TASK_MOVED is saved with the authenticated account as actor
+authorized board participants are resolved
+event is sent through targeted private user queues
 ```
 
 WebSocket destinations:
@@ -531,10 +646,11 @@ PATCH /api/tasks/{taskId}
 
 Backend result:
 
-- ownership of the task's board is verified;
-- task title and description are updated;
-- owner-scoped `TASK_UPDATED` event is saved;
-- the event is sent to the owner's private user queues.
+- owner-or-member access to the task's board is verified
+- task title and description are updated
+- `TASK_UPDATED` is saved with the authenticated account as actor
+- authorized board participants are resolved
+- the event is sent through targeted private user queues
 
 WebSocket destinations:
 
@@ -553,10 +669,11 @@ DELETE /api/tasks/{taskId}
 
 Backend result:
 
-- ownership of the task's board is verified;
-- owner-scoped `TASK_DELETED` event is saved before deletion;
-- the task is deleted;
-- the event is sent to the owner's private user queues.
+- owner-or-member access to the task's board is verified
+- `TASK_DELETED` is saved with the authenticated account as actor before deletion
+- authorized board participants are retained for delivery
+- the task is deleted
+- the event is sent through targeted private user queues
 
 WebSocket destinations:
 
@@ -565,7 +682,7 @@ WebSocket destinations:
 /user/queue/boards/{boardId}/activity
 ```
 
-The delete event is recorded before the task is deleted so the event can retain its owner, task title, task ID, column ID, board ID, and historical message.
+The delete event is recorded before the task is deleted so the event can retain its actor, task title, task ID, column ID, board ID, participant recipients, and historical message.
 
 ---
 
@@ -606,14 +723,14 @@ This confirms that the backend WebSocket endpoint is reachable.
 The complete backend suite currently passes:
 
 ```text
-Tests run: 81
+Tests run: 136
 Failures: 0
 Errors: 0
 Skipped: 0
 BUILD SUCCESS
 ```
 
-WebSocket behavior is covered by focused authentication, activity-service, broadcaster, and application-context tests.
+WebSocket behavior is covered by focused authentication, activity-service, participant-targeted broadcaster, membership-listener, authorization, controller, and application-context tests.
 
 ## WebSocketAuthenticationInterceptorTest
 
@@ -631,52 +748,81 @@ Seven focused interceptor tests verify:
 
 This test verifies that:
 
-- activity events are assigned to the authenticated owner;
-- events are saved before delivery;
-- global activity history is owner-scoped;
-- board-specific activity verifies board ownership;
-- missing or inaccessible board activity is rejected;
-- the activity repository is not queried after board-ownership verification fails.
+- activity events are assigned to the authenticated account as actor
+- actor identity is preserved in activity responses
+- events are saved before delivery
+- global activity history includes activity available through owned and shared boards
+- board-specific activity verifies owner-or-member access
+- missing or inaccessible board activity is rejected
+- the activity repository is not queried after board-access verification fails
 
 ## ActivityEventBroadcasterTest
 
 This test verifies that:
 
-- every event is sent to the owner's `/queue/activity` destination;
-- board-specific events are also sent to the owner's `/queue/boards/{boardId}/activity` destination;
-- the owner's normalized email is used as the target principal;
-- events without a board ID are not sent to a board-specific queue;
-- shared `/topic/...` broadcasting is not used.
+- relevant events are delivered to authorized board participants
+- the authoritative owner receives applicable notifications
+- approved members receive applicable shared-board notifications
+- duplicate participant recipients are removed
+- board-specific events are sent to each participant's `/queue/boards/{boardId}/activity` destination
+- normalized account email addresses are used as target principals
+- events without a board ID are not sent to a board-specific queue
+- unrelated accounts do not receive board events
+- shared `/topic/...` broadcasting is not used
+
+## BoardMembershipChangedListenerTest
+
+This test verifies that:
+
+- `MEMBER_ADDED` targets the account receiving access
+- `MEMBER_REMOVED` targets the account losing access
+- membership notifications use `/queue/activity`
+- notifications are delivered after the membership transaction is committed
+- membership changes remain separate from persisted board activity history
 
 ## Runtime Browser Verification
 
-Manual testing with two separate accounts verified:
+Three-account browser acceptance testing distinguished:
 
-- multiple tabs authenticated as the same account receive live updates;
-- a second account does not receive the original account's activity;
-- the original account does not receive the second account's activity;
-- private boards remain hidden across accounts;
-- real-time status remains `Live`;
-- no browser console errors occur during the isolation workflow.
+```text
+Account A: authoritative board owner
+Account B: approved board member
+Account C: unrelated account
+```
+
+Runtime testing verified:
+
+- multiple tabs authenticated as the same account receive relevant updates
+- an approved member receives a newly shared board without manual refresh
+- owner and member operations synchronize across authorized sessions
+- participant activity identifies the account that performed the operation
+- unrelated accounts do not receive shared-board activity or membership notifications
+- private and shared boards remain inaccessible to unrelated accounts
+- removing a member revokes backend access immediately
+- real-time connection status remains `Live` during the tested collaboration workflows
+- no browser console errors occur during the multi-account isolation workflow
+
+A known frontend issue remains after membership removal. The removed account can retain a stale selected-board shell and board card until manual refresh, although subsequent backend requests are rejected.
 
 ---
 
 # Current Limitations
 
-The current WebSocket implementation includes authenticated STOMP connections, private owner-specific destinations, same-account cross-tab delivery, and cross-account event isolation.
+The current WebSocket implementation includes authenticated STOMP connections, participant-targeted private destinations, same-account cross-tab delivery, shared-member collaboration, and unrelated-account isolation.
 
 The following limitations remain:
 
-- board membership and shared-board authorization are not implemented yet;
-- reconnect behavior uses the STOMP client's existing reconnect strategy;
-- duplicate-event handling remains basic;
-- the frontend reloads persisted state through REST after many WebSocket notifications;
-- polling and manual refresh modes are research comparison features rather than default product behavior;
-- simultaneous task-movement conflict handling is not implemented;
-- same-column task-position rebalancing is not implemented;
-- the backend uses Spring's simple in-memory message broker;
-- horizontal multi-instance message delivery is not implemented;
-- client-to-server STOMP message handlers are not implemented.
+- membership addition and removal are not yet persisted as board activity-history events
+- a removed member can retain a stale board card and selected-board shell until manual refresh
+- reconnect behavior uses the STOMP client's existing reconnect strategy
+- duplicate-event handling remains basic
+- the frontend reloads persisted state through REST after many WebSocket notifications
+- polling and manual refresh modes are research comparison features rather than default product behavior
+- simultaneous task-movement conflict handling is not implemented
+- same-column task-position rebalancing is not implemented
+- the backend uses Spring's simple in-memory message broker
+- horizontal multi-instance message delivery is not implemented
+- client-to-server STOMP message handlers are not implemented
 
 The simple in-memory broker is suitable for the current single-instance development phase. A production-scale deployment may later require an external broker and a shared user-destination strategy.
 
@@ -686,20 +832,31 @@ The simple in-memory broker is suitable for the current single-instance developm
 
 The React frontend now combines REST API integration with WebSocket/STOMP activity updates.
 
-REST is used to load persisted board state:
+REST is used to load and mutate persisted board state:
 
 ```text
-GET /api/boards
-POST /api/boards
-PATCH /api/boards/{id}
+GET    /api/boards
+POST   /api/boards
+GET    /api/boards/{id}
+PATCH  /api/boards/{id}
 DELETE /api/boards/{id}
-GET /api/boards/{boardId}/columns
-POST /api/boards/{boardId}/columns
-GET /api/columns/{columnId}/tasks
-POST /api/columns/{columnId}/tasks
-PATCH /api/tasks/{taskId}
-PATCH /api/tasks/{taskId}/move
+
+GET    /api/boards/{boardId}/members
+POST   /api/boards/{boardId}/members
+DELETE /api/boards/{boardId}/members/{userAccountId}
+
+GET    /api/boards/{boardId}/columns
+POST   /api/boards/{boardId}/columns
+PATCH  /api/columns/{columnId}
+DELETE /api/columns/{columnId}
+
+GET    /api/columns/{columnId}/tasks
+POST   /api/columns/{columnId}/tasks
+PATCH  /api/tasks/{taskId}
+PATCH  /api/tasks/{taskId}/move
 DELETE /api/tasks/{taskId}
+
+GET /api/activity
 GET /api/boards/{boardId}/activity
 ```
 
@@ -725,29 +882,29 @@ Authenticated WebSocket/STOMP communication uses:
 
 The frontend sends the stored JWT in the STOMP `CONNECT` headers before subscribing.
 
-The board list uses `/user/queue/activity` to react to owner-scoped board events from other tabs authenticated as the same account.
+The board list uses `/user/queue/activity` to react to relevant board and membership notifications.
 
 ```text
 BOARD_CREATED
 BOARD_UPDATED
 BOARD_DELETED
+MEMBER_ADDED
+MEMBER_REMOVED
 ```
 
-For BOARD_CREATED and BOARD_UPDATED, the frontend reloads the board list through GET /api/boards.
+For `BOARD_CREATED`, `BOARD_UPDATED`, `MEMBER_ADDED`, and `MEMBER_REMOVED`, the frontend reloads the owned-and-shared board list through `GET /api/boards`.
 
-For `BOARD_DELETED`, the frontend removes the deleted board immediately from local board-list state using `event.boardId`. This avoids stale state in another tab authenticated as the same account. The deletion event is not delivered to sessions authenticated as another account.
+For `BOARD_DELETED`, the frontend can remove the deleted board immediately from local state using `event.boardId`.
 
-When a real-time activity event is received, the frontend updates the activity feed immediately and refreshes relevant board task or column data through existing REST API clients.
+When a real-time activity event is received, the frontend updates the activity feed and refreshes relevant board, column, or task state through protected REST clients.
 
-This allows the browser to load boards from PostgreSQL, create new boards, load columns for a selected board, create new columns, load tasks inside columns, create new tasks, edit tasks, delete tasks, move tasks between columns, and display board-specific activity history through the Spring Boot backend.
+The frontend supports owned and shared board lists, owner membership controls, complete column and task workflows, and actor-attributed board activity history.
 
-The current activity feed supports REST loading, WebSocket live updates, HTTP polling comparison mode, and manual refresh baseline mode. REST loads persisted activity history when the selected board opens, WebSocket subscriptions deliver new board activity events in real time across browser tabs, HTTP polling checks board activity every 5 seconds, and manual refresh reloads activity only after explicit user action.
+The activity feed supports REST loading, WebSocket live updates, HTTP polling comparison mode, and manual refresh baseline mode.
 
-Owner-scoped activity events are delivered through authenticated private user subscriptions so other tabs using the same account receive updates automatically.
+Participant-targeted activity events are delivered through authenticated private user subscriptions. Same-account tabs and approved board members receive relevant updates, while unrelated accounts remain isolated.
 
-Board creation, board update, board deletion, task creation, task movement, task update, and task deletion record owner-scoped events. The frontend receives board-specific events through its private user queue, updates the activity feed immediately, and reloads persisted state through protected REST clients.
-
-The WebSocket design supports real-time activity across sessions authenticated as the same account while preventing delivery to sessions authenticated as a different account.
+Board, column, and task operations record actor-attributed persisted events. Membership addition and removal use separate targeted notifications and are not yet persisted in board activity history.
 
 For research comparison, the activity feed now also includes an HTTP polling mode. In polling mode, the frontend requests board activity every 5 seconds through the existing REST activity endpoint and displays polling request count plus last-checked time.
 
@@ -845,13 +1002,13 @@ The frontend subscribes to:
 Current client behavior:
 
 ```text
-Authenticated user opens board 1
+Authorized owner or member opens board 1
     |
     v
-Frontend loads board data through protected REST
+Frontend loads accessible board data through protected REST
     |
     v
-Frontend reads the persisted auth session
+Frontend reads and validates the persisted auth session
     |
     v
 Frontend connects to /ws with the JWT
@@ -866,22 +1023,25 @@ Frontend subscribes to /user/queue/activity
 Frontend subscribes to /user/queue/boards/1/activity
     |
     v
-The same account changes board data in another browser tab
+An authorized participant changes board data
     |
     v
-Backend records an owner-scoped activity event
+Backend records an actor-attributed activity event
     |
     v
-Backend sends the event to the owner's private queues
+ActivityEventBroadcaster resolves authorized participants
     |
     v
-Frontend receives the event
+Backend sends the event through targeted private user destinations
+    |
+    v
+Authorized frontend sessions receive the event
     |
     v
 Frontend updates the UI or reloads state through protected REST
 ```
 
-A session authenticated as another account does not receive the event.
+Approved members receive relevant events for shared boards. An unrelated account does not receive the event.
 
 ---
 
@@ -913,7 +1073,7 @@ A second blank-screen issue was discovered after authenticated STOMP connections
 
 The fix writes the authenticated session to localStorage immediately inside `handleAuthenticated(...)` before setting authenticated React state. This ensures that the JWT is available before board and WebSocket effects execute.
 
-Browser retesting verified that login now renders the complete application immediately without requiring a manual refresh.
+Browser retesting verified that login now renders the authenticated application immediately without requiring a manual refresh.
 
 # Completed Research Connection
 
@@ -946,14 +1106,18 @@ GET /api/boards/{boardId}/activity
 
 ## WebSocket Approach
 
-WebSocket live mode now subscribes to authenticated owner-specific activity destinations:
+WebSocket live mode subscribes to authenticated private user destinations:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
 
-The original synchronization experiment was performed before the final owner-specific security layer. The current product architecture preserves the same push-based synchronization behavior while adding JWT-authenticated STOMP connections and cross-account event isolation.
+The original synchronization experiment was completed before shared-board membership and participant-targeted delivery were implemented.
+
+The current product architecture preserves the original push-based synchronization behavior while adding JWT-authenticated STOMP connections, actor attribution, owner-or-member collaboration, membership-change synchronization, and unrelated-account isolation.
+
+These later security and collaboration capabilities represent post-experiment product evolution rather than changes to the original experiment results.
 
 The completed research compared:
 
@@ -986,36 +1150,57 @@ research/evidence/README.md
 
 # Design Summary
 
-The current WebSocket design uses owner-scoped activity events as the bridge between authenticated backend state changes and private real-time client notifications.
+The current WebSocket design uses actor-attributed activity events and targeted membership-change notifications as the bridge between authenticated backend state changes and private real-time client notifications.
 
-Current implemented flow:
+Current persisted-activity flow:
 
 ```text
 JWT-protected REST action
-    -> owner-aware database change
-    -> owner-scoped activity event saved
+    -> owner-only or owner-or-member authorization
+    -> domain change saved in PostgreSQL
+    -> actor-attributed activity event persisted
+    -> authorized board participants resolved
     -> event sent with convertAndSendToUser(...)
-    -> same-account browser sessions receive the notification
-    -> different-account sessions remain isolated
+    -> relevant participant sessions receive the notification
+    -> unrelated-account sessions remain isolated
 ```
 
-This design keeps persisted activity history, REST authorization, and real-time delivery aligned.
+Current membership-change flow:
+
+```text
+Owner-managed membership action
+    -> BoardMember relationship added or removed
+    -> BoardMembershipChangedEvent published
+    -> BoardMembershipChangedListener targets the affected account
+    -> /user/queue/activity notification delivered
+    -> frontend reloads the owned-and-shared board list
+```
+
+This design keeps persisted activity history, REST authorization, membership synchronization, and real-time delivery aligned.
 
 Implemented collaboration foundations include:
 
-- authenticated REST commands;
-- authenticated STOMP connections;
-- user-specific boards;
-- mandatory board and activity ownership;
-- private owner-specific user destinations;
-- same-account cross-tab updates;
-- cross-account event isolation.
+- authenticated REST commands
+- authenticated STOMP connections
+- authoritative board ownership
+- shared-board membership
+- owned and shared board lists
+- owner-only board and membership administration
+- owner-or-member column and task collaboration
+- mandatory activity actor attribution
+- participant-targeted private user destinations
+- targeted membership addition and removal notifications
+- same-account cross-tab updates
+- shared-member real-time updates
+- unrelated-account event isolation
 
-Future WebSocket-related work includes:
+Remaining WebSocket-related work includes:
 
-- board membership authorization;
-- delivery to all authorized board participants;
-- client-to-server WebSocket handlers where useful;
-- production-grade external broker integration;
-- conflict handling for simultaneous task movement;
-- stronger duplicate-event handling.
+- automatically removing a revoked shared board from the affected account's board list
+- automatically closing stale selected-board state after membership revocation
+- persisting membership additions and removals in board activity history
+- adding regression coverage for revoked-board cleanup
+- stronger duplicate-event handling
+- conflict handling for simultaneous task movement
+- client-to-server WebSocket handlers where they provide clear value
+- production-grade external broker integration for horizontal scaling

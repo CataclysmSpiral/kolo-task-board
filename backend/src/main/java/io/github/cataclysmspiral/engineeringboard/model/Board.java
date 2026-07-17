@@ -22,7 +22,7 @@ import jakarta.persistence.Table;
  * control.
  *
  * Example:
- * A board named "Saxion Portfolio Plan" can contain multiple columns such as
+ * A board named "Engineering Workflow Plan" can contain multiple columns such as
  * "To Do", "In Progress", and "Done".
  */
 @Entity
@@ -45,7 +45,7 @@ public class Board {
     /**
      * The human-readable name of the board.
      *
-     * Example: "Admission Portfolio Tasks"
+     * Example: "Engineering Workflow Tasks"
      */
     @Column(nullable = false, length = 120)
     private String name;

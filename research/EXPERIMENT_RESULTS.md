@@ -400,17 +400,24 @@ Experiment-time limitations:
 
 Post-experiment implementation update:
 
-- protected REST routes now require JWT authentication;
-- board lists are user-specific;
-- board, column, task, and activity authorization is owner-scoped;
-- STOMP `CONNECT` frames now require JWT authentication;
-- private user destinations replaced shared activity topics;
-- same-account live updates and cross-account event isolation were verified;
-- board membership remains unimplemented.
+- board, membership, column, task, and activity routes require JWT authentication
+- board lists include boards owned by or shared with the authenticated account
+- board editing, deletion, and membership administration are owner-only
+- board lookup, column workflows, task workflows, and board-specific activity allow the owner or an approved member
+- persisted activity identifies the account that performed each operation
+- STOMP `CONNECT` frames require JWT authentication
+- participant-targeted private user destinations replaced shared activity topics
+- membership addition and removal publish targeted board-list notifications
+- same-account and shared-member real-time updates were verified
+- unrelated-account REST and WebSocket isolation was verified
+- membership changes are not yet persisted in board activity history
+- automatic cleanup of stale revoked-board frontend state remains follow-up work
+
+These capabilities were implemented after the experiment and are not part of the original synchronization measurements or screenshot evidence.
 
 ---
 
-## Post-Experiment Security Evolution
+## Post-Experiment Security and Collaboration Evolution
 
 The original experiment measured synchronization behavior using the shared board-specific topic available at that time:
 
@@ -418,26 +425,39 @@ The original experiment measured synchronization behavior using the shared board
 /topic/boards/{boardId}/activity
 ```
 
-After the experiment, the application moved to authenticated owner-specific destinations:
+After the experiment, the application moved to JWT-authenticated, participant-targeted private destinations:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
 
-The frontend now sends a JWT in the STOMP `CONNECT` headers, and the backend targets the authenticated event owner.
+The current product adds:
 
-Two-account runtime verification confirmed:
+- authoritative board ownership
+- owner-managed shared-board membership
+- owner-or-member collaboration access
+- actor-attributed activity history
+- participant-targeted activity delivery
+- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- same-account and shared-member synchronization
+- unrelated-account isolation
+
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports activity and board-state synchronization for authorized participants.
+
+Three-account acceptance testing distinguished:
 
 ```text
-Same-account browser tabs receive live updates
-Different accounts do not receive each other's events
-Private boards remain isolated between accounts
-Real-time status remains Live
-No browser console errors occur
+Account A: authoritative board owner
+Account B: approved board member
+Account C: unrelated account
 ```
 
-This security evolution does not invalidate the synchronization comparison. WebSocket delivery remains push-based, HTTP polling remains interval-based, and manual refresh remains user-triggered.
+The testing verified that owner and member operations synchronize across authorized sessions, while the unrelated account remains isolated. Membership removal revokes backend access immediately.
+
+A known frontend limitation remains because the removed account can retain a stale board card and selected-board shell until manual refresh.
+
+This later product evolution does not invalidate the synchronization comparison. WebSocket delivery remains backend-pushed, HTTP polling remains interval-based, and manual refresh remains user-triggered.
 
 ---
 
@@ -459,18 +479,29 @@ REST remains useful as the reliable source for persisted state, while WebSocket 
 
 ## Current Outcome
 
-The synchronization experiment is complete for the original project scope.
+The synchronization experiment is complete for the documented local-development scope.
 
-The original measurements and screenshots remain preserved as experiment evidence. JWT-protected APIs, user-specific boards, ownership access control, and private authenticated WebSocket queues were implemented afterward and were verified separately through automated and two-account browser testing.
+The original measurements and screenshots remain preserved as experiment evidence. They demonstrate manual refresh, HTTP polling, WebSocket live updates, and reconnect behavior.
+
+The evidence does not demonstrate the authentication, ownership, membership, actor-attribution, participant-targeted delivery, session-expiration, or operation-feedback capabilities implemented afterward.
 
 Completed outputs:
 
 - manual refresh baseline result recorded
 - HTTP polling result recorded
-- WebSocket live update result recorded
+- WebSocket live-update result recorded
 - WebSocket reconnect result recorded
 - combined result table completed
-- screenshot evidence added in `research/evidence/screenshots/`
+- all eight required screenshots added in `research/evidence/screenshots/`
+- evidence scope documented in `research/evidence/README.md`
 - final research report documented in `research/RESEARCH_REPORT.md`
 
-Future work may include deployed-environment measurements, more precise timestamp-based measurements, or larger multi-user synchronization scenarios if required.
+Post-experiment functionality was verified separately through automated tests and multi-account acceptance testing.
+
+Possible future research could include:
+
+- deployed-environment timing measurements
+- more precise timestamp-based measurements
+- larger multi-user synchronization scenarios
+- concurrent-update conflict experiments
+- external-broker behavior in a multi-instance deployment

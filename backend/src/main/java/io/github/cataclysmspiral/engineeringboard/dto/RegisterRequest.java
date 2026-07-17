@@ -9,8 +9,8 @@ import jakarta.validation.constraints.Size;
  *
  * Example JSON:
  * {
- *   "displayName": "Portfolio Student",
- *   "email": "student@example.com",
+ *   "displayName": "Board Owner",
+ *   "email": "owner@example.com",
  *   "password": "strong-password"
  * }
  */

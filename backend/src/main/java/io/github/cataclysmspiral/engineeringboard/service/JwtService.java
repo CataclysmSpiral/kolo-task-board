@@ -18,8 +18,8 @@ import io.jsonwebtoken.security.Keys;
 /**
  * JwtService creates and validates JSON Web Tokens for authenticated users.
  *
- * The current project uses JWT bearer tokens for a practical middle-high
- * authentication flow. The token subject is the user's normalized email address.
+ * The application uses signed JWT bearer tokens for stateless authentication.
+ * The token subject is the user's normalized email address.
  */
 @Service
 public class JwtService {

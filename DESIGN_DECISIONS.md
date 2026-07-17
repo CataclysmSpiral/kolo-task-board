@@ -18,25 +18,52 @@ This fits the software engineering focus of the project.
 
 ## Decision 3: React TypeScript Frontend
 
-React with TypeScript was chosen for the frontend because it provides a structured way to build interactive user interfaces.
+React with TypeScript was chosen because it provides a structured foundation for interactive user interfaces and compile-time checking across frontend state, API contracts, and component properties.
 
-TypeScript adds static typing, which helps reduce mistakes as the frontend grows.
+The frontend is implemented with React, TypeScript, and Vite. It integrates with the Spring Boot authentication, board, membership, column, task, activity, and WebSocket APIs.
 
-The frontend has been implemented with React, TypeScript, and Vite. It connects to the Spring Boot authentication, board, column, task, activity, and WebSocket APIs.
+The frontend:
 
-The frontend sends JWT bearer tokens with protected REST requests and STOMP connections, displays only boards owned by the authenticated user, supports board, column, and task workflows, provides owner-scoped activity history, and receives real-time events through authenticated private user queues.
+- sends JWT bearer tokens with protected REST requests and STOMP connections
+- validates stored JWT expiration before restoring authenticated state
+- clears malformed, expired, and backend-rejected sessions
+- displays boards owned by or shared with the authenticated account
+- provides owner-only membership controls
+- supports complete board, column, and task workflows
+- displays actor-attributed activity history
+- receives participant-targeted real-time notifications
+- keeps inline errors close to the initiating control
+- displays application-level semantic success notifications
 
-Task movement supports both drag-and-drop and a dropdown fallback. HTTP polling and manual refresh modes remain available for synchronization research comparison.
+Task movement supports both drag-and-drop and a dropdown fallback through the same backend API and board-level feedback path.
+
+HTTP polling and manual refresh remain available for synchronization research comparison, while WebSocket delivery remains the default real-time product behavior.
 
 ## Decision 4: PostgreSQL With Flyway-Managed Schema Migrations
 
-PostgreSQL was chosen because the project needs reliable persistent storage for users, owned boards, columns, tasks, and owner-scoped activity history.
+PostgreSQL was chosen because the project needs reliable persistent storage for registered accounts, authoritative board ownership, shared-board membership, ordered columns and tasks, and actor-attributed activity history.
 
-A relational database allows the project to enforce mandatory ownership through foreign keys, support ordered board data, and use owner-aware queries.
+A relational database allows the project to enforce:
 
-Flyway was introduced to manage schema changes explicitly. The existing non-empty development database was baselined at version `1`, and version `2` added mandatory ownership to boards and activity events.
+- mandatory board ownership through foreign keys
+- unique membership relationships
+- cascade deletion of membership rows
+- mandatory activity actor attribution
+- ordered board data
+- owner-only and owner-or-member access queries
 
-Hibernate now validates the migrated schema instead of modifying it automatically:
+Flyway manages schema changes explicitly. The maintained migration sequence is:
+
+```text
+V1__initial_schema.sql
+V2__add_board_ownership.sql
+V3__rename_activity_owner_to_actor.sql
+V4__add_board_members.sql
+```
+
+The existing non-empty development database was baselined at version `1`. Version `2` added board ownership and the original activity-owner relationship. Version `3` renamed activity ownership to actor attribution. Version `4` added shared-board membership.
+
+Hibernate validates the migrated schema instead of modifying it automatically:
 
 ```properties
 spring.jpa.hibernate.ddl-auto=validate
@@ -52,48 +79,65 @@ This keeps the internal database model separate from the public API contract.
 
 Examples include:
 
-- CreateBoardRequest
-- UpdateBoardRequest
-- BoardResponse
-- CreateBoardColumnRequest
-- BoardColumnResponse
-- CreateTaskRequest
-- UpdateTaskRequest
-- MoveTaskRequest
-- TaskResponse
-- ActivityEventResponse
+- `RegisterRequest`
+- `LoginRequest`
+- `AuthResponse`
+- `UserAccountResponse`
+- `CreateBoardRequest`
+- `UpdateBoardRequest`
+- `BoardResponse`
+- `AddBoardMemberRequest`
+- `BoardMemberResponse`
+- `CreateBoardColumnRequest`
+- `UpdateBoardColumnRequest`
+- `BoardColumnResponse`
+- `CreateTaskRequest`
+- `UpdateTaskRequest`
+- `MoveTaskRequest`
+- `TaskResponse`
+- `ActivityEventResponse`
 
-## Decision 6: Activity Event History
+`ActivityEventResponse` includes actor identity, while membership responses expose safe registered-account information without exposing authentication data.
 
-The system records important actions as activity events.
+## Decision 6: Actor-Attributed Activity Event History
 
-Current event types include:
+The system records important board, column, and task operations as persisted activity events.
 
-- BOARD_CREATED
-- BOARD_UPDATED
-- BOARD_DELETED
-- COLUMN_CREATED
-- TASK_CREATED
-- TASK_UPDATED
-- TASK_MOVED
-- TASK_DELETED
+Current persisted event types include:
 
-This makes the project more than a basic CRUD task board.
+- `BOARD_CREATED`
+- `BOARD_UPDATED`
+- `BOARD_DELETED`
+- `COLUMN_CREATED`
+- `COLUMN_UPDATED`
+- `COLUMN_DELETED`
+- `TASK_CREATED`
+- `TASK_UPDATED`
+- `TASK_MOVED`
+- `TASK_DELETED`
+
+This makes the project more than a basic CRUD task board and provides a durable collaboration history.
 
 Activity events currently support:
 
-- owner-scoped activity feeds;
-- audit and history views;
-- authenticated private WebSocket delivery;
-- same-account cross-tab updates;
-- cross-account event isolation;
-- synchronization research.
+- actor-attributed activity feeds
+- audit and history views
+- board-specific history for authorized owners and members
+- authenticated participant-targeted WebSocket delivery
+- same-account cross-tab updates
+- shared-member real-time updates
+- unrelated-account event isolation
+- synchronization research
 
-Every activity event has a mandatory owner. Board, column, and task context remains stored as optional scalar IDs so historical activity survives related resource deletion.
+Every persisted activity event has one mandatory actor through `activity_events.actor_id`.
 
-## Decision 7: Authenticated WebSockets With Private User Destinations
+Board, column, and task context remains stored as optional scalar IDs so historical activity survives related resource deletion.
 
-WebSocket/STOMP communication was selected for low-latency notifications across browser sessions.
+`MEMBER_ADDED` and `MEMBER_REMOVED` currently act as targeted board-list notifications. They are not yet persisted as board activity-history events.
+
+## Decision 7: Authenticated WebSockets With Participant-Targeted User Destinations
+
+WebSocket/STOMP communication was selected for low-latency notifications across authenticated browser sessions.
 
 The backend exposes the WebSocket/SockJS endpoint:
 
@@ -107,20 +151,24 @@ The frontend sends the persisted JWT in the STOMP `CONNECT` headers:
 Authorization: Bearer <token>
 ```
 
-`WebSocketAuthenticationInterceptor` validates the token and establishes the user account email as the authenticated WebSocket principal.
+`WebSocketAuthenticationInterceptor` validates the token and establishes the normalized account email as the authenticated WebSocket principal.
 
-Activity events are delivered through private user destinations:
+The frontend subscribes to private user destinations:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
 
-`ActivityEventBroadcaster` uses `convertAndSendToUser(...)` with the event owner's normalized email. Multiple tabs authenticated as the same account receive live events, while different accounts remain isolated.
+`ActivityEventBroadcaster` resolves the authoritative board owner and approved members, removes duplicate recipients, and uses `convertAndSendToUser(...)` for targeted delivery.
 
-REST remains the source of persisted state. WebSocket messages provide owner-specific notifications that trigger immediate UI updates or protected REST reloads.
+Multiple tabs authenticated as the same account receive relevant events. Approved members receive events for shared boards, while unrelated accounts remain isolated.
 
-This design provides lower update latency than polling without weakening the REST API authorization boundary.
+Membership addition and removal use `BoardMembershipChangedEvent` and `BoardMembershipChangedListener` to notify the affected account through `/user/queue/activity`.
+
+REST remains the source of persisted state. WebSocket notifications trigger immediate UI updates or protected REST reloads without replacing REST authorization.
+
+This design provides lower update latency than polling while preserving owner-only administration, owner-or-member collaboration, and unrelated-account isolation.
 
 ## Decision 8: Layered Backend Architecture
 
@@ -136,47 +184,84 @@ This separation keeps the code easier to understand, test, and extend.
 
 ## Decision 9: Layered Automated and Runtime Testing
 
-The backend test suite covers application startup, Spring Security, JWT filtering, STOMP authentication, controllers, services, ownership rules, and owner-specific broadcasting.
+The backend test suite covers application startup, Spring Security, JWT filtering, STOMP authentication, controllers, services, ownership rules, membership rules, owner-or-member collaboration, activity attribution, and participant-targeted delivery.
 
-The completed ownership and authenticated WebSocket milestone passes:
+The complete backend suite currently passes:
 
 ```text
-Tests run: 81
+Tests run: 136
 Failures: 0
 Errors: 0
 Skipped: 0
 BUILD SUCCESS
 ```
 
-Focused tests verify:
+Focused backend tests verify:
 
-- REST bearer-token authentication;
-- protected-route configuration;
-- STOMP `CONNECT` authentication and rejection cases;
-- current-user resolution;
-- automatic board-owner assignment;
-- owner-scoped boards, columns, tasks, and activity;
-- target-column ownership during task movement;
-- inaccessible-resource not-found behavior;
-- owner-targeted global and board-specific WebSocket delivery.
+- REST bearer-token authentication
+- protected-route configuration
+- STOMP `CONNECT` authentication and rejection cases
+- authenticated-account resolution
+- automatic board-owner assignment
+- owner-only board and membership administration
+- member email normalization
+- duplicate-membership and owner-as-member conflicts
+- owner-or-member board, column, task, and activity access
+- task and target-column authorization during movement
+- explicit child-task cleanup during column deletion
+- actor-attributed activity recording
+- participant-targeted activity delivery
+- targeted membership addition and removal notifications
+- inaccessible-resource not-found behavior
 
-Frontend verification also passes with zero lint warnings or errors and a successful production build.
+Frontend verification currently includes:
 
-Two-account browser testing verified user-specific board lists, same-account live updates, cross-account REST isolation, and cross-account WebSocket isolation.
+```text
+32 passing tests across seven test files
+0 lint warnings and 0 errors
+successful TypeScript production build
+```
 
-## Decision 10: Step-by-Step Incremental Development
+Frontend regression tests cover session expiration, HTTP 401 cleanup, membership controls, operation feedback, notification timing, and consistent drag-and-drop and dropdown task-movement routing.
 
-The project is built in small, meaningful increments.
+Three-account acceptance testing distinguishes the authoritative owner, an approved member, and an unrelated account. The testing verifies shared collaboration, immediate backend access revocation, and unrelated-account REST and WebSocket isolation.
 
-Each major step is tested and committed separately.
+Separate backend and frontend GitHub Actions workflows are configured. Remote workflow execution has not yet been verified because the repository is not connected to GitHub.
 
-This creates a clear development history and reduces the risk of large untested changes.
+## Decision 10: Verification-First Incremental Development
+
+The project is built in small, meaningful increments rather than large feature batches.
+
+The workflow intentionally separates implementation, inspection, verification, and Git checkpoints:
+
+```text
+Preserve discovered acceptance-test issues
+    -> inspect the relevant implementation
+    -> make one focused edit
+    -> inspect the resulting diff
+    -> run focused tests
+    -> run broader verification
+    -> perform multi-account acceptance testing when relevant
+    -> inspect the complete Git diff
+    -> create a commit checkpoint only after approval
+```
+
+This approach provides:
+
+- a clear development history
+- focused regression diagnosis
+- preserved acceptance-test evidence
+- fewer unrelated changes in one commit
+- explicit verification before each checkpoint
+- lower risk of committing incomplete or contradictory behavior
+
+Documentation is updated only after the implemented behavior and its verification results are understood.
 
 ## Decision 11: Structured API Error Responses
 
-The backend uses structured JSON error responses for not-found resources.
+The backend uses structured JSON error responses for resource, authentication, validation, and conflict failures.
 
-Instead of returning empty HTTP 404 responses, the API returns useful error information such as:
+Instead of returning empty or inconsistent error responses, the API returns useful error information such as:
 
 ```json
 {
@@ -188,15 +273,21 @@ Instead of returning empty HTTP 404 responses, the API returns useful error info
 }
 ```
 
-For owner-scoped resources, a missing resource and a resource owned by another account return the same not-found behavior. This avoids leaking resource existence across accounts.
+For protected resources, a missing resource and a resource inaccessible to the authenticated account return the same not-found behavior. This avoids leaking resource existence across accounts.
+
+Owner-only administration and owner-or-member collaboration use the same resource-hiding principle.
 
 This decision improves frontend integration because client applications can show clear error messages to users and developers.
 
 The structured error response system currently uses:
 
-- ApiErrorResponse
-- ResourceNotFoundException
-- GlobalExceptionHandler
+- `ApiErrorResponse`
+- `ResourceNotFoundException`
+- `ResourceConflictException`
+- `AuthenticationFailedException`
+- `GlobalExceptionHandler`
+
+Structured conflict responses cover duplicate registration emails, duplicate board membership, and attempts to add the authoritative board owner as an additional member.
 
 This keeps error handling consistent across the REST API.
 
@@ -207,30 +298,42 @@ The first frontend integration milestone uses REST API calls from the React fron
 The frontend currently calls:
 
 ```text
-GET /api/boards
-POST /api/boards
-PATCH /api/boards/{id}
+GET    /api/boards
+POST   /api/boards
+GET    /api/boards/{id}
+PATCH  /api/boards/{id}
 DELETE /api/boards/{id}
-GET /api/boards/{boardId}/columns
-POST /api/boards/{boardId}/columns
-GET /api/columns/{columnId}/tasks
-POST /api/columns/{columnId}/tasks
-PATCH /api/tasks/{taskId}
-PATCH /api/tasks/{taskId}/move
+
+GET    /api/boards/{boardId}/members
+POST   /api/boards/{boardId}/members
+DELETE /api/boards/{boardId}/members/{userAccountId}
+
+GET    /api/boards/{boardId}/columns
+POST   /api/boards/{boardId}/columns
+PATCH  /api/columns/{columnId}
+DELETE /api/columns/{columnId}
+
+GET    /api/columns/{columnId}/tasks
+POST   /api/columns/{columnId}/tasks
+PATCH  /api/tasks/{taskId}
+PATCH  /api/tasks/{taskId}/move
 DELETE /api/tasks/{taskId}
+
 GET /api/activity
 GET /api/boards/{boardId}/activity
 ```
 
-The frontend uses a shared `authenticatedFetch` utility for board, column, task, and activity requests. The utility reads the persisted auth session and sends:
+The frontend uses a shared `authenticatedFetch` utility for board, membership, column, task, and activity requests. The utility reads the persisted auth session and sends:
 
 ```http
 Authorization: Bearer <token>
 ```
 
-The backend returns only boards and activity owned by the authenticated user. Board, column, and task mutations are also authorized through the owning board.
+The backend returns boards owned by or shared with the authenticated account.
 
-This allows the browser interface to manage real owner-scoped PostgreSQL data instead of mock data. It also preserves one trusted backend contract for normal form actions, drag-and-drop task movement, polling, manual refresh, and WebSocket-triggered reloads.
+Board editing, board deletion, and membership administration remain owner-only. Board lookup, column workflows, task workflows, and board-specific activity allow the authoritative owner or an approved member.
+
+This allows the browser interface to manage real collaborative PostgreSQL data instead of mock data. It also preserves one trusted backend contract for form actions, drag-and-drop movement, dropdown movement, polling, manual refresh, and WebSocket-triggered reloads.
 
 During browser-based task movement testing, the frontend exposed a backend issue in the task movement workflow.
 
@@ -252,7 +355,7 @@ The frontend connects to:
 /ws
 ```
 
-Before activation, the client reads the persisted authentication session and sends the JWT in the STOMP `CONNECT` headers.
+Before activation, the client reads and validates the persisted authentication session and sends the JWT in the STOMP `CONNECT` headers.
 
 The frontend subscribes to:
 
@@ -261,11 +364,15 @@ The frontend subscribes to:
 /user/queue/boards/{boardId}/activity
 ```
 
-The first destination supports owner-specific board-list refresh. The second supports the selected board's activity feed and board-state refresh behavior.
+The first destination supports account-specific board-list and membership notifications. The second supports the selected board's activity feed and board-state refresh behavior.
 
-Events such as board changes, task creation, task editing, task movement, and task deletion appear in another tab authenticated as the same account without requiring a manual refresh. Sessions authenticated as another account do not receive those events.
+Relevant board, column, and task events appear in other sessions belonging to authorized participants without requiring manual refresh. Same-account tabs and approved members receive applicable shared-board events, while unrelated accounts remain isolated.
+
+`MEMBER_ADDED` and `MEMBER_REMOVED` target the account gaining or losing access and cause the frontend to reload `GET /api/boards`.
 
 WebSocket events update the activity feed and trigger protected REST reloads. This keeps persisted state authoritative while avoiding unnecessary client-side state-reconciliation complexity.
+
+The backend revokes a removed member's access immediately. Automatic cleanup of the removed account's stale board card and selected-board shell remains follow-up work.
 
 During implementation, the frontend hit a browser runtime issue from `sockjs-client`:
 
@@ -313,9 +420,11 @@ The drag-and-drop implementation reuses the existing backend task movement API:
 PATCH /api/tasks/{taskId}/move
 ```
 
-This avoids adding a second backend movement path. Both drag-and-drop movement and dropdown movement use the same task movement contract, activity-event recording, and WebSocket update flow.
+This avoids adding a second backend movement path. Both drag-and-drop movement and dropdown movement use the same task-movement contract, actor-attributed activity recording, and WebSocket update flow.
 
-The first drag-and-drop implementation moves a task to the bottom of the target column by calculating the next available task position. Full same-column task reordering was intentionally not implemented yet because the backend currently updates the moved task position but does not rebalance positions for all other tasks in the column.
+The two frontend interactions also use the same board-level movement callback and application-level success-notification path. This prevents dropdown movement from displaying feedback in the source column while drag-and-drop displays feedback in the destination column.
+
+The current implementation moves a task to the bottom of the target column by calculating the next available task position. Full same-column task reordering was intentionally deferred because the backend updates the moved task position but does not rebalance every other task position in the column.
 
 Viewport auto-scroll was added after the first drag-and-drop implementation. When a task is dragged near the top or bottom edge of the viewport, the page scrolls so users can reach columns that are off-screen. Auto-scroll stops when the drag operation ends, is cancelled, or the task is dropped.
 
@@ -336,7 +445,7 @@ Task updates record a `TASK_UPDATED` activity event. Task deletion records a `TA
 
 Recording the delete event before deletion is intentional because the service still needs access to task, column, and board information for the activity message.
 
-This keeps task editing and deletion consistent with the existing event-driven design. Task creation, task movement, task updates, and task deletion all produce activity events that can be stored in PostgreSQL and broadcast through WebSocket subscriptions.
+This keeps task editing and deletion consistent with the existing event-driven design. Task creation, task movement, task updates, and task deletion all produce actor-attributed activity events that are stored in PostgreSQL and delivered through targeted private WebSocket destinations to authorized participants.
 
 The backend API and tests were implemented first so the frontend could integrate against a stable contract. The React frontend now provides task editing and deletion controls directly on task cards. Task editing uses an inline edit form, while task deletion uses a browser confirmation step before calling the delete endpoint.
 
@@ -361,9 +470,9 @@ This keeps board deletion explicit, testable, and consistent with the existing e
 
 ---
 
-## Decision 17: Stateless JWT Security and Owner-Scoped Access Control
+## Decision 17: Stateless JWT Security With Ownership and Membership Access Control
 
-Spring Security and JJWT provide stateless authentication for the REST API.
+Spring Security and JJWT provide stateless authentication for REST and STOMP communication.
 
 The backend includes:
 
@@ -374,45 +483,62 @@ BCrypt password hashing
 stateless SecurityFilterChain
 JwtAuthenticationFilter
 CurrentUserService
+BoardAccessService
 ```
 
-Public routes are limited to the health endpoint, registration, login, CORS preflight requests, and the initial WebSocket transport endpoint.
+Public routes are limited to health checking, registration, login, CORS preflight requests, and the initial WebSocket transport endpoint.
 
-Board, column, task, and activity routes require a valid JWT bearer token:
+Board, membership, column, task, and activity routes require a valid JWT bearer token:
 
 ```http
 Authorization: Bearer <token>
 ```
 
-`JwtAuthenticationFilter` validates the token and establishes the authenticated Spring Security principal. `CurrentUserService` then resolves the corresponding persisted `UserAccount`.
+`JwtAuthenticationFilter` validates the token and establishes the authenticated Spring Security principal. `CurrentUserService` resolves the corresponding persisted `UserAccount`.
 
-The authorization model is owner-scoped:
+`BoardAccessService` centralizes two authorization levels:
 
 ```text
-Board
-    -> board ID + authenticated owner ID
+Administrative board operations
+    -> authenticated account must be the authoritative owner
 
-Column
-    -> column -> board -> authenticated owner
-
-Task
-    -> task -> column -> board -> authenticated owner
-
-ActivityEvent
-    -> mandatory event owner
+Collaborative board operations
+    -> authenticated account must be the owner or an approved member
 ```
 
-Missing resources and resources owned by another account use the same not-found behavior. This prevents one account from discovering whether another account's numeric resource ID exists.
+Current access rules are:
 
-Controller tests that focus only on controller behavior may disable security filters with `@AutoConfigureMockMvc(addFilters = false)`. Active security behavior is tested separately through `SecurityConfigTest`, `JwtAuthenticationFilterTest`, service ownership tests, and WebSocket authentication tests.
+```text
+Board editing and deletion
+    -> owner-only
 
-This design provides meaningful security and resource isolation without introducing unnecessary organization-level or enterprise identity infrastructure.
+Membership listing, addition, and removal
+    -> owner-only
+
+Board lookup
+    -> owner-or-member
+
+Column and task workflows
+    -> owner-or-member
+
+Board-specific activity
+    -> owner-or-member
+
+ActivityEvent attribution
+    -> mandatory authenticated actor
+```
+
+Missing resources and resources inaccessible to the authenticated account use the same not-found behavior. This prevents resource-existence disclosure across accounts.
+
+Controller tests focused on controller behavior may disable security filters with `@AutoConfigureMockMvc(addFilters = false)`. Active security behavior is tested separately through security-filter tests, board-access tests, membership tests, service tests, and WebSocket authentication tests.
+
+This design provides meaningful ownership, collaboration, and isolation rules without introducing unnecessary organization-level identity infrastructure.
 
 ## Decision 18: Real-Time Board List Refresh
 
 After board editing and deletion were added to the React frontend, browser testing showed that board creation and board updates appeared correctly in another browser tab, but board deletion could leave stale board data visible until a manual refresh.
 
-The root cause was event timing. The backend records the owner-scoped `BOARD_DELETED` activity event before deleting the board and its child data. This is intentional because the activity message still needs access to the owner, board ID, and board name.
+The root cause was event timing. The backend records the actor-attributed `BOARD_DELETED` activity event and retains its authorized recipients before deleting the board and its child data. This is intentional because the activity message and targeted delivery still require the actor, board ID, board name, and participant context.
 
 For `BOARD_CREATED` and `BOARD_UPDATED`, the frontend can safely reload the board list through:
 
@@ -426,17 +552,21 @@ For `BOARD_DELETED`, the frontend removes the board immediately from local board
 event.boardId
 ```
 
-This avoids showing stale board data in another tab authenticated as the same account if the delete event arrives before the board deletion is fully reflected in the protected board-list response. Sessions authenticated as a different account do not receive the deletion event.
+This avoids showing stale board data in another tab authenticated as the same account if the delete event arrives before the board deletion is fully reflected in the protected board-list response. Approved members receive the relevant shared-board deletion event, while unrelated accounts do not.
 
 The final board-list real-time behavior is:
 
 ```text
-BOARD_CREATED -> reload board list through REST
-BOARD_UPDATED -> reload board list through REST
-BOARD_DELETED -> remove board immediately using event.boardId
+BOARD_CREATED  -> reload the owned-and-shared board list
+BOARD_UPDATED  -> reload the owned-and-shared board list
+BOARD_DELETED  -> remove the board immediately using event.boardId
+MEMBER_ADDED   -> reload the affected account's board list
+MEMBER_REMOVED -> reload the affected account's board list
 ```
 
-This keeps protected REST requests as the source of persisted state while private WebSocket user destinations make same-account cross-tab updates immediate.
+This keeps protected REST requests as the source of persisted state while private WebSocket user destinations provide same-account, shared-member, and membership-change synchronization.
+
+Membership addition and removal are currently targeted notifications rather than persisted board activity-history events.
 
 ## Decision 19: Backend Register/Login Authentication
 
@@ -449,7 +579,7 @@ POST /api/auth/register
 POST /api/auth/login
 ```
 
-The authentication design intentionally stays practical and middle-high in scope.
+The authentication design intentionally remains focused on the project’s collaboration and access-control requirements without introducing unnecessary identity infrastructure.
 
 Users register with:
 
@@ -459,7 +589,7 @@ email
 password
 ```
 
-Email was chosen as the login identity because it is familiar, easy to validate, and suitable for a portfolio-level collaborative board.
+Email was chosen as the login identity because it is familiar, straightforward to validate, and appropriate for a collaborative board application.
 
 The persistence entity is named `UserAccount` instead of `User`. This avoids confusion with Spring Security's own user classes and avoids possible ambiguity with database naming.
 
@@ -490,25 +620,32 @@ Invalid email or password
 
 This avoids revealing whether the email address or password was incorrect.
 
-Registration and login remain public. Board, column, task, and activity routes now require valid JWT authentication.
+Registration and login remain public. Board, membership, column, task, and activity routes require valid JWT authentication.
 
 The completed access-control behavior includes:
 
 ```text
-JWT token handling for protected REST requests
-User-specific board lists
-Automatic owner assignment during board creation
-Owner-scoped board lookup, editing, and deletion
-Owner-scoped column listing and creation
-Owner-scoped task listing, creation, editing, movement, and deletion
-Owner-scoped global and board-specific activity history
-Authenticated private WebSocket delivery
-Cross-account REST and WebSocket isolation
+JWT token handling for protected REST and STOMP communication
+Owned and shared board lists
+Automatic authoritative owner assignment during board creation
+Owner-only board editing and deletion
+Owner-only membership listing, addition, and removal
+Owner-or-member board lookup
+Owner-or-member column and task workflows
+Owner-or-member board-specific activity history
+Actor-attributed activity responses
+Participant-targeted private WebSocket delivery
+Targeted membership-change notifications
+Unrelated-account REST and WebSocket isolation
 ```
 
-Board ownership is stored directly through `boards.owner_id`. Activity ownership is stored directly through `activity_events.owner_id`.
+Board ownership is stored directly through `boards.owner_id`.
 
-The next authentication and authorization milestone is board membership. Approved members will gain shared-board access while membership management remains restricted to the board owner.
+Additional collaboration access is stored through unique `board_members` rows.
+
+Activity attribution is stored directly through `activity_events.actor_id`.
+
+Ownership remains authoritative. Membership extends collaboration access without allowing members to edit or delete the board or administer other memberships.
 
 ## Decision 20: Frontend Authentication and Protected API Integration
 
@@ -545,7 +682,7 @@ Authentication types are implemented in:
 frontend/src/types/auth.ts
 ```
 
-The frontend persists the authenticated session in `localStorage`. Protected board, column, task, and activity requests read that session and send:
+The frontend persists the authenticated session in `localStorage`. Protected board, membership, column, task, and activity requests read that session and send:
 
 ```http
 Authorization: Bearer <token>
@@ -556,44 +693,48 @@ Login and logout changes synchronize across tabs through the browser `storage` e
 The final session behavior is:
 
 ```text
-Register successfully
-    -> session is stored
-    -> authenticated application renders
-
-Login successfully
+Register or log in successfully
     -> session is stored before authenticated components render
     -> protected REST and WebSocket clients can immediately read the JWT
+
+Restore a stored session
+    -> decode and verify the JWT expiration
+    -> remove malformed or expired session data
+    -> schedule cleanup when a valid token reaches expiration
+
+Protected request returns HTTP 401
+    -> clear the stale authenticated session
 
 Login or logout in one tab
     -> other tabs update automatically
 
-Refresh the page
-    -> session is restored from localStorage
+Refresh the page with a valid session
+    -> authenticated state is restored from localStorage
 ```
 
 An authenticated-STOMP race was discovered during browser testing. React could render board and WebSocket components before the normal synchronization effect had written the successful login session to localStorage. The WebSocket client then failed because no persisted JWT was available, producing a blank page until manual refresh.
 
 The fix writes the session to localStorage immediately inside `handleAuthenticated(...)` before setting authenticated React state.
 
-Manual browser testing verified:
+Manual and automated verification covers:
 
 ```text
-Registration works
-Login works
-Invalid login shows the backend error message
-Duplicate registration shows the backend error message
-Logout works
-Refresh preserves the authenticated session
-Cross-tab login and logout synchronization works
-Login renders the application immediately without manual refresh
-Protected board, column, task, and activity workflows work
-Real-time status becomes Live
-No browser console errors occur
+Registration and login
+Structured invalid-login and duplicate-registration errors
+Logout
+Valid-session restoration after refresh
+Malformed and expired stored-session cleanup
+Scheduled logout when the token reaches expiration
+HTTP 401 session cleanup
+Cross-tab login and logout synchronization
+Immediate authenticated rendering after login
+Protected board, membership, column, task, and activity workflows
+Authenticated STOMP connection
+Live real-time status
+No browser console errors during tested workflows
 ```
 
-The frontend authentication milestone now includes protected REST integration, authenticated STOMP integration, user-specific board display, owner-scoped activity, and cross-account isolation.
-
-Board membership and shared-board access remain the next authentication and authorization milestone.
+The frontend authentication architecture now includes protected REST integration, authenticated STOMP integration, owned and shared board display, owner-only membership controls, actor-attributed activity, and unrelated-account isolation.
 
 ## Decision 21: Flyway-Managed Schema Evolution
 
@@ -604,26 +745,46 @@ The maintained migration files are:
 ```text
 backend/src/main/resources/db/migration/
 ├── V1__initial_schema.sql
-└── V2__add_board_ownership.sql
+├── V2__add_board_ownership.sql
+├── V3__rename_activity_owner_to_actor.sql
+└── V4__add_board_members.sql
 ```
 
-The existing development database was already non-empty when Flyway was introduced. The schema was therefore baselined at version `1`, after which version `2` added mandatory ownership.
+The existing development database was already non-empty when Flyway was introduced. The schema was therefore baselined at version `1`.
 
 Version `2`:
 
 ```text
 added boards.owner_id
-added activity_events.owner_id
+added the original activity_events.owner_id relationship
 backfilled 3 existing boards
 backfilled 219 existing activity events
-made both owner columns NOT NULL
-added ownership foreign keys
-added ownership indexes
+made both original ownership columns NOT NULL
+added ownership foreign keys and indexes
 verified 0 ownerless boards
 verified 0 ownerless activity events
 ```
 
-Hibernate now validates the Flyway-managed schema:
+Version `3`:
+
+```text
+renamed activity_events.owner_id to actor_id
+renamed the activity foreign-key constraint
+renamed the activity indexes
+clarified that activity identifies the account performing the operation
+```
+
+Version `4`:
+
+```text
+added board_members
+added board and user-account foreign keys
+enabled cascade deletion of membership rows
+added UNIQUE (board_id, user_account_id)
+added the member-account lookup index
+```
+
+Hibernate validates the Flyway-managed schema:
 
 ```properties
 spring.jpa.hibernate.ddl-auto=validate
@@ -639,54 +800,60 @@ A local pre-migration backup was created before the first controlled migration:
 
 The backup is migration evidence rather than a version-controlled project artifact.
 
+## Decision 22: Separate Board Ownership, Membership, and Activity Attribution
 
-Edit 18 — Add the ownership-model decision after Decision 21
-
-Add this immediately after Decision 21:
-## Decision 22: Mandatory Board and Activity Ownership
-
-Every board has one mandatory owner:
+Every board has one mandatory authoritative owner:
 
 ```text
 boards.owner_id -> user_accounts.id
 ```
 
-Every activity event also has one mandatory owner:
+Additional collaboration access is stored separately:
 
 ```text
-activity_events.owner_id -> user_accounts.id
+board_members.board_id -> boards.id
+board_members.user_account_id -> user_accounts.id
+UNIQUE (board_id, user_account_id)
+```
+
+Every persisted activity event has one mandatory actor:
+
+```text
+activity_events.actor_id -> user_accounts.id
 ```
 
 Board ownership is assigned from the authenticated backend context. Clients cannot select an arbitrary owner during board creation.
 
-Columns and tasks inherit their authorization boundary through:
+Ownership remains stronger than membership:
 
 ```text
-Task
-    -> BoardColumn
-    -> Board
-    -> UserAccount owner
+Board editing and deletion
+    -> owner-only
+
+Membership administration
+    -> owner-only
+
+Board lookup, columns, tasks, and board activity
+    -> owner-or-member
 ```
 
-Activity events store ownership directly rather than relying only on the related board. Direct ownership preserves owner-scoped historical activity after a board or task is deleted.
+Columns and tasks inherit their authorization boundary through the accessible parent board.
 
-Protected repository and service operations use both the resource identifier and authenticated owner identifier.
+Activity events store the performing account directly as actor. This preserves historical attribution after a related board, column, or task is deleted.
 
 The authorization behavior intentionally treats these cases identically:
 
 ```text
 Resource does not exist
-Resource belongs to another account
+Resource is inaccessible to the authenticated account
     -> 404 Not Found
 ```
 
 This prevents resource-existence disclosure across accounts.
 
-The current access model is owner-only. The next data-model milestone is board membership, which will extend access to approved members without replacing the authoritative board owner.
+## Decision 23: Participant-Targeted WebSocket Delivery
 
-## Decision 23: Owner-Specific WebSocket Delivery
-
-Shared `/topic/...` activity broadcasting was replaced with authenticated user-specific delivery.
+Shared `/topic/...` activity broadcasting was replaced with authenticated private user delivery.
 
 The frontend sends the JWT in the STOMP `CONNECT` headers:
 
@@ -700,14 +867,27 @@ Authorization: Bearer <token>
 reads the native Authorization header
 validates the bearer token
 loads the matching UserAccount
-establishes the account email as the principal name
+establishes the normalized account email as the principal name
 rejects missing, blank, malformed, invalid, expired, or unknown-user tokens
 ```
 
-`ActivityEventBroadcaster` targets the event owner through:
+`ActivityEventBroadcaster`:
 
 ```text
-convertAndSendToUser(...)
+resolves the authoritative board owner
+resolves approved board members
+removes duplicate recipients
+delivers actor-attributed events with convertAndSendToUser(...)
+avoids shared /topic/... broadcasting
+```
+
+Membership synchronization uses:
+
+```text
+BoardMembershipChangedEvent
+BoardMembershipChangedListener
+MEMBER_ADDED
+MEMBER_REMOVED
 ```
 
 Frontend subscriptions use:
@@ -717,27 +897,110 @@ Frontend subscriptions use:
 /user/queue/boards/{boardId}/activity
 ```
 
-This design preserves live updates across multiple tabs using the same account while preventing activity delivery across different accounts.
+This design preserves same-account cross-tab updates, extends relevant board events to approved members, and keeps unrelated accounts isolated.
 
-Runtime verification with two accounts confirmed:
+Three-account acceptance testing confirmed:
 
 ```text
-Same-account second tab receives live updates
-Second-account events remain hidden from the original account
-Original-account events remain hidden from the second account
-Private boards remain isolated
+Account A owns the board
+Account B collaborates as an approved member
+Account C remains unrelated and isolated
+Owner and member operations synchronize in real time
+Membership removal revokes backend access immediately
 Real-time status remains Live
-No browser console errors occur
+No browser console errors occur during tested workflows
 ```
 
-The complete backend suite passes:
+The complete backend suite currently passes:
 
 ```text
-Tests run: 81
+Tests run: 136
 Failures: 0
 Errors: 0
 Skipped: 0
 BUILD SUCCESS
 ```
 
-The next real-time authorization milestone is board membership. Activity for a shared board will need to reach every authorized participant while membership management remains owner-controlled.
+The remaining membership-related real-time work is automatic cleanup of stale revoked-board frontend state and persisted membership activity-history events.
+
+## Decision 24: Owner-Managed Shared-Board Membership
+
+Shared-board collaboration is implemented through a separate `board_members` relationship rather than by weakening or duplicating board ownership.
+
+The authoritative owner remains stored through:
+
+```text
+boards.owner_id
+```
+
+Additional collaborators are stored through:
+
+```text
+board_members.board_id
+board_members.user_account_id
+```
+
+The database enforces:
+
+```text
+UNIQUE (board_id, user_account_id)
+```
+
+Membership management remains owner-only:
+
+```text
+GET    /api/boards/{boardId}/members
+POST   /api/boards/{boardId}/members
+DELETE /api/boards/{boardId}/members/{userAccountId}
+```
+
+The membership service:
+
+- normalizes the submitted email
+- requires an existing registered account
+- rejects the authoritative owner as an additional member
+- rejects duplicate membership
+- returns safe member-account information
+- publishes targeted membership-change notifications
+
+Approved members can collaborate on columns, tasks, and board-specific activity but cannot edit or delete the board or administer other memberships.
+
+This design keeps ownership authoritative while allowing shared collaboration without introducing a complex role hierarchy before the project requires one.
+
+## Decision 25: Explicit Column Lifecycle and Child-Task Cleanup
+
+The column API supports creation, listing, editing, reordering, and deletion:
+
+```text
+GET    /api/boards/{boardId}/columns
+POST   /api/boards/{boardId}/columns
+PATCH  /api/columns/{columnId}
+DELETE /api/columns/{columnId}
+```
+
+Column operations allow the authoritative owner or an approved member.
+
+Column updates record `COLUMN_UPDATED`. The activity message describes whether the name, position, or both values changed.
+
+Column deletion records `COLUMN_DELETED` before removal and explicitly deletes every contained task.
+
+Explicit child-task cleanup was chosen because task rows reference their parent column and the database does not automatically cascade column deletion to tasks. Keeping this behavior in the service layer makes the destructive operation visible, testable, and attributable.
+
+## Decision 26: Separate Inline Errors From Global Success Feedback
+
+Operation failures remain inline near the control that initiated the request. This keeps validation and backend failures connected to the relevant input.
+
+Successful operations use one application-level notification rendered through `OperationSuccessToast`.
+
+The notification uses semantic variants:
+
+```text
+create or add    -> green plus
+update or save   -> sky-blue check
+move             -> purple arrow
+delete or remove -> muted-red trash
+```
+
+Only one success notification is visible at a time. A newer notification replaces the current notification and restarts the five-second dismissal timer.
+
+This separation avoids mixing persistent form errors with temporary success confirmation. It also provides one consistent success-feedback path across board, membership, column, and task workflows.

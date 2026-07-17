@@ -58,7 +58,7 @@ At the time of the synchronization experiment, WebSocket/STOMP used the followin
 /topic/boards/{boardId}/activity
 ```
 
-This destination records the experiment-time architecture. The secured owner-specific WebSocket architecture was implemented after the experiment.
+This destination records the experiment-time architecture. The secured collaboration architecture, including JWT authentication, shared-board membership, actor attribution, and participant-targeted delivery, was implemented after the experiment.
 
 The frontend Activity Feed supports three synchronization modes:
 
@@ -471,17 +471,24 @@ Experiment-time limitations:
 
 Post-experiment implementation update:
 
-- board, column, task, and activity APIs now require JWT authentication;
-- board lists are user-specific;
-- board, column, task, and activity access is owner-scoped;
-- STOMP `CONNECT` frames now require JWT authentication;
-- shared activity topics were replaced by private user destinations;
-- same-account live updates and cross-account event isolation were verified;
-- board membership remains future work.
+- board, membership, column, task, and activity APIs require JWT authentication
+- board lists include boards owned by or shared with the authenticated account
+- board editing, deletion, and membership administration are owner-only
+- board lookup, column workflows, task workflows, and board-specific activity allow the owner or an approved member
+- persisted activity identifies the account that performed each operation
+- STOMP `CONNECT` frames require JWT authentication
+- participant-targeted private user destinations replaced shared activity topics
+- membership addition and removal publish targeted board-list notifications
+- same-account and shared-member real-time updates were verified
+- unrelated-account REST and WebSocket isolation was verified
+- membership changes are not yet persisted in board activity history
+- automatic cleanup of stale revoked-board frontend state remains follow-up work
+
+These capabilities were implemented after the experiment and are not part of the original measurements or screenshot evidence.
 
 ---
 
-## 12. Post-Experiment Security Evolution
+## 12. Post-Experiment Security and Collaboration Evolution
 
 The original experiment measured push-based WebSocket synchronization with the shared destination available at that time:
 
@@ -489,32 +496,45 @@ The original experiment measured push-based WebSocket synchronization with the s
 /topic/boards/{boardId}/activity
 ```
 
-After the experiment, the application retained the push-based architecture while introducing authenticated owner-specific delivery:
+After the experiment, the application retained the push-based architecture while introducing JWT-authenticated, participant-targeted private delivery:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
 
-The frontend now sends a JWT in the STOMP `CONNECT` headers:
+The frontend sends a JWT in the STOMP `CONNECT` headers:
 
 ```http
 Authorization: Bearer <token>
 ```
 
-The backend validates the token, establishes the account email as the WebSocket principal, and uses owner-targeted user delivery.
+The current product adds:
 
-Two-account runtime verification confirmed:
+- authoritative board ownership
+- owner-managed shared-board membership
+- owner-or-member collaboration access
+- actor-attributed activity history
+- participant-targeted activity delivery
+- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- same-account and shared-member synchronization
+- unrelated-account isolation
+
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports activity and board-state synchronization for authorized participants.
+
+Three-account acceptance testing distinguishes:
 
 ```text
-Same-account tabs receive live updates
-Different accounts do not receive each other's events
-Private boards remain isolated
-Real-time status remains Live
-No browser console errors occur
+Account A: authoritative board owner
+Account B: approved board member
+Account C: unrelated account
 ```
 
-This later security work does not change the original synchronization conclusion. WebSocket delivery remains push-based, polling remains interval-based, and manual refresh remains user-triggered.
+The testing verified that owner and member operations synchronize across authorized sessions, while the unrelated account remains isolated. Membership removal revokes backend access immediately.
+
+A known frontend limitation remains because the removed account can retain a stale board card and selected-board shell until manual refresh.
+
+This later product evolution does not change the original synchronization conclusion. WebSocket delivery remains backend-pushed, HTTP polling remains interval-based, and manual refresh remains user-triggered.
 
 ---
 
@@ -536,20 +556,37 @@ Therefore, the project should continue to use REST APIs for persisted board stat
 
 The following improvements were completed after the experiment:
 
-- frontend registration and login integration;
-- JWT-protected board, column, task, and activity APIs;
-- user-specific board lists;
-- mandatory board and activity ownership;
-- authenticated STOMP connections;
-- private owner-specific WebSocket destinations;
-- two-account REST and WebSocket isolation testing.
+- frontend registration and login integration
+- JWT-protected board, membership, column, task, and activity APIs
+- authoritative board ownership
+- owner-managed shared-board membership
+- owned and shared board lists
+- owner-only board and membership administration
+- owner-or-member collaboration access
+- actor-attributed activity history
+- authenticated STOMP connections
+- participant-targeted private user destinations
+- targeted membership-change notifications
+- same-account and shared-member real-time synchronization
+- three-account REST and WebSocket isolation testing
+- JWT expiration and frontend session cleanup
+- semantic operation-success feedback
 
-Remaining future work includes:
+Remaining product work includes:
 
-- board membership and shared-board authorization;
-- owner-managed membership controls;
-- delivering shared-board events to every authorized participant;
-- synchronization testing in a deployed environment;
-- more precise timestamp-based delay measurements;
-- investigation of a production-grade external message broker;
-- larger authenticated multi-user synchronization scenarios.
+- automatically removing a revoked shared board from the affected account’s board list
+- automatically closing stale selected-board state after membership revocation
+- persisting membership additions and removals in board activity history
+- adding revoked-board cleanup regression coverage
+- completing remaining planned application features
+- final UI and responsive-design polish
+- final architecture diagrams and supporting technical evidence
+- full-stack containerization
+
+Possible future research includes:
+
+- synchronization testing in a deployed environment
+- more precise timestamp-based delay measurements
+- larger authenticated multi-user synchronization scenarios
+- simultaneous-update conflict experiments
+- external-broker behavior in a multi-instance deployment

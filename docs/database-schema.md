@@ -4,10 +4,11 @@
 
 This document describes the PostgreSQL schema for the Real-Time Collaborative Engineering Board backend.
 
-The current application schema contains five main domain tables:
+The current application schema contains six main domain tables:
 
 - `user_accounts`
 - `boards`
+- `board_members`
 - `board_columns`
 - `tasks`
 - `activity_events`
@@ -16,7 +17,7 @@ Flyway also maintains:
 
 - `flyway_schema_history`
 
-The domain tables support authentication, mandatory resource ownership, task-board workflows, and owner-scoped activity history:
+The domain tables support authentication, authoritative board ownership, shared-board membership, task-board workflows, and actor-attributed activity history:
 
 ```text
 UserAccount
@@ -25,20 +26,31 @@ UserAccount
     v
   Board
     |
+    | grants additional access through
+    v
+BoardMember
+    |
+    v
+UserAccount member
+
+Board
+    |
     v
 BoardColumn
     |
     v
-   Task
+Task
 
 UserAccount
     |
-    | owns
+    | performs
     v
 ActivityEvent
 ```
 
-The `activity_events` table records board, column, and task actions. Each activity event has a mandatory owner and may retain related board, column, and task IDs for historical context.
+The `boards.owner_id` relationship remains authoritative. A `board_members` row grants an additional registered account collaboration access without transferring ownership or board-administration rights.
+
+The `activity_events` table records board, column, and task actions. Each activity event has a mandatory actor and may retain related board, column, and task IDs for historical context.
 
 ---
 
@@ -49,13 +61,20 @@ The `activity_events` table records board, column, and task actions. Each activi
 ```text
 user_accounts
     ├── owns many boards
-    │       └── board_columns
-    │               └── tasks
-    │
-    └── owns many activity_events
-            ├── optional board_id
-            ├── optional column_id
-            └── optional task_id
+    ├── receives access through board_members
+    └── performs many activity_events
+
+boards
+    ├── has one mandatory owner
+    ├── has many additional board_members
+    └── has many board_columns
+            └── has many tasks
+
+activity_events
+    ├── has one mandatory actor
+    ├── retains an optional board_id
+    ├── retains an optional column_id
+    └── retains an optional task_id
 ```
 
 ## Relationship Summary
@@ -63,15 +82,19 @@ user_accounts
 - One user account represents one registered application user.
 - One user account can own many boards.
 - Every board has exactly one mandatory owner.
+- One user account can receive access to many shared boards.
+- One board can have many additional members.
+- Each board and user-account pair can have at most one membership row.
+- Board ownership remains separate from board membership.
 - One board can have many board columns.
 - One board column belongs to one board.
 - One board column can have many tasks.
 - One task belongs to one board column.
-- Task and column access is derived through the owning board.
-- One user account can own many activity events.
-- Every activity event has exactly one mandatory owner.
+- Column and task access is derived through owner-or-member access to the parent board.
+- One user account can perform many activity events.
+- Every activity event has exactly one mandatory actor.
 - One activity event may retain a board ID, column ID, task ID, or a combination of them.
-- Board membership is not implemented yet and is the next schema milestone
+- Board membership deletion does not transfer or change board ownership.
 
 ---
 
@@ -81,7 +104,7 @@ The user_accounts table stores registered application users.
 
 Example users:
 
-- Portfolio Student
+- Board Owner
 - Engineering Board User
 
 ## Columns
@@ -111,9 +134,14 @@ Emails are normalized by the authentication service before registration and logi
 
 The password_hash field stores a BCrypt hash. Plain-text passwords are never stored or returned by the API.
 
-Registered users are connected directly to owned boards through `boards.owner_id` and to owned activity history through `activity_events.owner_id`.
+Registered users are connected to boards in two distinct ways:
 
-The current authorization model is owner-only. A future board-membership table will allow approved users to access shared boards without replacing the existing owner relationship.
+- authoritative ownership through `boards.owner_id`
+- additional collaboration access through `board_members.user_account_id`
+
+Registered users are also connected to the activity they perform through `activity_events.actor_id`.
+
+Ownership and membership intentionally remain separate. A membership row allows an approved account to collaborate on board columns, tasks, and activity without granting board deletion, board editing, or membership-administration rights.
 
 ---
 
@@ -132,7 +160,7 @@ Example boards:
 | Column | Type | Nullable | Description |
 |---|---|---|---|
 | id | BIGSERIAL / Long | No | Primary key |
-| owner_id | BIGINT / Long | No | Foreign key reference to user_accounts.id |
+| owner_id | BIGINT / Long | No | Foreign key reference to user_accounts.id for the authoritative board owner |
 | name | VARCHAR(120) | No | Human-readable board name |
 | description | VARCHAR(500) | Yes | Optional board description |
 | created_at | TIMESTAMP WITH TIME ZONE | No | When the board was created |
@@ -183,11 +211,108 @@ The description field is optional so users can add context without being forced 
 
 The `createdAt` and `updatedAt` fields support auditability and make it clear when records were created or modified.
 
-Owner-aware repository queries use `owner_id` to prevent one user from retrieving or modifying another user's board.
+Board ownership remains the authority for board editing, deletion, and membership administration.
+
+Shared collaboration access is resolved separately through `BoardAccessService`. The service first checks authoritative ownership through `boards.owner_id` and then checks `board_members` when owner-or-member access is allowed.
+
+Missing boards and boards inaccessible to unrelated accounts use the same not-found behavior so the database-backed authorization model does not disclose resource existence.
 
 ---
 
-# Table: board_columns
+## Table: `board_members`
+
+The `board_members` table stores additional registered accounts that have been granted access to shared boards.
+
+The authoritative board owner is not represented through this table. Ownership remains stored through `boards.owner_id`.
+
+### Columns
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `id` | `BIGSERIAL` / `Long` | No | Primary key |
+| `board_id` | `BIGINT` / `Long` | No | Foreign key reference to `boards.id` |
+| `user_account_id` | `BIGINT` / `Long` | No | Foreign key reference to `user_accounts.id` |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | No | When access to the board was granted |
+
+### Java Entity
+
+```text
+BoardMember.java
+```
+
+### Relationships
+
+Each membership belongs to one board:
+
+```java
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "board_id", nullable = false)
+private Board board;
+```
+
+Each membership also belongs to one registered account:
+
+```java
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "user_account_id", nullable = false)
+private UserAccount userAccount;
+```
+
+### Constraints and Index
+
+Board foreign-key constraint:
+
+```text
+fk_board_members_board
+board_members.board_id -> boards.id
+```
+
+Member-account foreign-key constraint:
+
+```text
+fk_board_members_user_account
+board_members.user_account_id -> user_accounts.id
+```
+
+Membership uniqueness constraint:
+
+```text
+uk_board_members_board_user
+UNIQUE (board_id, user_account_id)
+```
+
+Member lookup index:
+
+```text
+idx_board_members_user_account_id
+```
+
+Both foreign keys use `ON DELETE CASCADE`:
+
+- deleting a board removes its membership rows
+- deleting a user account removes that account's membership rows
+
+### Important Design Decisions
+
+A membership row represents additional collaboration access only. It does not represent ownership and does not grant permission to edit or delete the board or administer other memberships.
+
+The unique constraint prevents duplicate membership records for the same board and account.
+
+The table does not contain a role column. The current model has two clear access categories:
+
+- the authoritative owner stored on `boards.owner_id`
+- additional collaborators stored in `board_members`
+
+The table contains only `created_at` because membership currently records when access was granted. Membership rows are created or deleted rather than updated.
+
+Repository queries support:
+
+- checking whether an account already belongs to a board
+- finding one membership by board and account
+- listing a board's members from oldest to newest
+- listing an account's shared boards from newest membership to oldest
+
+## Table: `board_columns`
 
 The board_columns table stores columns that belong to boards.
 
@@ -307,9 +432,9 @@ This table makes the project more than a basic CRUD task board.
 
 It supports:
 
-- activity history
+- actor-attributed activity history
 - audit trail behavior
-- backend WebSocket broadcasting
+- participant-targeted WebSocket delivery
 - frontend real-time activity updates
 - completed synchronization research comparing manual refresh, HTTP polling, and WebSocket updates
 
@@ -318,7 +443,7 @@ It supports:
 | Column | Type | Nullable | Description |
 |---|---|---|---|
 | id | BIGSERIAL / Long | No | Primary key |
-| owner_id | BIGINT / Long | No | Foreign key reference to user_accounts.id |
+| actor_id | BIGINT / Long | No | Foreign key reference to user_accounts.id for the account that performed the activity |
 | event_type | VARCHAR(80) | No | Type of event, such as TASK_CREATED |
 | message | VARCHAR(500) | No | Human-readable event message |
 | board_id | BIGINT / Long | Yes | Optional related board ID retained for history |
@@ -332,46 +457,52 @@ It supports:
 ActivityEvent.java
 ```
 
-## Owner Relationship
+### Actor Relationship
 
-Each activity event belongs to one registered user account.
+Each activity event identifies the registered account that performed the recorded operation.
 
 In Java, this is represented by:
 
 ```java
 @ManyToOne(fetch = FetchType.LAZY, optional = false)
-@JoinColumn(name = "owner_id", nullable = false)
-private UserAccount owner;
+@JoinColumn(name = "actor_id", nullable = false)
+private UserAccount actor;
 ```
 
 Database constraint:
 
 ```text
-fk_activity_events_owner
-activity_events.owner_id -> user_accounts.id
+fk_activity_events_actor
+activity_events.actor_id -> user_accounts.id
 ```
 
-Ownership indexes:
+Actor indexes:
 
 ```text
-idx_activity_events_owner_id
-idx_activity_events_owner_board_id
+idx_activity_events_actor_id
+idx_activity_events_actor_board_id
 ```
 
-Direct ownership allows historical activity to remain attributable to its user even when a related board or task is later deleted.
+Direct actor attribution allows historical activity to remain attributable to the account that performed the operation, even when a related board, column, or task is later deleted.
+
+The actor is not necessarily the board owner. An approved member can perform an operation on a shared board and appear as the activity actor.
 
 ## Current Event Types
 
-The backend currently records these event types:
+The backend currently persists these activity event types:
 
-- BOARD_CREATED
-- BOARD_UPDATED
-- BOARD_DELETED
-- COLUMN_CREATED
-- TASK_CREATED
-- TASK_UPDATED
-- TASK_MOVED
-- TASK_DELETED
+- `BOARD_CREATED`
+- `BOARD_UPDATED`
+- `BOARD_DELETED`
+- `COLUMN_CREATED`
+- `COLUMN_UPDATED`
+- `COLUMN_DELETED`
+- `TASK_CREATED`
+- `TASK_UPDATED`
+- `TASK_MOVED`
+- `TASK_DELETED`
+
+`MEMBER_ADDED` and `MEMBER_REMOVED` currently act as targeted real-time membership-change notifications. They are not yet persisted in the `activity_events` table.
 
 ## Example Activity Events
 
@@ -405,26 +536,28 @@ The backend currently records these event types:
 
 Activity events are stored separately from boards, columns, and tasks.
 
-Every event has a mandatory `UserAccount` owner. The owner relationship is enforced through a foreign key, while board, column, and task context remains stored as optional scalar IDs.
+Every event has one mandatory `UserAccount` actor. The actor relationship is enforced through a foreign key, while board, column, and task context remains stored as optional scalar IDs.
 
 An activity event can reference:
 
-- only a board;
-- a board and column;
-- a board, column, and task;
-- no board when recording a system-level owner event.
+- only a board
+- a board and column
+- a board, column, and task
+- no board when recording an account-level event
 
 The optional scalar references keep activity records lightweight and avoid requiring large entity graphs when activity history is requested.
 
-This design also preserves historical context after related resources are deleted. For example, a `BOARD_DELETED` event retains its owner, deleted board ID, and descriptive message after the board row has been removed.
+This design preserves historical context after related resources are deleted. For example, a `BOARD_DELETED` event retains its actor, deleted board ID, and descriptive message after the board row has been removed.
 
 Activity events currently support:
 
-- owner-scoped REST activity history;
-- authenticated private WebSocket delivery;
-- same-account cross-tab updates;
-- cross-account event isolation;
-- synchronization research evidence.
+- actor-attributed REST activity history
+- board-specific history for authorized owners and members
+- authenticated private WebSocket delivery
+- same-account cross-tab updates
+- shared-member real-time updates
+- unrelated-account event isolation
+- synchronization research evidence
 
 ---
 
@@ -454,19 +587,17 @@ Board ownership is the primary authorization boundary. Columns and tasks inherit
 Relationship:
 
 ```text
-One UserAccount -> Many owned ActivityEvents
-Each ActivityEvent -> One UserAccount owner
+One UserAccount -> Many performed ActivityEvents
+Each ActivityEvent -> One UserAccount actor
 ```
 
 Implementation:
 
-```text
-ActivityEvent has a mandatory many-to-one relationship with UserAccount.
-```
+`ActivityEvent` has a mandatory many-to-one relationship with `UserAccount` through `activity_events.actor_id`.
 
 Why:
 
-Direct event ownership preserves owner-scoped historical activity after related board or task deletion.
+Direct actor attribution preserves the identity of the account that performed an operation, including operations performed by approved members on shared boards. Historical attribution remains available after related board, column, or task deletion.
 
 ## Board to BoardColumn
 
@@ -513,7 +644,7 @@ A column is a workflow stage. A column may contain several tasks, but each task 
 Relationship:
 
 ```text
-ActivityEvent has one mandatory owner.
+ActivityEvent has one mandatory actor.
 ActivityEvent may retain boardId, columnId, and taskId.
 ```
 
@@ -521,9 +652,9 @@ Why:
 
 Activity events are historical records describing what happened at a particular moment.
 
-The owner is a real foreign-key relationship because owner-scoped access must remain enforceable. Board, column, and task references remain optional scalar IDs so historical records survive deletion without requiring those entities to remain present.
+The actor is a real foreign-key relationship because every persisted activity must remain attributable to the account that performed the operation. Board, column, and task references remain optional scalar IDs so historical records survive deletion without requiring those entities to remain present.
 
-This design supports the current owner-scoped activity API and authenticated private real-time delivery.
+Activity visibility is determined through authenticated access to owned or shared boards. Real-time delivery uses targeted private user destinations for authorized participants.
 
 ---
 
@@ -539,16 +670,7 @@ Columns are ordered by:
 board_columns.position
 ```
 
-Owner-aware repository method:
-
-```text
-findByBoardIdAndBoardOwnerIdOrderByPositionAsc(
-    Long boardId,
-    Long ownerId
-)
-```
-
-This returns columns from left to right only when the parent board belongs to the authenticated owner.
+`BoardAccessService` verifies that the authenticated account is the board owner or an approved member before the column service returns the ordered board data.
 
 Example:
 
@@ -558,7 +680,7 @@ Example:
 2 = Done
 ```
 
-## Task Ordering
+### Task Ordering
 
 Tasks are ordered by:
 
@@ -566,16 +688,7 @@ Tasks are ordered by:
 tasks.position
 ```
 
-Owner-aware repository method:
-
-```text
-findByColumnIdAndColumnBoardOwnerIdOrderByPositionAsc(
-    Long columnId,
-    Long ownerId
-)
-```
-
-This returns tasks from top to bottom only when the column belongs to a board owned by the authenticated user.
+Task access is verified through the task's column and parent board. The authenticated account must be the board owner or an approved member.
 
 Example:
 
@@ -584,6 +697,16 @@ Example:
 1 = Second task
 2 = Third task
 ```
+
+### Membership Ordering
+
+Board members are ordered by:
+
+```text
+board_members.created_at
+```
+
+Membership administration returns a board's additional members from oldest membership to newest. Shared-board listing queries return an account's memberships from newest to oldest.
 
 ---
 
@@ -618,6 +741,8 @@ Created and updated timestamps apply to:
 - `BoardColumn`
 - `Task`
 
+`BoardMember` has only `createdAt` because a membership records when access was granted and is removed rather than updated.
+
 `ActivityEvent` has only `createdAt` because activity events are historical records and should not normally be updated.
 
 ---
@@ -631,18 +756,21 @@ Current migration files:
 ```text
 backend/src/main/resources/db/migration/
 ├── V1__initial_schema.sql
-└── V2__add_board_ownership.sql
+├── V2__add_board_ownership.sql
+├── V3__rename_activity_owner_to_actor.sql
+└── V4__add_board_members.sql
 ```
 
-The existing development schema was already non-empty when Flyway was introduced. The controlled migration process therefore:
+The existing development schema was already non-empty when Flyway was introduced. The controlled migration process:
 
-1. created `flyway_schema_history`;
-2. baselined the existing schema at version `1`;
-3. applied version `2`;
-4. added board and activity ownership;
-5. backfilled existing rows;
-6. added foreign-key constraints and ownership indexes;
-7. allowed Hibernate to validate the migrated schema.
+- created `flyway_schema_history`
+- baselined the existing schema at version 1
+- applied version 2 to add board and activity ownership
+- backfilled existing board and activity rows
+- added ownership foreign keys and indexes
+- applied version 3 to rename activity ownership to actor attribution
+- applied version 4 to add shared-board membership
+- allowed Hibernate to validate the migrated schema
 
 Current Hibernate configuration:
 
@@ -663,39 +791,41 @@ spring.flyway.baseline-on-migrate=${SPRING_FLYWAY_BASELINE_ON_MIGRATE:false}
 
 ## Applied Migration History
 
-The migrated development database currently contains:
+The maintained schema history contains four migration stages:
 
 ```text
 Version 1
-    Type: BASELINE
-    Description: << Flyway Baseline >>
-    Success: true
+    Initial schema baseline
 
 Version 2
-    Type: SQL
-    Description: add board ownership
-    Success: true
+    Add mandatory board ownership and the original activity-owner relationship
+
+Version 3
+    Rename activity ownership to actor attribution
+
+Version 4
+    Add shared-board membership
 ```
 
-Version `2` performed the following ownership migration:
+Version 2 added and backfilled the original ownership columns:
 
 ```text
 boards.owner_id
     -> added
-    -> existing boards backfilled to the existing user account
+    -> existing boards backfilled
     -> changed to NOT NULL
     -> foreign key added
     -> owner index added
 
 activity_events.owner_id
     -> added
-    -> existing activity events backfilled to the existing user account
+    -> existing activity events backfilled
     -> changed to NOT NULL
     -> foreign key added
-    -> owner indexes added
+    -> ownership indexes added
 ```
 
-The controlled migration verified:
+The controlled ownership migration verified:
 
 ```text
 3 existing boards assigned to owner ID 1
@@ -704,7 +834,31 @@ The controlled migration verified:
 0 ownerless activity events
 ```
 
-A local database backup was created before the first migration:
+Version 3 clarified the current activity model by renaming the original activity-owner relationship to actor attribution:
+
+```text
+activity_events.owner_id
+    -> renamed to actor_id
+
+fk_activity_events_owner
+    -> renamed to fk_activity_events_actor
+
+idx_activity_events_owner_id
+    -> renamed to idx_activity_events_actor_id
+
+idx_activity_events_owner_board_id
+    -> renamed to idx_activity_events_actor_board_id
+```
+
+Version 4 added the `board_members` table with:
+
+- mandatory board and user-account foreign keys
+- cascade deletion for board and account removal
+- a unique constraint on each board and account pair
+- an index for retrieving memberships by user-account ID
+- a creation timestamp recording when access was granted
+
+A local database backup was created before the first controlled ownership migration:
 
 ```text
 /tmp/taskboard-before-board-ownership.sql
@@ -768,10 +922,10 @@ SPRING_DATASOURCE_PASSWORD=taskboard_password \
 ./mvnw test
 ```
 
-The completed ownership and authenticated WebSocket milestone passes:
+The complete backend test suite currently passes:
 
 ```text
-Tests run: 81
+Tests run: 136
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -780,57 +934,31 @@ BUILD SUCCESS
 
 This configuration supports:
 
-- local development;
-- Docker-based PostgreSQL development;
-- GitHub Actions;
-- future production deployment.
+- local development
+- Docker-based PostgreSQL development
+- backend test execution
+- the configured GitHub Actions backend workflow
+- future full-stack containerization and production deployment
+
+The GitHub Actions workflow is configured but has not yet been executed remotely because the repository is not connected to GitHub.
 
 ---
 
-# Future Database Improvements
+## Future Database Improvements
 
-The next major schema milestone is board membership for shared-board collaboration.
+The board-membership schema is implemented through `board_members`. The current model intentionally does not store an ownership role or an updated timestamp in that table.
 
-Expected table direction:
+Possible future database improvements include:
 
-```text
-board_members
-├── id
-├── board_id
-├── user_account_id
-├── role
-├── created_at
-└── updated_at
-```
-
-Initial role direction:
-
-```text
-OWNER
-MEMBER
-```
-
-The existing `boards.owner_id` relationship remains the authoritative board owner. The membership table will add access for approved registered users rather than replacing direct ownership.
-
-Expected membership constraints and indexes include:
-
-- foreign key from `board_members.board_id` to `boards.id`;
-- foreign key from `board_members.user_account_id` to `user_accounts.id`;
-- unique constraint on `(board_id, user_account_id)`;
-- index for boards accessible to one user;
-- index for members of one board;
-- prevention of duplicate membership records;
-- defined behavior when an owner attempts to add the owner account as a member.
-
-Additional possible improvements include:
-
-- task priority;
-- task category;
-- task blocked status;
-- stronger ordering constraints;
-- same-column task-position rebalancing;
-- optimistic locking for concurrent updates;
-- richer activity metadata where required.
+- persisted activity events for membership addition and removal
+- task priority
+- task category
+- task blocked status
+- stronger ordering constraints
+- same-column task-position rebalancing
+- optimistic locking for concurrent updates
+- richer structured activity metadata where required
+- database-level protection against inserting the authoritative owner as an additional member, if service-layer enforcement later proves insufficient
 
 ---
 
@@ -840,19 +968,22 @@ This database schema demonstrates:
 
 - relational database design;
 - one-to-many relationships;
-- mandatory ownership relationships;
+- mandatory board-ownership relationships;
+- shared-board membership relationships;
+- mandatory activity-actor attribution;
 - entity modeling;
 - foreign-key constraints;
+- uniqueness constraints;
 - database indexes;
-- owner-scoped query design;
+- owner-only and owner-or-member query design;
 - controlled schema migrations;
 - safe migration and data backfilling;
 - ordering strategies;
 - audit and activity-history design;
 - timestamp management;
 - separation between domain entities and API DTOs;
-- preparation for shared-board collaboration and concurrency handling.
+- implemented shared-board collaboration and preparation for stronger concurrency handling.
 
-The schema now supports persisted authentication, mandatory board ownership, mandatory activity ownership, owner-scoped data access, authenticated real-time delivery, controlled Flyway migrations, and research-based synchronization experiments.
+The schema now supports persisted authentication, mandatory board ownership, shared-board membership, actor-attributed activity history, owner-only board administration, owner-or-member collaboration access, authenticated participant-targeted real-time delivery, controlled Flyway migrations, and research-based synchronization experiments.
 
-Board membership remains the next database milestone. The future membership model will extend access from owner-only to owner-or-member without weakening the existing ownership constraints.
+The implemented membership model extends board access without weakening the authoritative ownership relationship. Each board retains one mandatory owner, while unique `board_members` rows grant additional registered accounts collaboration access.

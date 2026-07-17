@@ -22,18 +22,22 @@ The screenshots demonstrate:
 - WebSocket live updates across browser tabs;
 - WebSocket reconnect behavior.
 
-The original experiment was completed before the final authenticated ownership layer. At experiment time, WebSocket activity used a shared board-specific topic:
+The original experiment was completed before the secured collaboration architecture was introduced. At experiment time, WebSocket activity used a shared board-specific topic:
 
 ```text
 /topic/boards/{boardId}/activity
 ```
 
-The current secured product architecture was implemented afterward and uses JWT-authenticated STOMP connections with private user destinations:
+The secured collaboration architecture was implemented after the experiment. The current product uses JWT-authenticated STOMP connections and participant-targeted private user destinations:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
+
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports actor-attributed activity and board-state synchronization for authorized owners and members.
+
+This later architecture preserves the experiment's backend-pushed synchronization principle without changing the historical experiment results.
 
 The existing screenshots remain valid evidence for the synchronization comparison because the tested distinction remains unchanged:
 
@@ -50,13 +54,20 @@ WebSocket
 
 The screenshots should not be interpreted as evidence of:
 
-- JWT authentication;
-- user-specific board ownership;
-- cross-account REST isolation;
-- cross-account WebSocket isolation;
-- board membership authorization.
+- JWT authentication
+- authoritative board ownership
+- owner-managed board membership
+- owner-or-member collaboration authorization
+- actor-attributed activity history
+- participant-targeted private WebSocket delivery
+- unrelated-account REST or WebSocket isolation
+- membership addition or removal synchronization
+- frontend session-expiration handling
+- semantic operation feedback
 
-Those later security capabilities were verified separately through automated tests and two-account browser testing. Board membership remains future work.
+Those capabilities were implemented after the original synchronization experiment and verified separately through automated tests and multi-account acceptance testing.
+
+The current product uses an authoritative owner, approved members, and unrelated-account isolation. These later capabilities must not be presented as though they existed during the original experiment.
 
 ---
 
@@ -229,7 +240,7 @@ Screenshots should not replace written results. Screenshots support and verify t
 
 ## Current Evidence Status
 
-Current required screenshots:
+All eight required synchronization-experiment screenshots are present:
 
 - [x] Test A manual refresh mode — `screenshots/test-a-manual-refresh-mode.png`
 - [x] Test A after clicking Refresh activity — `screenshots/test-a-two-tab-manual-refresh-after-click.png`
@@ -240,21 +251,28 @@ Current required screenshots:
 - [x] Test D WebSocket Connecting state — `screenshots/test-d-websocket-connecting.png`
 - [x] Test D WebSocket Live after reconnect — `screenshots/test-d-websocket-live-after-reconnect.png`
 
+These files document synchronization behavior only. They are not evidence for later authentication, membership, activity-attribution, or access-control milestones.
+
 ---
 
 ## Notes
 
 The current screenshot evidence set covers Test A, Test B, Test C, and Test D from the original synchronization experiment.
 
-The evidence set intentionally preserves the experiment-time application behavior. Existing screenshots should not be renamed or presented as proof of the later authenticated ownership and private WebSocket implementation.
+The evidence set intentionally preserves experiment-time application behavior. Existing screenshots must not be renamed or presented as proof of later authentication, ownership, membership, actor-attribution, or participant-targeted delivery.
 
-If separate security evidence is added later, use clearly named files that distinguish it from the original synchronization experiment, for example:
+If separate post-experiment evidence is added, use clearly named files that distinguish it from the original synchronization experiment, for example:
 
 ```text
-security-two-account-board-isolation.png
-security-same-account-live-update.png
-security-cross-account-event-isolation.png
+security-three-account-isolation.png
+membership-add-board-list-sync.png
+membership-remove-access-revocation.png
+shared-member-realtime-column-update.png
+activity-actor-attribution.png
+session-expiration-cleanup.png
 ```
+
+Post-experiment evidence should document the authoritative owner, approved member, and unrelated account separately. It should also distinguish immediate backend access revocation from the known stale selected-board frontend issue.
 
 If additional synchronization screenshots are added, update this README checklist.
 

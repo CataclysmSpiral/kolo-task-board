@@ -18,7 +18,7 @@ import jakarta.persistence.Table;
  * BoardColumn represents a column inside a board.
  *
  * Example:
- * A board named "Saxion Portfolio Plan" may contain columns such as
+ * A board named "Engineering Workflow Plan" may contain columns such as
  * "To Do", "In Progress", and "Done".
  *
  * The class is named BoardColumn instead of Column to avoid confusion
