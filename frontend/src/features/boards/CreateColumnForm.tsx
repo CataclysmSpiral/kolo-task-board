@@ -64,33 +64,92 @@ export function CreateColumnForm({
   const isSubmitting = status.type === 'submitting'
 
   return (
-    <form className="create-column-form" onSubmit={handleSubmit}>
-      <div className="form-header">
-        <p className="eyebrow">Create workflow stage</p>
-        <h3>New column</h3>
-      </div>
+    <form
+      className="create-column-form"
+      onSubmit={handleSubmit}
+    >
+      <div className="create-column-layout">
+        <div
+          className="create-column-section-icon"
+          aria-hidden="true"
+        >
+          <svg fill="none" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M8 4v16M16 4v16" />
+          </svg>
+        </div>
 
-      <label className="form-field">
-        <span>Column name</span>
-        <input
-          maxLength={120}
-          name="name"
-          placeholder="Example: Review"
-          type="text"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+        <div
+          className="create-column-accent"
+          aria-hidden="true"
         />
-      </label>
 
-      {status.type === 'error' ? (
-        <p className="form-error" role="alert">
-          {status.message}
-        </p>
-      ) : null}
+        <div className="create-column-content">
+          <div className="form-header create-column-header">
+            <p className="eyebrow">Board workflow</p>
+            <h3>Add new column</h3>
+            <p className="create-column-description">
+              Create a new stage for your board workflow
+            </p>
+          </div>
 
-      <button className="submit-button" disabled={isSubmitting} type="submit">
-        {isSubmitting ? 'Creating column...' : 'Create column'}
-      </button>
+          <div className="create-column-control-row">
+            <div
+              className="create-column-field-icon"
+              aria-hidden="true"
+            >
+              <svg fill="none" viewBox="0 0 24 24">
+                <path d="M4 5h16M4 10h10M4 15h7" />
+                <path d="M16 14v7M12.5 17.5h7" />
+              </svg>
+            </div>
+
+            <label className="form-field create-column-name-field">
+              <span>Column name</span>
+              <input
+                disabled={isSubmitting}
+                maxLength={120}
+                name="name"
+                placeholder="e.g. Review"
+                type="text"
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value)
+
+                  if (status.type === 'error') {
+                    setStatus({ type: 'idle' })
+                  }
+                }}
+              />
+            </label>
+
+            <button
+              className="submit-button create-column-submit-button"
+              disabled={isSubmitting}
+              type="submit"
+            >
+              <svg
+                aria-hidden="true"
+                className="create-column-button-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+
+              {isSubmitting
+                ? 'Creating column...'
+                : 'Create column'}
+            </button>
+          </div>
+
+          {status.type === 'error' ? (
+            <p className="form-error" role="alert">
+              {status.message}
+            </p>
+          ) : null}
+        </div>
+      </div>
     </form>
   )
 }

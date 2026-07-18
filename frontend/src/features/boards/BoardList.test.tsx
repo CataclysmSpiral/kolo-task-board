@@ -62,9 +62,163 @@ const board: Board = {
   updatedAt: '2026-07-16T00:00:00Z',
 }
 
+const sharedBoard: Board = {
+  id: 21,
+  ownerId: 99,
+  ownerDisplayName: 'Shared Board Owner',
+  name: 'Shared Delivery Board',
+  description: null,
+  createdAt: '2026-07-17T00:00:00Z',
+  updatedAt: '2026-07-18T00:00:00Z',
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   mockedGetBoards.mockResolvedValue([board])
+})
+
+describe('BoardList presentation', () => {
+  it('renders the product-focused Boards heading', async () => {
+    render(<BoardList currentUser={currentUser} />)
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Boards',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Create and manage your collaborative workspaces',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Live backend data'),
+    ).not.toBeInTheDocument()
+
+    expect(
+      await screen.findByText(board.name),
+    ).toBeInTheDocument()
+  })
+
+  it('renders the modern empty-board state', async () => {
+    mockedGetBoards.mockResolvedValue([])
+
+    render(<BoardList currentUser={currentUser} />)
+
+    expect(
+      await screen.findByText('No boards yet'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Create your first board using the setup form above',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/backend API/i),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('BoardList card presentation', () => {
+  it('renders an owned board with semantic access and owner actions', async () => {
+    render(<BoardList currentUser={currentUser} />)
+
+    const boardHeading = await screen.findByRole('heading', {
+      name: board.name,
+    })
+    const boardCard = boardHeading.closest('article')
+
+    expect(boardCard).not.toBeNull()
+    expect(boardCard).toHaveClass(
+      'board-card',
+      'owned-board',
+    )
+    expect(boardCard).not.toHaveClass('shared-board')
+
+    expect(
+      screen.getByText('Owned'),
+    ).toHaveClass('board-access-badge', 'owned')
+    expect(
+      screen.getByText(currentUser.displayName),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('You own this board'),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('button', {
+        name: `Edit board ${board.name}`,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: `Delete board ${board.name}`,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'View board details',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('renders a shared board without owner administration actions', async () => {
+    mockedGetBoards.mockResolvedValue([sharedBoard])
+
+    render(<BoardList currentUser={currentUser} />)
+
+    const boardHeading = await screen.findByRole('heading', {
+      name: sharedBoard.name,
+    })
+    const boardCard = boardHeading.closest('article')
+
+    expect(boardCard).not.toBeNull()
+    expect(boardCard).toHaveClass(
+      'board-card',
+      'shared-board',
+    )
+    expect(boardCard).not.toHaveClass('owned-board')
+
+    expect(
+      screen.getByText('Shared'),
+    ).toHaveClass('board-access-badge', 'shared')
+    expect(
+      screen.getByText('Shared Board Owner'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Shared with you'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('No description provided'),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('button', {
+        name: `Edit board ${sharedBoard.name}`,
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', {
+        name: `Delete board ${sharedBoard.name}`,
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('selects a board through the full-width details action', async () => {
+    const user = userEvent.setup()
+
+    render(<BoardList currentUser={currentUser} />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View board details',
+      }),
+    )
+
+    expect(
+      screen.getByText('Selected board details'),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('BoardList board editing', () => {
@@ -81,7 +235,7 @@ describe('BoardList board editing', () => {
 
     await user.click(
       await screen.findByRole('button', {
-        name: 'Edit',
+        name: `Edit board ${board.name}`,
       }),
     )
 
@@ -116,7 +270,7 @@ describe('BoardList board editing', () => {
 
     await user.click(
       await screen.findByRole('button', {
-        name: 'Edit',
+        name: `Edit board ${board.name}`,
       }),
     )
 
@@ -190,7 +344,7 @@ describe('BoardList board editing', () => {
 
     await user.click(
       await screen.findByRole('button', {
-        name: 'Edit',
+        name: `Edit board ${board.name}`,
       }),
     )
 

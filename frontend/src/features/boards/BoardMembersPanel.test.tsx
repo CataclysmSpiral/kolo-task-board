@@ -62,6 +62,58 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('BoardMembersPanel presentation', () => {
+  it('renders the modern collaborator copy and invite controls', async () => {
+    render(<BoardMembersPanel boardId={1} />)
+
+    expect(
+      screen.getByText('Board members'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Collaborators',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Invite registered teammates to collaborate on this board',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByPlaceholderText(
+        'Enter a registered email address',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Invite member',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      await screen.findByText(
+        'No additional members have access to this board',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('derives two-character initials from a single member name', async () => {
+    mockedGetBoardMembers.mockResolvedValue([
+      {
+        ...existingMember,
+        displayName: 'Mali',
+      },
+    ])
+
+    render(<BoardMembersPanel boardId={1} />)
+
+    expect(
+      await screen.findByText('Mali'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('MA')).toBeInTheDocument()
+  })
+})
+
 describe('BoardMembersPanel feedback lifecycle', () => {
   it('retains a failed email and clears the error when edited', async () => {
     const user = userEvent.setup()
@@ -77,17 +129,17 @@ describe('BoardMembersPanel feedback lifecycle', () => {
     render(<BoardMembersPanel boardId={1} />)
 
     await screen.findByText(
-      'No additional members have access to this board.',
+      'No additional members have access to this board',
     )
 
     const emailInput = screen.getByLabelText(
-      'Registered account email',
+      'Invite by email',
     )
 
     await user.type(emailInput, failedEmail)
     await user.click(
       screen.getByRole('button', {
-        name: 'Add member',
+        name: 'Invite member',
       }),
     )
 
@@ -121,17 +173,17 @@ describe('BoardMembersPanel feedback lifecycle', () => {
     render(<BoardMembersPanel boardId={1} />)
 
     await screen.findByText(
-      'No additional members have access to this board.',
+      'No additional members have access to this board',
     )
 
     const emailInput = screen.getByLabelText(
-      'Registered account email',
+      'Invite by email',
     )
 
     await user.type(emailInput, ' added@example.com ')
     await user.click(
       screen.getByRole('button', {
-        name: 'Add member',
+        name: 'Invite member',
       }),
     )
 
@@ -177,10 +229,14 @@ describe('BoardMembersPanel feedback lifecycle', () => {
     expect(
       await screen.findByText('Existing Member'),
     ).toBeInTheDocument()
+    expect(screen.getByText('EM')).toBeInTheDocument()
+    expect(screen.getByText('existing@example.com')).toBeInTheDocument()
+    expect(screen.getByText(/^Joined /)).toBeInTheDocument()
+    expect(screen.queryByText(/online/i)).not.toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Remove',
+        name: 'Remove access',
       }),
     )
 
@@ -214,10 +270,14 @@ describe('BoardMembersPanel feedback lifecycle', () => {
     expect(
       await screen.findByText('Existing Member'),
     ).toBeInTheDocument()
+    expect(screen.getByText('EM')).toBeInTheDocument()
+    expect(screen.getByText('existing@example.com')).toBeInTheDocument()
+    expect(screen.getByText(/^Joined /)).toBeInTheDocument()
+    expect(screen.queryByText(/online/i)).not.toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Remove',
+        name: 'Remove access',
       }),
     )
 
@@ -250,12 +310,12 @@ describe('BoardMembersPanel feedback lifecycle', () => {
     render(<BoardMembersPanel boardId={1} />)
 
     await screen.findByText(
-      'No additional members have access to this board.',
+      'No additional members have access to this board',
     )
 
     fireEvent.submit(
       screen.getByRole('button', {
-        name: 'Add member',
+        name: 'Invite member',
       }).closest('form')!,
     )
 

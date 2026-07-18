@@ -317,33 +317,57 @@ export function BoardDetail({
 
   return (
     <section className="board-detail-section" aria-label="Selected board details">
-      <div className="section-heading">
-        <p className="eyebrow">Selected board</p>
-        <div className="board-detail-title">
-          <h2>{board.name}</h2>
-          <span
-            className={
-              isOwner
-                ? 'board-access-badge owned'
-                : 'board-access-badge shared'
-            }
-          >
-            {isOwner ? 'Owned' : 'Shared'}
-          </span>
-        </div>
-        <p className="board-access-summary">
-          {isOwner
-            ? 'You own this board.'
-            : `Shared with you by ${board.ownerDisplayName}.`}
-        </p>
+      <div className="section-heading selected-board-heading">
+        <div className="selected-board-accent" aria-hidden="true" />
 
-        {board.description ? (
-          <p className="board-detail-description">{board.description}</p>
-        ) : (
-          <p className="board-detail-description muted-text">
-            No description provided for this board.
-          </p>
-        )}
+        <div className="selected-board-copy">
+          <p className="eyebrow">Selected board</p>
+
+          <div className="board-detail-title">
+            <h2>{board.name}</h2>
+
+            <span
+              className={
+                isOwner
+                  ? 'board-access-badge owned'
+                  : 'board-access-badge shared'
+              }
+            >
+              <svg
+                aria-hidden="true"
+                className="board-access-badge-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                {isOwner ? (
+                  <path d="m12 4 8 8-8 8-8-8 8-8Zm0 5-3 3 3 3 3-3-3-3Z" />
+                ) : (
+                  <>
+                    <path d="M9 15 15 9" />
+                    <path d="m8 12-2 2a3 3 0 0 0 4 4l2-2" />
+                    <path d="m16 12 2-2a3 3 0 0 0-4-4l-2 2" />
+                  </>
+                )}
+              </svg>
+
+              {isOwner ? 'Owned' : 'Shared'}
+            </span>
+          </div>
+
+          {!isOwner ? (
+            <p className="board-access-summary">
+              Shared by {board.ownerDisplayName}
+            </p>
+          ) : null}
+
+          {board.description ? (
+            <p className="board-detail-description">{board.description}</p>
+          ) : (
+            <p className="board-detail-description muted-text">
+              No description provided for this board
+            </p>
+          )}
+        </div>
       </div>
 
       {isOwner ? (

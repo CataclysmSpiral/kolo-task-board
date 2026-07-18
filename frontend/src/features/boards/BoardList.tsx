@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { deleteBoard, getBoards, updateBoard } from '../../api/boards'
 import { subscribeToGlobalActivity } from '../../api/realtimeActivity'
+import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateBoardForm } from './CreateBoardForm'
@@ -298,12 +299,14 @@ export function BoardList({
   if (state.status === 'loading') {
     return (
       <section className="board-section" aria-label="Boards">
-        <div className="section-heading">
-          <p className="eyebrow">Live backend data</p>
+        <div className="section-heading boards-heading">
           <h2>Boards</h2>
+          <p className="boards-heading-description">
+            Create and manage your collaborative workspaces
+          </p>
         </div>
 
-        <p className="state-message">Loading boards from the backend...</p>
+        <p className="state-message">Loading your boards</p>
       </section>
     )
   }
@@ -311,13 +314,15 @@ export function BoardList({
   if (state.status === 'error') {
     return (
       <section className="board-section" aria-label="Boards">
-        <div className="section-heading">
-          <p className="eyebrow">Live backend data</p>
+        <div className="section-heading boards-heading">
           <h2>Boards</h2>
+          <p className="boards-heading-description">
+            Create and manage your collaborative workspaces
+          </p>
         </div>
 
         <div className="state-message error-message" role="alert">
-          <strong>Could not load boards.</strong>
+          <strong>Could not load boards</strong>
           <span>{state.message}</span>
         </div>
       </section>
@@ -326,9 +331,11 @@ export function BoardList({
 
   return (
     <section className="board-section" aria-label="Boards">
-      <div className="section-heading">
-        <p className="eyebrow">Live backend data</p>
+      <div className="section-heading boards-heading">
         <h2>Boards</h2>
+        <p className="boards-heading-description">
+          Create and manage your collaborative workspaces
+        </p>
       </div>
 
       <CreateBoardForm onBoardCreated={handleBoardCreated} />
@@ -336,9 +343,10 @@ export function BoardList({
       <OperationFeedbackMessage feedback={boardFeedback} />
 
       {state.boards.length === 0 ? (
-        <p className="state-message">
-          No boards exist yet. Create one from the backend API to see it here.
-        </p>
+        <div className="state-message boards-empty-state">
+          <strong>No boards yet</strong>
+          <span>Create your first board using the setup form above</span>
+        </div>
       ) : (
         <div className="board-grid">
           {state.boards.map((board) => {
@@ -350,11 +358,15 @@ export function BoardList({
 
             return (
               <article
-                className={
+                className={[
+                  'board-card',
+                  isOwner ? 'owned-board' : 'shared-board',
                   selectedBoard?.id === board.id
-                    ? 'board-card selected'
-                    : 'board-card'
-                }
+                    ? 'selected'
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 key={board.id}
               >
                 {isEditing ? (
@@ -428,6 +440,7 @@ export function BoardList({
                     <div className="board-card-header">
                       <div className="board-card-title">
                         <h3>{board.name}</h3>
+
                         <span
                           className={
                             isOwner
@@ -435,60 +448,138 @@ export function BoardList({
                               : 'board-access-badge shared'
                           }
                         >
+                          <svg
+                            aria-hidden="true"
+                            className="board-access-badge-icon"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            {isOwner ? (
+                              <path d="m12 4 8 8-8 8-8-8 8-8Zm0 5-3 3 3 3 3-3-3-3Z" />
+                            ) : (
+                              <>
+                                <path d="M9 15 15 9" />
+                                <path d="m8 12-2 2a3 3 0 0 0 4 4l2-2" />
+                                <path d="m16 12 2-2a3 3 0 0 0-4-4l-2 2" />
+                              </>
+                            )}
+                          </svg>
+
                           {isOwner ? 'Owned' : 'Shared'}
                         </span>
                       </div>
 
                       {isOwner ? (
-                        <div className="board-card-actions">
-                          <button
-                            className="ghost-button small-button"
+                        <div
+                          className="board-card-actions"
+                          aria-label={`Actions for board ${board.name}`}
+                        >
+                          <IconActionButton
                             disabled={isBoardBusy}
-                            type="button"
+                            label={`Edit board ${board.name}`}
+                            variant="edit"
                             onClick={() => beginEditingBoard(board)}
-                          >
-                            Edit
-                          </button>
+                          />
 
-                          <button
-                            className="danger-button small-button"
+                          <IconActionButton
                             disabled={isBoardBusy}
-                            type="button"
-                            onClick={() => void handleDeleteBoard(board)}
-                          >
-                            {deletingBoardId === board.id
-                              ? 'Deleting...'
-                              : 'Delete'}
-                          </button>
+                            label={
+                              deletingBoardId === board.id
+                                ? `Deleting board ${board.name}`
+                                : `Delete board ${board.name}`
+                            }
+                            variant="delete"
+                            onClick={() =>
+                              void handleDeleteBoard(board)
+                            }
+                          />
                         </div>
                       ) : null}
                     </div>
 
                     {board.description ? (
-                      <p>{board.description}</p>
+                      <p className="board-card-description">
+                        {board.description}
+                      </p>
                     ) : (
-                      <p className="muted-text">No description provided.</p>
+                      <p className="board-card-description muted-text">
+                        No description provided
+                      </p>
                     )}
 
                     <dl className="board-metadata">
                       <div>
-                        <dt>Owner</dt>
+                        <dt>
+                          <svg
+                            aria-hidden="true"
+                            className="board-metadata-icon"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle cx="12" cy="7" r="4" />
+                            <path d="M4 21a8 8 0 0 1 16 0" />
+                          </svg>
+                          Owner
+                        </dt>
                         <dd>{board.ownerDisplayName}</dd>
                       </div>
+
                       <div>
-                        <dt>Access</dt>
+                        <dt className="access">
+                          <svg
+                            aria-hidden="true"
+                            className="board-metadata-icon"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                          </svg>
+                          Access
+                        </dt>
                         <dd>
                           {isOwner
                             ? 'You own this board'
                             : 'Shared with you'}
                         </dd>
                       </div>
+
                       <div>
-                        <dt>Created</dt>
+                        <dt className="created">
+                          <svg
+                            aria-hidden="true"
+                            className="board-metadata-icon"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <rect
+                              x="3"
+                              y="5"
+                              width="18"
+                              height="16"
+                              rx="2"
+                            />
+                            <path d="M16 3v4M8 3v4M3 10h18" />
+                          </svg>
+                          Created
+                        </dt>
                         <dd>{formatDateTime(board.createdAt)}</dd>
                       </div>
+
                       <div>
-                        <dt>Updated</dt>
+                        <dt className="updated">
+                          <svg
+                            aria-hidden="true"
+                            className="board-metadata-icon"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" />
+                          </svg>
+                          Updated
+                        </dt>
                         <dd>{formatDateTime(board.updatedAt)}</dd>
                       </div>
                     </dl>
@@ -498,7 +589,16 @@ export function BoardList({
                       type="button"
                       onClick={() => setSelectedBoard(board)}
                     >
-                      View board details
+                      <span>View board details</span>
+
+                      <svg
+                        aria-hidden="true"
+                        className="select-board-button-icon"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                      </svg>
                     </button>
                   </>
                 )}

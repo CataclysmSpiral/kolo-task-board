@@ -25,6 +25,26 @@ function formatDateTime(value: string): string {
   }).format(new Date(value))
 }
 
+function getMemberInitials(displayName: string): string | null {
+  const nameParts = displayName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+
+  if (nameParts.length === 0) {
+    return null
+  }
+
+  if (nameParts.length === 1) {
+    return nameParts[0].slice(0, 2).toUpperCase()
+  }
+
+  return (
+    nameParts[0].charAt(0) +
+    nameParts[nameParts.length - 1].charAt(0)
+  ).toUpperCase()
+}
+
 /**
  * Displays the additional registered collaborators of an owned board.
  *
@@ -191,98 +211,189 @@ export function BoardMembersPanel({
       className="board-members-panel"
       aria-label="Board membership management"
     >
-      <div className="section-heading">
-        <p className="eyebrow">Owner controls</p>
-        <h3>Board members</h3>
-        <p className="board-members-description">
-          Manage the registered accounts that can collaborate on this board.
-        </p>
-      </div>
-
-      <form
-        className="board-member-form"
-        onSubmit={(event) => void handleAddMember(event)}
-      >
-        <label className="form-field">
-          <span>Registered account email</span>
-          <input
-            disabled={isAddingMember}
-            maxLength={254}
-            placeholder="member@example.com"
-            type="email"
-            value={memberEmail}
-            onChange={(event) => {
-              setMemberEmail(event.target.value)
-
-              if (memberFeedback?.type === 'error') {
-                clearMemberFeedback()
-              }
-            }}
-          />
-        </label>
-
-        <OperationFeedbackMessage feedback={memberFeedback} />
-
-        <button
-          className="submit-button"
-          disabled={isAddingMember}
-          type="submit"
+      <div className="board-members-layout">
+        <div
+          className="board-members-section-icon"
+          aria-hidden="true"
         >
-          {isAddingMember ? 'Adding member...' : 'Add member'}
-        </button>
-      </form>
-
-      {state.status === 'loading' ? (
-        <p className="state-message">Loading board members...</p>
-      ) : null}
-
-      {state.status === 'error' ? (
-        <div className="state-message error-message" role="alert">
-          <strong>Could not load board members.</strong>
-          <span>{state.message}</span>
+          <svg fill="none" viewBox="0 0 24 24">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
         </div>
-      ) : null}
 
-      {state.status === 'success' && state.members.length === 0 ? (
-        <p className="state-message">
-          No additional members have access to this board.
-        </p>
-      ) : null}
+        <div
+          className="board-members-accent"
+          aria-hidden="true"
+        />
 
-      {state.status === 'success' && state.members.length > 0 ? (
-        <ul className="board-member-list">
-          {state.members.map((member) => (
-            <li
-              className="board-member-item"
-              key={member.membershipId}
+        <div className="board-members-content">
+          <div className="section-heading board-members-heading">
+            <p className="eyebrow">Board members</p>
+            <h3>Collaborators</h3>
+            <p className="board-members-description">
+              Invite registered teammates to collaborate on this board
+            </p>
+          </div>
+
+          <form
+            className="board-member-form"
+            onSubmit={(event) => void handleAddMember(event)}
+          >
+            <div
+              className="board-member-form-icon"
+              aria-hidden="true"
             >
-              <div className="board-member-identity">
-                <strong>{member.displayName}</strong>
-                <span>{member.email}</span>
-                <time dateTime={member.createdAt}>
-                  Added {formatDateTime(member.createdAt)}
-                </time>
-              </div>
+              <svg fill="none" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+            </div>
 
-              <button
-                className="danger-button small-button"
-                disabled={
-                  removingUserAccountId ===
-                  member.userAccountId
-                }
-                type="button"
-                onClick={() =>
-                  void handleRemoveMember(member)
-                }
+            <label className="form-field board-member-email-field">
+              <span>Invite by email</span>
+              <input
+                disabled={isAddingMember}
+                maxLength={254}
+                placeholder="Enter a registered email address"
+                type="email"
+                value={memberEmail}
+                onChange={(event) => {
+                  setMemberEmail(event.target.value)
+
+                  if (memberFeedback?.type === 'error') {
+                    clearMemberFeedback()
+                  }
+                }}
+              />
+            </label>
+
+            <button
+              className="submit-button board-member-invite-button"
+              disabled={isAddingMember}
+              type="submit"
+            >
+              <svg
+                aria-hidden="true"
+                className="board-member-button-icon"
+                fill="none"
+                viewBox="0 0 24 24"
               >
-                {removingUserAccountId === member.userAccountId
-                  ? 'Removing...'
-                  : 'Remove'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+                <path d="M15 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8" cy="7" r="4" />
+                <path d="M19 8v6M16 11h6" />
+              </svg>
+
+              {isAddingMember
+                ? 'Inviting member...'
+                : 'Invite member'}
+            </button>
+
+            <OperationFeedbackMessage feedback={memberFeedback} />
+          </form>
+
+          {state.status === 'loading' ? (
+            <p className="state-message">Loading board members...</p>
+          ) : null}
+
+          {state.status === 'error' ? (
+            <div className="state-message error-message" role="alert">
+              <strong>Could not load board members</strong>
+              <span>{state.message}</span>
+            </div>
+          ) : null}
+
+          {state.status === 'success' && state.members.length === 0 ? (
+            <p className="state-message">
+              No additional members have access to this board
+            </p>
+          ) : null}
+
+          {state.status === 'success' && state.members.length > 0 ? (
+            <ul className="board-member-list">
+              {state.members.map((member) => {
+                const memberInitials =
+                  getMemberInitials(member.displayName)
+
+                return (
+                  <li
+                    className="board-member-item"
+                    key={member.membershipId}
+                  >
+                    <div
+                      className="board-member-avatar"
+                      aria-hidden="true"
+                    >
+                      {memberInitials ? (
+                        <span>{memberInitials}</span>
+                      ) : (
+                        <svg fill="none" viewBox="0 0 24 24">
+                          <path d="M20 21a8 8 0 0 0-16 0" />
+                          <circle cx="12" cy="7" r="4" />
+                        </svg>
+                      )}
+                    </div>
+
+                    <div className="board-member-identity">
+                      <strong>{member.displayName}</strong>
+                      <span>{member.email}</span>
+
+                      <time dateTime={member.createdAt}>
+                        <svg
+                          aria-hidden="true"
+                          className="board-member-date-icon"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                        >
+                          <rect
+                            x="3"
+                            y="5"
+                            width="18"
+                            height="16"
+                            rx="2"
+                          />
+                          <path d="M16 3v4M8 3v4M3 10h18" />
+                        </svg>
+
+                        Joined {formatDateTime(member.createdAt)}
+                      </time>
+                    </div>
+
+                    <button
+                      className="danger-button board-member-remove-button"
+                      disabled={
+                        removingUserAccountId ===
+                        member.userAccountId
+                      }
+                      type="button"
+                      onClick={() =>
+                        void handleRemoveMember(member)
+                      }
+                    >
+                      <svg
+                        aria-hidden="true"
+                        className="board-member-button-icon"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M14 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="7.5" cy="7" r="4" />
+                        <path d="m17 11 5 5M22 11l-5 5" />
+                      </svg>
+
+                      {removingUserAccountId === member.userAccountId
+                        ? 'Removing access...'
+                        : 'Remove access'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+        </div>
+      </div>
     </section>
   )
 }

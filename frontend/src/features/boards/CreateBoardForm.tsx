@@ -69,45 +69,125 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
   const isSubmitting = status.type === 'submitting'
 
   return (
-    <form className="create-board-form" onSubmit={handleSubmit}>
-      <div className="form-header">
-        <p className="eyebrow">Create from browser</p>
-        <h3>New board</h3>
+    <form
+      className="create-board-form"
+      onSubmit={handleSubmit}
+    >
+      <div className="create-board-layout">
+        <div
+          className="create-board-section-icon"
+          aria-hidden="true"
+        >
+          <svg fill="none" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16M15 4v16" />
+          </svg>
+        </div>
+
+        <div
+          className="create-board-accent"
+          aria-hidden="true"
+        />
+
+        <div className="create-board-content">
+          <div className="form-header create-board-header">
+            <p className="eyebrow">Board setup</p>
+            <h3>Create new board</h3>
+            <p className="create-board-description">
+              Start a workspace for a project, team, or workflow
+            </p>
+          </div>
+
+          <div className="create-board-fields">
+            <div className="create-board-field-group">
+              <div
+                className="create-board-field-icon"
+                aria-hidden="true"
+              >
+                <svg fill="none" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M8 8h8M8 12h5M8 16h7" />
+                </svg>
+              </div>
+
+              <label className="form-field create-board-name-field">
+                <span>Board name</span>
+                <input
+                  disabled={isSubmitting}
+                  maxLength={120}
+                  name="name"
+                  placeholder="e.g. Product roadmap"
+                  type="text"
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value)
+
+                    if (status.type === 'error') {
+                      setStatus({ type: 'idle' })
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="create-board-field-group description">
+              <div
+                className="create-board-field-icon"
+                aria-hidden="true"
+              >
+                <svg fill="none" viewBox="0 0 24 24">
+                  <path d="M6 3h9l4 4v14H6V3Z" />
+                  <path d="M14 3v5h5M9 12h7M9 16h7" />
+                </svg>
+              </div>
+
+              <label className="form-field create-board-description-field">
+                <span>Description</span>
+                <textarea
+                  disabled={isSubmitting}
+                  maxLength={500}
+                  name="description"
+                  placeholder="Optional details about this board"
+                  rows={3}
+                  value={description}
+                  onChange={(event) => {
+                    setDescription(event.target.value)
+
+                    if (status.type === 'error') {
+                      setStatus({ type: 'idle' })
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
+          {status.type === 'error' ? (
+            <p className="form-error" role="alert">
+              {status.message}
+            </p>
+          ) : null}
+
+          <button
+            className="submit-button create-board-submit-button"
+            disabled={isSubmitting}
+            type="submit"
+          >
+            <svg
+              aria-hidden="true"
+              className="create-board-button-icon"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+
+            {isSubmitting
+              ? 'Creating board...'
+              : 'Create board'}
+          </button>
+        </div>
       </div>
-
-      <label className="form-field">
-        <span>Board name</span>
-        <input
-          maxLength={120}
-          name="name"
-          placeholder="Example: Frontend Integration Board"
-          type="text"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-
-      <label className="form-field">
-        <span>Description</span>
-        <textarea
-          maxLength={500}
-          name="description"
-          placeholder="Optional short description for this board"
-          rows={4}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
-      </label>
-
-      {status.type === 'error' ? (
-        <p className="form-error" role="alert">
-          {status.message}
-        </p>
-      ) : null}
-
-      <button className="submit-button" disabled={isSubmitting} type="submit">
-        {isSubmitting ? 'Creating board...' : 'Create board'}
-      </button>
     </form>
   )
 }
