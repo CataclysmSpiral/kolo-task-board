@@ -152,6 +152,22 @@ describe('getActivityPresentation', () => {
       expectedVariant: 'move',
     },
     {
+      eventType: 'TASK_MOVED',
+      backendMessage:
+        'Task "Write tests" was moved from position 3 to position 1 in column "Review".',
+      expectedMessage:
+        'Sai moved the task “Write tests” from position 3 to position 1 in the column “Review”',
+      expectedVariant: 'move',
+    },
+    {
+      eventType: 'TASK_MOVED',
+      backendMessage:
+        'Task "Write tests" was moved from column "To Do" at position 3 to column "Review" at position 2.',
+      expectedMessage:
+        'Sai moved the task “Write tests” from position 3 in the column “To Do” to position 2 in “Review”',
+      expectedVariant: 'move',
+    },
+    {
       eventType: 'TASK_DELETED',
       backendMessage:
         'Task "Write tests" was deleted from column "Review".',

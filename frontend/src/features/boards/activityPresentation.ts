@@ -257,6 +257,38 @@ export function getActivityPresentation(
     }
   }
 
+  const taskReordered = message.match(
+    new RegExp(
+      `^Task ${QUOTED_VALUE} was moved from position (\\d+) to position (\\d+) in column ${QUOTED_VALUE}\\.$`,
+    ),
+  )
+
+  if (event.eventType === 'TASK_MOVED' && taskReordered) {
+    return {
+      message: withActor(
+        actor,
+        `moved the task “${taskReordered[1]}” from position ${formatPosition(taskReordered[2])} to position ${formatPosition(taskReordered[3])} in the column “${taskReordered[4]}”`,
+      ),
+      variant: 'move',
+    }
+  }
+
+  const taskMovedWithPositions = message.match(
+    new RegExp(
+      `^Task ${QUOTED_VALUE} was moved from column ${QUOTED_VALUE} at position (\\d+) to column ${QUOTED_VALUE} at position (\\d+)\\.$`,
+    ),
+  )
+
+  if (event.eventType === 'TASK_MOVED' && taskMovedWithPositions) {
+    return {
+      message: withActor(
+        actor,
+        `moved the task “${taskMovedWithPositions[1]}” from position ${formatPosition(taskMovedWithPositions[3])} in the column “${taskMovedWithPositions[2]}” to position ${formatPosition(taskMovedWithPositions[5])} in “${taskMovedWithPositions[4]}”`,
+      ),
+      variant: 'move',
+    }
+  }
+
   const taskMoved = message.match(
     new RegExp(
       `^Task ${QUOTED_VALUE} was moved from column ${QUOTED_VALUE} to column ${QUOTED_VALUE}\\.$`,

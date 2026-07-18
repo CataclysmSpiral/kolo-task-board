@@ -49,6 +49,41 @@ describe('IconActionButton', () => {
     expect(handleClick).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    {
+      label: 'Move task Build task form up',
+      variant: 'move-up',
+    },
+    {
+      label: 'Move task Build task form down',
+      variant: 'move-down',
+    },
+  ] as const)(
+    'renders the accessible $variant ordering action',
+    ({ label, variant }) => {
+      render(
+        <IconActionButton
+          label={label}
+          variant={variant}
+          onClick={() => undefined}
+        />,
+      )
+
+      const button = screen.getByRole('button', {
+        name: label,
+      })
+
+      expect(button).toHaveClass(
+        'icon-action-button',
+        variant,
+      )
+      expect(button).toHaveAttribute('title', label)
+      expect(
+        button.querySelector('svg'),
+      ).toHaveAttribute('aria-hidden', 'true')
+    },
+  )
+
   it('prevents interaction while disabled', () => {
     const handleClick = vi.fn()
 

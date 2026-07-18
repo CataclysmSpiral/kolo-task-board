@@ -76,6 +76,33 @@ const allColumns = [
   inProgressColumn,
 ]
 
+const firstReorderTask: Task = {
+  ...task,
+  id: 100,
+  title: 'First reorder task',
+  position: 0,
+}
+
+const middleReorderTask: Task = {
+  ...task,
+  id: 101,
+  title: 'Middle reorder task',
+  position: 1,
+}
+
+const lastReorderTask: Task = {
+  ...task,
+  id: 102,
+  title: 'Last reorder task',
+  position: 2,
+}
+
+const reorderTasks = [
+  firstReorderTask,
+  middleReorderTask,
+  lastReorderTask,
+]
+
 beforeEach(() => {
   vi.resetAllMocks()
   mockedMoveTask.mockResolvedValue({
@@ -226,6 +253,164 @@ describe('ColumnTasks movement routing', () => {
   })
 })
 
+
+describe('ColumnTasks same-column ordering controls', () => {
+  it('disables movement beyond the first and last task boundaries', async () => {
+    mockedGetColumnTasks.mockResolvedValue(reorderTasks)
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    expect(
+      await screen.findByText(firstReorderTask.title),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('button', {
+        name: `Move task ${firstReorderTask.title} up`,
+      }),
+    ).toBeDisabled()
+
+    expect(
+      screen.getByRole('button', {
+        name: `Move task ${firstReorderTask.title} down`,
+      }),
+    ).toBeEnabled()
+
+    expect(
+      screen.getByRole('button', {
+        name: `Move task ${lastReorderTask.title} up`,
+      }),
+    ).toBeEnabled()
+
+    expect(
+      screen.getByRole('button', {
+        name: `Move task ${lastReorderTask.title} down`,
+      }),
+    ).toBeDisabled()
+
+    expect(mockedMoveTask).not.toHaveBeenCalled()
+  })
+
+  it('moves a task upward inside its current column', async () => {
+    const user = userEvent.setup()
+    const onTaskMoved = vi.fn()
+
+    mockedGetColumnTasks.mockResolvedValue(reorderTasks)
+    mockedMoveTask.mockResolvedValue({
+      ...middleReorderTask,
+      position: 0,
+    })
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={onTaskMoved}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Move task ${middleReorderTask.title} up`,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mockedMoveTask).toHaveBeenCalledWith(
+        middleReorderTask.id,
+        {
+          targetColumnId: toDoColumn.id,
+          newPosition: 0,
+        },
+      )
+    })
+
+    expect(onTaskMoved).toHaveBeenCalledOnce()
+    expect(onTaskMoved).toHaveBeenCalledWith()
+  })
+
+  it('moves a task downward inside its current column', async () => {
+    const user = userEvent.setup()
+    const onTaskMoved = vi.fn()
+
+    mockedGetColumnTasks.mockResolvedValue(reorderTasks)
+    mockedMoveTask.mockResolvedValue({
+      ...middleReorderTask,
+      position: 2,
+    })
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={onTaskMoved}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Move task ${middleReorderTask.title} down`,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mockedMoveTask).toHaveBeenCalledWith(
+        middleReorderTask.id,
+        {
+          targetColumnId: toDoColumn.id,
+          newPosition: 2,
+        },
+      )
+    })
+
+    expect(onTaskMoved).toHaveBeenCalledOnce()
+    expect(onTaskMoved).toHaveBeenCalledWith()
+  })
+
+  it('keeps same-column movement failures inline without reporting success', async () => {
+    const user = userEvent.setup()
+    const onTaskMoved = vi.fn()
+
+    mockedGetColumnTasks.mockResolvedValue(reorderTasks)
+    mockedMoveTask.mockRejectedValue(
+      new Error('Unable to reorder the task.'),
+    )
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={onTaskMoved}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Move task ${middleReorderTask.title} up`,
+      }),
+    )
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent('Unable to reorder the task.')
+
+    expect(onTaskMoved).not.toHaveBeenCalled()
+  })
+})
 
 describe('ColumnTasks task editing', () => {
   it('blocks an unchanged task save without success or activity', async () => {

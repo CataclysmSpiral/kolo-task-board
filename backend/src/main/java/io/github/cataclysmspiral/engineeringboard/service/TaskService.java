@@ -1,5 +1,6 @@
 package io.github.cataclysmspiral.engineeringboard.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -205,22 +206,120 @@ public class TaskService {
             return Optional.empty();
         }
 
-        task.setColumn(targetColumn);
-        task.setPosition(newPosition);
+        if (originalColumn.getId().equals(targetColumn.getId())) {
+            List<Task> orderedTasks =
+                    new ArrayList<>(
+                            taskRepository.findByColumnIdOrderByPositionAsc(
+                                    originalColumn.getId()
+                            )
+                    );
 
-        Task movedTask = taskRepository.save(task);
+            int originalPosition = task.getPosition();
+            int targetPosition = Math.min(
+                    newPosition,
+                    Math.max(orderedTasks.size() - 1, 0)
+            );
+
+            if (originalPosition == targetPosition) {
+                return Optional.of(task);
+            }
+
+            orderedTasks.removeIf(
+                    currentTask ->
+                            currentTask.getId().equals(task.getId())
+            );
+            orderedTasks.add(targetPosition, task);
+
+            normalizePositions(orderedTasks);
+
+            taskRepository.saveAll(orderedTasks);
+
+            activityEventService.recordEvent(
+                    "TASK_MOVED",
+                    "Task \"" + task.getTitle()
+                            + "\" was moved from position "
+                            + (originalPosition + 1)
+                            + " to position "
+                            + (targetPosition + 1)
+                            + " in column \""
+                            + originalColumn.getName()
+                            + "\".",
+                    originalColumn.getBoard().getId(),
+                    originalColumn.getId(),
+                    task.getId()
+            );
+
+            return Optional.of(task);
+        }
+
+        int originalPosition = task.getPosition();
+
+        List<Task> sourceTasks =
+                new ArrayList<>(
+                        taskRepository.findByColumnIdOrderByPositionAsc(
+                                originalColumn.getId()
+                        )
+                );
+        List<Task> targetTasks =
+                new ArrayList<>(
+                        taskRepository.findByColumnIdOrderByPositionAsc(
+                                targetColumn.getId()
+                        )
+                );
+
+        sourceTasks.removeIf(
+                currentTask ->
+                        currentTask.getId().equals(task.getId())
+        );
+        normalizePositions(sourceTasks);
+
+        int targetPosition = Math.min(
+                newPosition,
+                targetTasks.size()
+        );
+
+        task.setColumn(targetColumn);
+        targetTasks.add(targetPosition, task);
+        normalizePositions(targetTasks);
+
+        List<Task> affectedTasks = new ArrayList<>(
+                sourceTasks.size() + targetTasks.size()
+        );
+        affectedTasks.addAll(sourceTasks);
+        affectedTasks.addAll(targetTasks);
+
+        taskRepository.saveAll(affectedTasks);
 
         activityEventService.recordEvent(
                 "TASK_MOVED",
-                "Task \"" + movedTask.getTitle() + "\" was moved from column \""
-                        + originalColumn.getName() + "\" to column \""
-                        + targetColumn.getName() + "\".",
+                "Task \"" + task.getTitle()
+                        + "\" was moved from column \""
+                        + originalColumn.getName()
+                        + "\" at position "
+                        + (originalPosition + 1)
+                        + " to column \""
+                        + targetColumn.getName()
+                        + "\" at position "
+                        + (targetPosition + 1)
+                        + ".",
                 targetColumn.getBoard().getId(),
                 targetColumn.getId(),
-                movedTask.getId()
+                task.getId()
         );
 
-        return Optional.of(movedTask);
+        return Optional.of(task);
+    }
+
+    /**
+     * Rewrites task positions to the contiguous zero-based order represented
+     * by the supplied list.
+     *
+     * @param tasks tasks in their intended top-to-bottom order
+     */
+    private void normalizePositions(List<Task> tasks) {
+        for (int index = 0; index < tasks.size(); index++) {
+            tasks.get(index).setPosition(index);
+        }
     }
 
     /**

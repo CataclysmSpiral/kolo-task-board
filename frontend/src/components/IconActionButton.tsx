@@ -3,7 +3,11 @@ import type {
   ReactNode,
 } from 'react'
 
-export type IconActionButtonVariant = 'edit' | 'delete'
+export type IconActionButtonVariant =
+  | 'edit'
+  | 'delete'
+  | 'move-up'
+  | 'move-down'
 
 type IconActionButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -40,6 +44,45 @@ function DeleteIcon(): ReactNode {
   )
 }
 
+function MoveIcon({
+  direction,
+}: {
+  direction: 'up' | 'down'
+}): ReactNode {
+  return (
+    <svg
+      aria-hidden="true"
+      className="icon-action-button-svg"
+      fill="none"
+      viewBox="0 0 24 24"
+    >
+      {direction === 'up' ? (
+        <path d="m6 15 6-6 6 6" />
+      ) : (
+        <path d="m6 9 6 6 6-6" />
+      )}
+    </svg>
+  )
+}
+
+function getActionIcon(
+  variant: IconActionButtonVariant,
+): ReactNode {
+  if (variant === 'edit') {
+    return <EditIcon />
+  }
+
+  if (variant === 'delete') {
+    return <DeleteIcon />
+  }
+
+  return (
+    <MoveIcon
+      direction={variant === 'move-up' ? 'up' : 'down'}
+    />
+  )
+}
+
 /**
  * Renders a compact, accessible icon-only action button
  *
@@ -68,7 +111,7 @@ export function IconActionButton({
       title={label}
       type="button"
     >
-      {variant === 'edit' ? <EditIcon /> : <DeleteIcon />}
+      {getActionIcon(variant)}
     </button>
   )
 }

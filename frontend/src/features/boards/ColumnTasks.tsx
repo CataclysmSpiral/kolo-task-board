@@ -418,6 +418,40 @@ export function ColumnTasks({
     await moveTaskToColumn(task.id, task.columnId, targetColumnId)
   }
 
+  async function handleReorderTask(
+    task: Task,
+    newPosition: number,
+  ) {
+    if (
+      state.status !== 'success' ||
+      newPosition < 0 ||
+      newPosition >= state.tasks.length ||
+      newPosition === task.position
+    ) {
+      return
+    }
+
+    setMovingTaskId(task.id)
+    clearTaskFeedback()
+
+    try {
+      await moveTask(task.id, {
+        targetColumnId: column.id,
+        newPosition,
+      })
+
+      onTaskMoved()
+    } catch (error) {
+      showTaskError(
+        error instanceof Error
+          ? error.message
+          : 'An unknown error occurred while reordering the task.',
+      )
+    } finally {
+      setMovingTaskId(null)
+    }
+  }
+
   function handleTaskDragStart(
     task: Task,
     event: ReactDragEvent<HTMLElement>,
@@ -525,7 +559,7 @@ export function ColumnTasks({
           </div>
         ) : (
           <div className="task-list">
-            {state.tasks.map((task) => {
+            {state.tasks.map((task, taskIndex) => {
               const isTaskBusy =
                 movingTaskId === task.id ||
                 updatingTaskId === task.id ||
@@ -647,6 +681,42 @@ export function ColumnTasks({
                       </div>
 
                       <div className="task-card-movement">
+                        <div
+                          aria-label={`Order controls for task ${task.title}`}
+                          className="task-order-controls"
+                        >
+                          <span>Order</span>
+
+                          <div className="task-order-actions">
+                            <IconActionButton
+                              disabled={isTaskBusy || taskIndex === 0}
+                              label={`Move task ${task.title} up`}
+                              variant="move-up"
+                              onClick={() =>
+                                void handleReorderTask(
+                                  task,
+                                  taskIndex - 1,
+                                )
+                              }
+                            />
+
+                            <IconActionButton
+                              disabled={
+                                isTaskBusy ||
+                                taskIndex === state.tasks.length - 1
+                              }
+                              label={`Move task ${task.title} down`}
+                              variant="move-down"
+                              onClick={() =>
+                                void handleReorderTask(
+                                  task,
+                                  taskIndex + 1,
+                                )
+                              }
+                            />
+                          </div>
+                        </div>
+
                         <label className="task-move-field">
                           <span>Move to</span>
                           <select
