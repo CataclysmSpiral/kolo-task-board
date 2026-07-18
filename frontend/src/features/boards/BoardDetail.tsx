@@ -463,7 +463,7 @@ export function BoardDetail({
                     <div className="column-card-header">
                       <div className="column-card-title">
                         <h3>{column.name}</h3>
-                        <span>Position {column.position}</span>
+                        <span>Column {column.position}</span>
                       </div>
 
                       <div
