@@ -3,26 +3,187 @@ import {
   render,
   screen,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import {
   afterEach,
+  beforeEach,
   describe,
   expect,
   it,
   vi,
 } from 'vitest'
 import App from './App'
+import {
+  AUTH_SESSION_STORAGE_KEY,
+} from './api/authenticatedFetch'
 import { showOperationSuccess } from './api/operationSuccess'
+import type { AuthSession } from './types/auth'
 
 vi.mock('./features/auth/AuthPanel', () => ({
   AuthPanel: () => <div>Authentication panel</div>,
 }))
 
 vi.mock('./features/boards/BoardList', () => ({
-  BoardList: () => <div>Board list</div>,
+  BoardList: ({
+    onSelectedBoardChange,
+  }: {
+    onSelectedBoardChange?: (
+      hasSelectedBoard: boolean,
+    ) => void
+  }) => (
+    <div>
+      <span>Board list</span>
+      <button
+        type="button"
+        onClick={() =>
+          onSelectedBoardChange?.(true)
+        }
+      >
+        Select test board
+      </button>
+    </div>
+  ),
 }))
+
+function encodeJwtPart(value: object): string {
+  return window
+    .btoa(JSON.stringify(value))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+}
+
+function createAuthenticatedSession(): AuthSession {
+  const expirationSeconds =
+    Math.floor(Date.now() / 1000) + 3600
+
+  return {
+    token: [
+      encodeJwtPart({
+        alg: 'HS256',
+        typ: 'JWT',
+      }),
+      encodeJwtPart({
+        exp: expirationSeconds,
+      }),
+      'test-signature',
+    ].join('.'),
+    tokenType: 'Bearer',
+    user: {
+      id: 1,
+      displayName: 'Portfolio Student',
+      email: 'student@example.com',
+      createdAt: '2026-07-19T00:00:00Z',
+      updatedAt: '2026-07-19T00:00:00Z',
+    },
+  }
+}
+
+function storeAuthenticatedSession(): void {
+  window.localStorage.setItem(
+    AUTH_SESSION_STORAGE_KEY,
+    JSON.stringify(createAuthenticatedSession()),
+  )
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+})
 
 afterEach(() => {
   vi.useRealTimers()
+  window.localStorage.clear()
+})
+
+describe('App workspace navigation integration', () => {
+  it('does not render workspace navigation while signed out', () => {
+    render(<App />)
+
+    expect(
+      screen.queryByRole('navigation', {
+        name: 'Workspace navigation',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Authentication panel'),
+    ).toBeInTheDocument()
+  })
+
+  it('renders authenticated navigation with board actions initially disabled', () => {
+    storeAuthenticatedSession()
+
+    render(<App />)
+
+    expect(
+      screen.getByRole('navigation', {
+        name: 'Workspace navigation',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Portfolio Student'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Columns',
+      }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', {
+        name: 'Activity',
+      }),
+    ).toBeDisabled()
+  })
+
+  it('enables board-dependent navigation after board selection', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Select test board',
+      }),
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Columns',
+      }),
+    ).toBeEnabled()
+    expect(
+      screen.getByRole('button', {
+        name: 'Activity',
+      }),
+    ).toBeEnabled()
+  })
+
+  it('logs out through workspace navigation', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Logout',
+      }),
+    )
+
+    expect(
+      window.localStorage.getItem(
+        AUTH_SESSION_STORAGE_KEY,
+      ),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('navigation', {
+        name: 'Workspace navigation',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Authentication panel'),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('App operation success popup lifecycle', () => {

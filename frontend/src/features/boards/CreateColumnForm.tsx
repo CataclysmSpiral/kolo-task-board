@@ -65,7 +65,9 @@ export function CreateColumnForm({
 
   return (
     <form
+      id="column-workflow-section"
       className="create-column-form"
+      tabIndex={-1}
       onSubmit={handleSubmit}
     >
       <div className="create-column-layout">

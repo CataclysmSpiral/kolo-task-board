@@ -33,10 +33,12 @@ function formatDateTime(value: string): string {
 
 type BoardListProps = {
   currentUser: UserAccount
+  onSelectedBoardChange?: (hasSelectedBoard: boolean) => void
 }
 
 export function BoardList({
   currentUser,
+  onSelectedBoardChange,
 }: BoardListProps) {
   const [state, setState] = useState<BoardListState>({ status: 'loading' })
   const [selectedBoard, setSelectedBoard] = useState<Board | null>(null)
@@ -46,6 +48,10 @@ export function BoardList({
   const [editName, setEditName] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [boardEditWarning, setBoardEditWarning] = useState<string | null>(null)
+  useEffect(() => {
+    onSelectedBoardChange?.(selectedBoard !== null)
+  }, [onSelectedBoardChange, selectedBoard])
+
   const {
     feedback: boardFeedback,
     showSuccess: showBoardSuccess,
@@ -298,7 +304,12 @@ export function BoardList({
 
   if (state.status === 'loading') {
     return (
-      <section className="board-section" aria-label="Boards">
+      <section
+        id="boards-section"
+        className="board-section"
+        aria-label="Boards"
+        tabIndex={-1}
+      >
         <div className="section-heading boards-heading">
           <h2>Boards</h2>
           <p className="boards-heading-description">
@@ -313,7 +324,12 @@ export function BoardList({
 
   if (state.status === 'error') {
     return (
-      <section className="board-section" aria-label="Boards">
+      <section
+        id="boards-section"
+        className="board-section"
+        aria-label="Boards"
+        tabIndex={-1}
+      >
         <div className="section-heading boards-heading">
           <h2>Boards</h2>
           <p className="boards-heading-description">
@@ -330,7 +346,12 @@ export function BoardList({
   }
 
   return (
-    <section className="board-section" aria-label="Boards">
+    <section
+      id="boards-section"
+      className="board-section"
+      aria-label="Boards"
+      tabIndex={-1}
+    >
       <div className="section-heading boards-heading">
         <h2>Boards</h2>
         <p className="boards-heading-description">

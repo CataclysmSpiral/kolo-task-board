@@ -321,7 +321,12 @@ export function ActivityFeed({
   }
 
   return (
-    <section className="activity-feed" aria-label="Board activity feed">
+    <section
+      id="activity-section"
+      className="activity-feed"
+      aria-label="Board activity feed"
+      tabIndex={-1}
+    >
       <div className="section-heading activity-feed-heading">
         <div className="activity-heading-copy">
           <p className="eyebrow">Activity</p>

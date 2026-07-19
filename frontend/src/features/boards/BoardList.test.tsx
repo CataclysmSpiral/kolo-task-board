@@ -119,6 +119,38 @@ describe('BoardList presentation', () => {
   })
 })
 
+describe('BoardList selected-board availability', () => {
+  it('reports whether a board is selected', async () => {
+    const user = userEvent.setup()
+    const onSelectedBoardChange = vi.fn()
+
+    render(
+      <BoardList
+        currentUser={currentUser}
+        onSelectedBoardChange={onSelectedBoardChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(
+        onSelectedBoardChange,
+      ).toHaveBeenLastCalledWith(false)
+    })
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View board details',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(
+        onSelectedBoardChange,
+      ).toHaveBeenLastCalledWith(true)
+    })
+  })
+})
+
 describe('BoardList card presentation', () => {
   it('renders an owned board with semantic access and owner actions', async () => {
     render(<BoardList currentUser={currentUser} />)

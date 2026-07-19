@@ -11,6 +11,7 @@ import {
   OPERATION_SUCCESS_EVENT,
   type OperationSuccessNotification,
 } from './api/operationSuccess'
+import { BoardWorkspaceNavigation } from './components/BoardWorkspaceNavigation'
 import { OperationSuccessToast } from './components/OperationSuccessToast'
 import { AuthPanel } from './features/auth/AuthPanel'
 import { BoardList } from './features/boards/BoardList'
@@ -22,6 +23,8 @@ function App() {
   )
   const [successNotification, setSuccessNotification] =
     useState<OperationSuccessNotification | null>(null)
+  const [hasSelectedBoard, setHasSelectedBoard] =
+    useState(false)
 
   useEffect(() => {
     if (!authSession) {
@@ -41,10 +44,17 @@ function App() {
         return
       }
 
-      setAuthSession(getStoredAuthSession())
+      const storedSession = getStoredAuthSession()
+
+      setAuthSession(storedSession)
+
+      if (!storedSession) {
+        setHasSelectedBoard(false)
+      }
     }
 
     function handleSessionCleared() {
+      setHasSelectedBoard(false)
       setAuthSession(null)
     }
 
@@ -130,10 +140,12 @@ function App() {
       JSON.stringify(session),
     )
 
+    setHasSelectedBoard(false)
     setAuthSession(session)
   }
 
   function handleLogout() {
+    setHasSelectedBoard(false)
     clearStoredAuthSession()
   }
 
@@ -235,7 +247,17 @@ function App() {
 
       {authSession ? (
         <>
-          <section className="auth-session-panel" aria-label="Signed in user">
+          <BoardWorkspaceNavigation
+            hasSelectedBoard={hasSelectedBoard}
+            onLogout={handleLogout}
+          />
+
+          <section
+            id="account-section"
+            className="auth-session-panel"
+            aria-label="Signed in user"
+            tabIndex={-1}
+          >
             <div>
               <p className="eyebrow">Signed in</p>
               <h2>{authSession.user.displayName}</h2>
@@ -246,16 +268,12 @@ function App() {
               </p>
             </div>
 
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={handleLogout}
-            >
-              Logout
-            </button>
           </section>
 
-          <BoardList currentUser={authSession.user} />
+          <BoardList
+            currentUser={authSession.user}
+            onSelectedBoardChange={setHasSelectedBoard}
+          />
         </>
       ) : (
         <AuthPanel onAuthenticated={handleAuthenticated} />
