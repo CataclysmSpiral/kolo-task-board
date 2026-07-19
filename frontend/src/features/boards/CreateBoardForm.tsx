@@ -80,7 +80,8 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
         >
           <svg fill="none" viewBox="0 0 24 24">
             <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16M15 4v16" />
+            <path d="M9 4v16" />
+            <path d="M6 8h1M6 12h1M6 16h1" />
           </svg>
         </div>
 
@@ -148,7 +149,7 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
                   maxLength={500}
                   name="description"
                   placeholder="Optional details about this board"
-                  rows={3}
+                  rows={1}
                   value={description}
                   onChange={(event) => {
                     setDescription(event.target.value)

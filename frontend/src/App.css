@@ -3832,3 +3832,324 @@ h2 {
     border-radius: 13px;
   }
 }
+
+/* Compact primary board workspace surfaces */
+
+@media (min-width: 761px) {
+  .selected-board-heading {
+    grid-template-columns: 4px minmax(0, 1fr);
+    gap: 17px;
+    padding: 22px 24px;
+    border-radius: 21px;
+  }
+
+  .selected-board-accent {
+    width: 4px;
+  }
+
+  .selected-board-copy .eyebrow {
+    margin-bottom: 8px;
+  }
+
+  .selected-board-copy .board-detail-title {
+    gap: 11px;
+  }
+
+  .selected-board-copy .board-detail-title h2 {
+    font-size: clamp(1.65rem, 2.7vw, 2.2rem);
+  }
+
+  .selected-board-copy .board-access-summary {
+    margin-top: 7px;
+  }
+
+  .selected-board-copy .board-detail-description {
+    margin-top: 10px;
+    font-size: 0.94rem;
+    line-height: 1.55;
+  }
+
+  .board-members-panel,
+  .create-column-form {
+    margin: 20px 0;
+    padding: 22px 24px;
+    border-radius: 21px;
+  }
+
+  .board-members-layout,
+  .create-column-layout {
+    grid-template-columns: 40px 4px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .board-members-section-icon,
+  .create-column-section-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .board-members-section-icon svg,
+  .create-column-section-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .board-members-accent,
+  .create-column-accent {
+    width: 4px;
+  }
+
+  .board-members-heading .eyebrow,
+  .create-column-header .eyebrow {
+    margin-bottom: 7px;
+  }
+
+  .board-members-panel .board-members-heading h3,
+  .create-column-form .create-column-header h3 {
+    font-size: clamp(1.25rem, 2vw, 1.55rem);
+  }
+
+  .board-members-description,
+  .create-column-description {
+    margin-top: 7px;
+    font-size: 0.91rem;
+    line-height: 1.5;
+  }
+
+  .board-member-form {
+    gap: 12px;
+    margin: 17px 0;
+    padding: 14px;
+    border-radius: 15px;
+  }
+
+  .board-member-list {
+    gap: 10px;
+  }
+
+  .board-member-item {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 13px;
+    padding: 13px 14px;
+    border-radius: 15px;
+  }
+
+  .board-member-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+  }
+
+  .board-member-identity {
+    gap: 4px;
+  }
+
+  .create-column-control-row {
+    gap: 12px;
+    margin-top: 17px;
+    padding: 14px;
+    border-radius: 15px;
+  }
+}
+
+/* Compact board setup and board cards */
+
+@media (min-width: 761px) {
+  .create-board-form {
+    margin-bottom: 22px;
+    padding: 22px 24px;
+    border-radius: 21px;
+  }
+
+  .create-board-layout {
+    grid-template-columns: 40px 4px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .create-board-section-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .create-board-section-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .create-board-accent {
+    width: 4px;
+  }
+
+  .create-board-header .eyebrow {
+    margin-bottom: 7px;
+  }
+
+  .create-board-form .create-board-header h3 {
+    font-size: clamp(1.25rem, 2vw, 1.55rem);
+  }
+
+  .create-board-description {
+    margin-top: 7px;
+    font-size: 0.91rem;
+    line-height: 1.5;
+  }
+
+  .create-board-fields {
+    gap: 12px;
+    margin-top: 17px;
+  }
+
+  .create-board-field-group {
+    gap: 10px;
+    padding: 13px;
+    border-radius: 15px;
+  }
+
+  .create-board-field-group.description .create-board-field-icon {
+    margin-top: 22px;
+  }
+
+  .create-board-submit-button {
+    margin-top: 12px;
+  }
+
+  .board-grid {
+    gap: 17px;
+  }
+
+  .board-card {
+    padding: 20px 20px 18px 25px;
+    border-radius: 20px;
+  }
+
+  .board-card::before {
+    top: 17px;
+    bottom: 17px;
+    width: 4px;
+  }
+
+  .board-card-header {
+    gap: 14px;
+    min-height: 38px;
+  }
+
+  .board-card-title {
+    gap: 8px;
+  }
+
+  .board-card-title h3 {
+    font-size: clamp(1.1rem, 1.8vw, 1.25rem);
+  }
+
+  .board-card-description {
+    min-height: 40px;
+    margin-top: 12px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+
+  .board-metadata {
+    gap: 11px 16px;
+    margin-top: 15px;
+    padding: 14px 0;
+  }
+
+  .board-metadata div {
+    gap: 4px;
+  }
+
+  .select-board-button {
+    min-height: 41px;
+  }
+}
+
+/* Compact desktop column and task workspace */
+
+@media (min-width: 981px) {
+  .column-board {
+    gap: 18px;
+  }
+
+  .column-card {
+    min-height: 270px;
+    padding: 18px;
+    border-radius: 21px;
+  }
+
+  .column-card-header {
+    gap: 14px;
+    min-height: 44px;
+  }
+
+  .column-card-title {
+    gap: 5px;
+    padding-left: 14px;
+  }
+
+  .column-card-header .column-card-title h3 {
+    font-size: 1.2rem;
+  }
+
+  .create-task-form {
+    gap: 13px;
+    margin: 18px 0 14px;
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .create-task-form-header h4 {
+    font-size: 1rem;
+  }
+
+  .create-task-form .form-field {
+    gap: 7px;
+  }
+
+  .create-task-form .form-field input,
+  .create-task-form .form-field textarea {
+    padding: 11px 12px;
+  }
+
+  .create-task-form .form-field textarea {
+    height: 76px;
+    min-height: 76px;
+    resize: vertical;
+  }
+
+  .task-drag-hint {
+    margin: 12px 2px 0;
+  }
+
+  .task-drop-zone {
+    min-height: 84px;
+    margin-top: 10px;
+  }
+
+  .task-list {
+    gap: 11px;
+  }
+
+  .task-card {
+    border-radius: 15px;
+  }
+
+  .task-card-content {
+    padding: 15px 15px 13px 18px;
+  }
+
+  .task-card-header {
+    gap: 11px;
+  }
+
+  .task-card-content > p {
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+
+  .task-card-movement {
+    gap: 11px;
+    padding: 12px 15px 14px 18px;
+  }
+}
