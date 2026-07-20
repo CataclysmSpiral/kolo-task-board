@@ -1,6 +1,8 @@
 import {
   useEffect,
   useRef,
+  useState,
+  type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react'
@@ -9,8 +11,14 @@ import type { AuthSession } from '../types/auth'
 
 type AccountProfileDialogProps = {
   user: AuthSession['user']
+  isUpdatingDisplayName?: boolean
+  displayNameUpdateError?: string | null
   onClose: () => void
   onLogout: () => void
+  onDisplayNameDraftChange?: () => void
+  onUpdateDisplayName?: (
+    displayName: string,
+  ) => Promise<boolean>
 }
 
 function CloseIcon() {
@@ -56,20 +64,43 @@ function getFocusableElements(
 
 export function AccountProfileDialog({
   user,
+  isUpdatingDisplayName = false,
+  displayNameUpdateError = null,
   onClose,
   onLogout,
+  onDisplayNameDraftChange = () => {},
+  onUpdateDisplayName = async () => false,
 }: AccountProfileDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeButtonRef =
     useRef<HTMLButtonElement>(null)
+  const displayNameInputRef =
+    useRef<HTMLInputElement>(null)
   const returnFocusRef =
     useRef<HTMLElement | null>(null)
   const shouldRestoreFocusRef = useRef(true)
+
+  const [
+    isEditingDisplayName,
+    setIsEditingDisplayName,
+  ] = useState(false)
+  const [
+    displayNameDraft,
+    setDisplayNameDraft,
+  ] = useState(user.displayName)
+  const [
+    displayNameValidationError,
+    setDisplayNameValidationError,
+  ] = useState<string | null>(null)
 
   const avatarInitial =
     user.displayName.trim().charAt(0).toUpperCase() ||
     user.email.trim().charAt(0).toUpperCase() ||
     '?'
+
+  const visibleDisplayNameError =
+    displayNameValidationError ??
+    displayNameUpdateError
 
   useEffect(() => {
     returnFocusRef.current =
@@ -109,6 +140,79 @@ export function AccountProfileDialog({
       }
     }
   }, [onClose])
+
+  useEffect(() => {
+    if (!isEditingDisplayName) {
+      setDisplayNameDraft(user.displayName)
+      setDisplayNameValidationError(null)
+    }
+  }, [
+    isEditingDisplayName,
+    user.displayName,
+  ])
+
+  useEffect(() => {
+    if (isEditingDisplayName) {
+      displayNameInputRef.current?.focus()
+      displayNameInputRef.current?.select()
+    }
+  }, [isEditingDisplayName])
+
+  function beginDisplayNameEditing() {
+    setDisplayNameDraft(user.displayName)
+    setDisplayNameValidationError(null)
+    setIsEditingDisplayName(true)
+  }
+
+  function cancelDisplayNameEditing() {
+    setDisplayNameDraft(user.displayName)
+    setDisplayNameValidationError(null)
+    setIsEditingDisplayName(false)
+  }
+
+  async function handleDisplayNameSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault()
+
+    const normalizedDisplayName =
+      displayNameDraft.trim()
+
+    if (!normalizedDisplayName) {
+      setDisplayNameValidationError(
+        'Display name is required.',
+      )
+      return
+    }
+
+    if (normalizedDisplayName.length > 120) {
+      setDisplayNameValidationError(
+        'Display name must be at most 120 characters.',
+      )
+      return
+    }
+
+    if (
+      normalizedDisplayName ===
+      user.displayName.trim()
+    ) {
+      setDisplayNameValidationError(
+        'Change the display name before saving.',
+      )
+      return
+    }
+
+    setDisplayNameValidationError(null)
+
+    const wasUpdated =
+      await onUpdateDisplayName(
+        normalizedDisplayName,
+      )
+
+    if (wasUpdated) {
+      setIsEditingDisplayName(false)
+    }
+  }
 
   function handleBackdropClick(
     event: MouseEvent<HTMLDivElement>,
@@ -218,31 +322,104 @@ export function AccountProfileDialog({
 
         <div className="account-profile-divider" />
 
-        <div className="account-profile-detail">
-          <div>
-            <span className="account-profile-detail-label">
-              Display name
-            </span>
-
-            <strong>
-              {user.displayName}
-            </strong>
-          </div>
-
-          <div className="account-profile-change-control">
-            <button
-              disabled
-              className="account-profile-change-button"
-              type="button"
+        {isEditingDisplayName ? (
+          <form
+            className="account-profile-name-form"
+            onSubmit={(event) =>
+              void handleDisplayNameSubmit(event)
+            }
+          >
+            <label
+              className="account-profile-name-field"
+              htmlFor="account-display-name"
             >
-              Change
-            </button>
+              <span className="account-profile-detail-label">
+                Display name
+              </span>
 
-            <span className="account-profile-coming-soon">
-              Coming soon
-            </span>
+              <input
+                ref={displayNameInputRef}
+                id="account-display-name"
+                aria-describedby={
+                  visibleDisplayNameError
+                    ? 'account-display-name-error'
+                    : undefined
+                }
+                aria-invalid={
+                  visibleDisplayNameError
+                    ? 'true'
+                    : undefined
+                }
+                disabled={isUpdatingDisplayName}
+                maxLength={120}
+                value={displayNameDraft}
+                onChange={(event) => {
+                  setDisplayNameDraft(
+                    event.target.value,
+                  )
+                  onDisplayNameDraftChange()
+
+                  if (displayNameValidationError) {
+                    setDisplayNameValidationError(null)
+                  }
+                }}
+              />
+            </label>
+
+            {visibleDisplayNameError ? (
+              <p
+                id="account-display-name-error"
+                className="form-error account-profile-name-error"
+                role="alert"
+              >
+                {visibleDisplayNameError}
+              </p>
+            ) : null}
+
+            <div className="account-profile-name-actions">
+              <button
+                className="account-profile-name-save"
+                disabled={isUpdatingDisplayName}
+                type="submit"
+              >
+                {isUpdatingDisplayName
+                  ? 'Saving...'
+                  : 'Save'}
+              </button>
+
+              <button
+                className="account-profile-name-cancel"
+                disabled={isUpdatingDisplayName}
+                type="button"
+                onClick={cancelDisplayNameEditing}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="account-profile-detail">
+            <div>
+              <span className="account-profile-detail-label">
+                Display name
+              </span>
+
+              <strong>
+                {user.displayName}
+              </strong>
+            </div>
+
+            <div className="account-profile-change-control">
+              <button
+                className="account-profile-change-button"
+                type="button"
+                onClick={beginDisplayNameEditing}
+              >
+                Change
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <button
           className="account-profile-logout"

@@ -55,6 +55,7 @@ const addedMember: BoardMember = {
 }
 
 beforeEach(() => {
+  vi.resetAllMocks()
   mockedGetBoardMembers.mockResolvedValue([])
 })
 
@@ -111,6 +112,147 @@ describe('BoardMembersPanel presentation', () => {
       await screen.findByText('Mali'),
     ).toBeInTheDocument()
     expect(screen.getByText('MA')).toBeInTheDocument()
+  })
+})
+
+describe('BoardMembersPanel background refresh', () => {
+  it('keeps the existing member visible until the updated name arrives', async () => {
+    let resolveRefresh:
+      | ((members: BoardMember[]) => void)
+      | undefined
+
+    mockedGetBoardMembers
+      .mockResolvedValueOnce([
+        {
+          ...existingMember,
+          displayName: 'Original Member Name',
+        },
+      ])
+      .mockImplementationOnce(
+        () =>
+          new Promise<BoardMember[]>((resolve) => {
+            resolveRefresh = resolve
+          }),
+      )
+
+    const { rerender } = render(
+      <BoardMembersPanel
+        boardId={1}
+        profileRefreshKey={0}
+      />,
+    )
+
+    expect(
+      await screen.findByText(
+        'Original Member Name',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('ON'),
+    ).toBeInTheDocument()
+
+    rerender(
+      <BoardMembersPanel
+        boardId={1}
+        profileRefreshKey={1}
+      />,
+    )
+
+    expect(
+      screen.getByText(
+        'Original Member Name',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('ON'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Loading board members...',
+      ),
+    ).not.toBeInTheDocument()
+
+    resolveRefresh?.([
+      {
+        ...existingMember,
+        displayName: 'Updated Member Name',
+      },
+    ])
+
+    expect(
+      await screen.findByText(
+        'Updated Member Name',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('UN'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Original Member Name',
+      ),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('ON'),
+    ).not.toBeInTheDocument()
+    expect(
+      mockedGetBoardMembers,
+    ).toHaveBeenCalledTimes(2)
+  })
+
+  it('preserves the existing member list when a background refresh fails', async () => {
+    mockedGetBoardMembers
+      .mockResolvedValueOnce([
+        existingMember,
+      ])
+      .mockRejectedValueOnce(
+        new Error('Profile refresh failed'),
+      )
+
+    const { rerender } = render(
+      <BoardMembersPanel
+        boardId={1}
+        profileRefreshKey={0}
+      />,
+    )
+
+    expect(
+      await screen.findByText(
+        existingMember.displayName,
+      ),
+    ).toBeInTheDocument()
+
+    rerender(
+      <BoardMembersPanel
+        boardId={1}
+        profileRefreshKey={1}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(
+        mockedGetBoardMembers,
+      ).toHaveBeenCalledTimes(2)
+    })
+
+    expect(
+      screen.getByText(
+        existingMember.displayName,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('EM'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Could not load board members',
+      ),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Profile refresh failed',
+      ),
+    ).not.toBeInTheDocument()
   })
 })
 

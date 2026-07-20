@@ -13,8 +13,10 @@ import {
 } from './api/authenticatedFetch'
 import {
   OPERATION_SUCCESS_EVENT,
+  showOperationSuccess,
   type OperationSuccessNotification,
 } from './api/operationSuccess'
+import { updateDisplayName } from './api/userAccount'
 import { AccountProfileDialog } from './components/AccountProfileDialog'
 import { BoardWorkspaceNavigation } from './components/BoardWorkspaceNavigation'
 import { OperationSuccessToast } from './components/OperationSuccessToast'
@@ -34,6 +36,18 @@ function App() {
     isAccountProfileOpen,
     setIsAccountProfileOpen,
   ] = useState(false)
+  const [
+    isUpdatingDisplayName,
+    setIsUpdatingDisplayName,
+  ] = useState(false)
+  const [
+    displayNameUpdateError,
+    setDisplayNameUpdateError,
+  ] = useState<string | null>(null)
+  const [
+    profileRefreshKey,
+    setProfileRefreshKey,
+  ] = useState(0)
 
   useEffect(() => {
     if (!authSession) {
@@ -157,18 +171,67 @@ function App() {
   }
 
   const handleOpenAccount = useCallback(() => {
+    setDisplayNameUpdateError(null)
     setIsAccountProfileOpen(true)
   }, [])
 
   const handleCloseAccount = useCallback(() => {
+    setDisplayNameUpdateError(null)
     setIsAccountProfileOpen(false)
   }, [])
 
   const handleLogout = useCallback(() => {
     setHasSelectedBoard(false)
     setIsAccountProfileOpen(false)
+    setIsUpdatingDisplayName(false)
+    setDisplayNameUpdateError(null)
     clearStoredAuthSession()
   }, [])
+
+  const handleUpdateDisplayName = useCallback(
+    async (
+      displayName: string,
+    ): Promise<boolean> => {
+      setIsUpdatingDisplayName(true)
+      setDisplayNameUpdateError(null)
+
+      try {
+        const updatedUser =
+          await updateDisplayName({
+            displayName,
+          })
+
+        setAuthSession((currentSession) =>
+          currentSession
+            ? {
+                ...currentSession,
+                user: updatedUser,
+              }
+            : currentSession,
+        )
+        setProfileRefreshKey(
+          (currentKey) => currentKey + 1,
+        )
+        showOperationSuccess(
+          'Display name updated',
+          'update',
+        )
+
+        return true
+      } catch (error) {
+        setDisplayNameUpdateError(
+          error instanceof Error
+            ? error.message
+            : 'An unknown error occurred while updating the display name.',
+        )
+
+        return false
+      } finally {
+        setIsUpdatingDisplayName(false)
+      }
+    },
+    [],
+  )
 
   return (
     <main
@@ -288,13 +351,26 @@ function App() {
           {isAccountProfileOpen ? (
             <AccountProfileDialog
               user={authSession.user}
+              isUpdatingDisplayName={
+                isUpdatingDisplayName
+              }
+              displayNameUpdateError={
+                displayNameUpdateError
+              }
               onClose={handleCloseAccount}
               onLogout={handleLogout}
+              onDisplayNameDraftChange={() =>
+                setDisplayNameUpdateError(null)
+              }
+              onUpdateDisplayName={
+                handleUpdateDisplayName
+              }
             />
           ) : null}
 
           <BoardList
             currentUser={authSession.user}
+            profileRefreshKey={profileRefreshKey}
             onSelectedBoardChange={setHasSelectedBoard}
           />
         </>

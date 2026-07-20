@@ -2,6 +2,7 @@ import {
   act,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -325,6 +326,135 @@ describe('ActivityFeed filtering and grouping', () => {
       screen.queryByRole('heading', {
         name: 'Today',
       }),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('ActivityFeed background refresh', () => {
+  it('keeps historical activity visible until the refreshed actor name arrives', async () => {
+    let resolveRefresh:
+      | ((events: ActivityEvent[]) => void)
+      | undefined
+
+    mockedGetBoardActivityEvents
+      .mockResolvedValueOnce([
+        createEvent({
+          id: 1,
+          actorDisplayName: 'Original Activity Name',
+        }),
+      ])
+      .mockImplementationOnce(
+        () =>
+          new Promise<ActivityEvent[]>((resolve) => {
+            resolveRefresh = resolve
+          }),
+      )
+
+    const { rerender } = render(
+      <ActivityFeed
+        boardId={20}
+        refreshKey={0}
+      />,
+    )
+
+    expect(
+      await screen.findByText(
+        'Original Activity Name added the task “Write tests” to the column “To Do”',
+      ),
+    ).toBeInTheDocument()
+
+    rerender(
+      <ActivityFeed
+        boardId={20}
+        refreshKey={1}
+      />,
+    )
+
+    expect(
+      screen.getByText(
+        'Original Activity Name added the task “Write tests” to the column “To Do”',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Loading board activity...',
+      ),
+    ).not.toBeInTheDocument()
+
+    resolveRefresh?.([
+      createEvent({
+        id: 1,
+        actorDisplayName: 'Updated Activity Name',
+      }),
+    ])
+
+    expect(
+      await screen.findByText(
+        'Updated Activity Name added the task “Write tests” to the column “To Do”',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Original Activity Name added the task “Write tests” to the column “To Do”',
+      ),
+    ).not.toBeInTheDocument()
+    expect(
+      mockedGetBoardActivityEvents,
+    ).toHaveBeenCalledTimes(2)
+  })
+
+  it('preserves successful activity when a background refresh fails', async () => {
+    mockedGetBoardActivityEvents
+      .mockResolvedValueOnce([
+        createEvent({
+          id: 1,
+          actorDisplayName: 'Visible Activity User',
+        }),
+      ])
+      .mockRejectedValueOnce(
+        new Error('Profile refresh failed'),
+      )
+
+    const { rerender } = render(
+      <ActivityFeed
+        boardId={20}
+        refreshKey={0}
+      />,
+    )
+
+    expect(
+      await screen.findByText(
+        'Visible Activity User added the task “Write tests” to the column “To Do”',
+      ),
+    ).toBeInTheDocument()
+
+    rerender(
+      <ActivityFeed
+        boardId={20}
+        refreshKey={1}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(
+        mockedGetBoardActivityEvents,
+      ).toHaveBeenCalledTimes(2)
+    })
+
+    expect(
+      screen.getByText(
+        'Visible Activity User added the task “Write tests” to the column “To Do”',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Could not load board activity.',
+      ),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Profile refresh failed',
+      ),
     ).not.toBeInTheDocument()
   })
 })

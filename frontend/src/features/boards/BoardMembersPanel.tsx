@@ -11,6 +11,7 @@ import type { BoardMember } from '../../types/boardMember'
 
 type BoardMembersPanelProps = {
   boardId: number
+  profileRefreshKey?: number
 }
 
 type MemberState =
@@ -53,6 +54,7 @@ function getMemberInitials(displayName: string): string | null {
  */
 export function BoardMembersPanel({
   boardId,
+  profileRefreshKey = 0,
 }: BoardMembersPanelProps) {
   const [state, setState] = useState<MemberState>({
     status: 'loading',
@@ -72,7 +74,11 @@ export function BoardMembersPanel({
     let ignoreResult = false
 
     async function loadMembers() {
-      setState({ status: 'loading' })
+      setState((currentState) =>
+        currentState.status === 'success'
+          ? currentState
+          : { status: 'loading' },
+      )
 
       try {
         const members = await getBoardMembers(boardId)
@@ -85,12 +91,18 @@ export function BoardMembersPanel({
         }
       } catch (error) {
         if (!ignoreResult) {
-          setState({
-            status: 'error',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'An unknown error occurred while loading members.',
+          setState((currentState) => {
+            if (currentState.status === 'success') {
+              return currentState
+            }
+
+            return {
+              status: 'error',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'An unknown error occurred while loading members.',
+            }
           })
         }
       }
@@ -101,7 +113,7 @@ export function BoardMembersPanel({
     return () => {
       ignoreResult = true
     }
-  }, [boardId])
+  }, [boardId, profileRefreshKey])
 
   async function handleAddMember(
     event: FormEvent<HTMLFormElement>,

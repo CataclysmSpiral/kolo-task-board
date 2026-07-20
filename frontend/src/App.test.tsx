@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -18,7 +19,15 @@ import {
   AUTH_SESSION_STORAGE_KEY,
 } from './api/authenticatedFetch'
 import { showOperationSuccess } from './api/operationSuccess'
-import type { AuthSession } from './types/auth'
+import { updateDisplayName } from './api/userAccount'
+import type {
+  AuthSession,
+  UserAccount,
+} from './types/auth'
+
+vi.mock('./api/userAccount', () => ({
+  updateDisplayName: vi.fn(),
+}))
 
 vi.mock('./features/auth/AuthPanel', () => ({
   AuthPanel: () => <div>Authentication panel</div>,
@@ -26,14 +35,24 @@ vi.mock('./features/auth/AuthPanel', () => ({
 
 vi.mock('./features/boards/BoardList', () => ({
   BoardList: ({
+    currentUser,
+    profileRefreshKey = 0,
     onSelectedBoardChange,
   }: {
+    currentUser: UserAccount
+    profileRefreshKey?: number
     onSelectedBoardChange?: (
       hasSelectedBoard: boolean,
     ) => void
   }) => (
     <div>
       <span>Board list</span>
+      <span>
+        Board user {currentUser.displayName}
+      </span>
+      <span>
+        Profile refresh key {profileRefreshKey}
+      </span>
       <button
         type="button"
         onClick={() =>
@@ -45,6 +64,9 @@ vi.mock('./features/boards/BoardList', () => ({
     </div>
   ),
 }))
+
+const mockedUpdateDisplayName =
+  vi.mocked(updateDisplayName)
 
 function encodeJwtPart(value: object): string {
   return window
@@ -88,6 +110,7 @@ function storeAuthenticatedSession(): void {
 }
 
 beforeEach(() => {
+  vi.resetAllMocks()
   window.localStorage.clear()
 })
 
@@ -272,6 +295,250 @@ describe('App workspace navigation integration', () => {
         name: 'Workspace navigation',
       }),
     ).toBeInTheDocument()
+  })
+
+  it('updates the authenticated display name and refreshes profile-dependent workspace data', async () => {
+    const user = userEvent.setup()
+    const originalSession =
+      createAuthenticatedSession()
+    const updatedUser = {
+      ...originalSession.user,
+      displayName: 'Updated Student',
+      updatedAt: '2026-07-20T18:00:00Z',
+    }
+
+    window.localStorage.setItem(
+      AUTH_SESSION_STORAGE_KEY,
+      JSON.stringify(originalSession),
+    )
+    mockedUpdateDisplayName.mockResolvedValue(
+      updatedUser,
+    )
+
+    render(<App />)
+
+    expect(
+      screen.getByText(
+        'Board user Portfolio Student',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Profile refresh key 0',
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Account',
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    await user.clear(input)
+    await user.type(
+      input,
+      '  Updated Student  ',
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(
+        mockedUpdateDisplayName,
+      ).toHaveBeenCalledWith({
+        displayName: 'Updated Student',
+      })
+    })
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Updated Student',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Display name',
+      }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByText(
+        'Board user Updated Student',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Profile refresh key 1',
+      ),
+    ).toBeInTheDocument()
+
+    await waitFor(() => {
+      const storedValue =
+        window.localStorage.getItem(
+          AUTH_SESSION_STORAGE_KEY,
+        )
+
+      expect(storedValue).not.toBeNull()
+
+      const storedSession =
+        JSON.parse(
+          storedValue as string,
+        ) as AuthSession
+
+      expect(storedSession.token).toBe(
+        originalSession.token,
+      )
+      expect(storedSession.tokenType).toBe(
+        originalSession.tokenType,
+      )
+      expect(storedSession.user).toEqual(
+        updatedUser,
+      )
+    })
+
+    const toast = screen.getByRole('status')
+
+    expect(toast).toHaveTextContent(
+      'Display name updated',
+    )
+    expect(toast).toHaveClass(
+      'operation-feedback-toast',
+      'update',
+    )
+  })
+
+  it('preserves the authenticated session and workspace when the display-name update fails', async () => {
+    const user = userEvent.setup()
+    const originalSession =
+      createAuthenticatedSession()
+
+    window.localStorage.setItem(
+      AUTH_SESSION_STORAGE_KEY,
+      JSON.stringify(originalSession),
+    )
+    mockedUpdateDisplayName.mockRejectedValue(
+      new Error('Account update failed'),
+    )
+
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Account',
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    await user.clear(input)
+    await user.type(
+      input,
+      'Updated Student',
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent(
+      'Account update failed',
+    )
+    expect(
+      mockedUpdateDisplayName,
+    ).toHaveBeenCalledOnce()
+    expect(
+      mockedUpdateDisplayName,
+    ).toHaveBeenCalledWith({
+      displayName: 'Updated Student',
+    })
+
+    const failedUpdateInput =
+      screen.getByRole('textbox', {
+        name: 'Display name',
+      })
+
+    expect(failedUpdateInput).toHaveValue(
+      'Updated Student',
+    )
+
+    await user.type(
+      failedUpdateInput,
+      'x',
+    )
+
+    expect(failedUpdateInput).toHaveValue(
+      'Updated Studentx',
+    )
+    expect(
+      screen.queryByRole('alert'),
+    ).not.toBeInTheDocument()
+    expect(
+      mockedUpdateDisplayName,
+    ).toHaveBeenCalledOnce()
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByText(
+        'Board user Portfolio Student',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Profile refresh key 0',
+      ),
+    ).toBeInTheDocument()
+
+    const storedValue =
+      window.localStorage.getItem(
+        AUTH_SESSION_STORAGE_KEY,
+      )
+
+    expect(storedValue).not.toBeNull()
+
+    const storedSession =
+      JSON.parse(
+        storedValue as string,
+      ) as AuthSession
+
+    expect(storedSession).toEqual(
+      originalSession,
+    )
+    expect(
+      screen.queryByRole('status'),
+    ).not.toBeInTheDocument()
   })
 
   it('dismisses the account profile with Escape without keeping navigation expanded', async () => {

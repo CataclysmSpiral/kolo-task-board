@@ -251,7 +251,11 @@ export function ActivityFeed({
     let ignoreResult = false
 
     async function loadActivity() {
-      setState({ status: 'loading' })
+      setState((currentState) =>
+        currentState.status === 'success'
+          ? currentState
+          : { status: 'loading' },
+      )
 
       try {
         const events = await getBoardActivityEvents(boardId)
@@ -262,12 +266,18 @@ export function ActivityFeed({
         }
       } catch (error) {
         if (!ignoreResult) {
-          setState({
-            status: 'error',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'An unknown error occurred while loading activity.',
+          setState((currentState) => {
+            if (currentState.status === 'success') {
+              return currentState
+            }
+
+            return {
+              status: 'error',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'An unknown error occurred while loading activity.',
+            }
           })
         }
       }

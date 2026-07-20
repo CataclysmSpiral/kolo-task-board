@@ -33,11 +33,13 @@ function formatDateTime(value: string): string {
 
 type BoardListProps = {
   currentUser: UserAccount
+  profileRefreshKey?: number
   onSelectedBoardChange?: (hasSelectedBoard: boolean) => void
 }
 
 export function BoardList({
   currentUser,
+  profileRefreshKey = 0,
   onSelectedBoardChange,
 }: BoardListProps) {
   const [state, setState] = useState<BoardListState>({ status: 'loading' })
@@ -106,7 +108,7 @@ export function BoardList({
     return () => {
       ignoreResult = true
     }
-  }, [applyLoadedBoards])
+  }, [applyLoadedBoards, profileRefreshKey])
 
   useEffect(() => {
     const unsubscribe = subscribeToGlobalActivity({
@@ -633,6 +635,7 @@ export function BoardList({
         <BoardDetail
           board={selectedBoard}
           isOwner={selectedBoard.ownerId === currentUser.id}
+          profileRefreshKey={profileRefreshKey}
         />
       ) : null}
     </section>

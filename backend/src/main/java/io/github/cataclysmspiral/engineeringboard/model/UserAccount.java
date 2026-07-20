@@ -90,6 +90,18 @@ public class UserAccount {
         return displayName;
     }
 
+    /**
+     * Changes the public name shown in collaborative workflows.
+     *
+     * Validation and whitespace normalization are handled at the authenticated
+     * account-service boundary before this method is called.
+     *
+     * @param displayName normalized non-blank display name
+     */
+    public void updateDisplayName(String displayName) {
+        this.displayName = displayName;
+    }
+
     public String getEmail() {
         return email;
     }

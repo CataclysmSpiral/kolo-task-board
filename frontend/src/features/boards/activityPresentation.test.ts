@@ -438,6 +438,46 @@ describe('getActivityPresentation', () => {
     })
   })
 
+  it.each([
+    {
+      eventType: 'MEMBER_ADDED',
+      storedMessage:
+        'Sai added Saife to board Calculating.',
+      expectedMessage:
+        'meh added Saife to the board “Calculating”',
+    },
+    {
+      eventType: 'MEMBER_REMOVED',
+      storedMessage:
+        'Sai removed Saife from board Calculating.',
+      expectedMessage:
+        'meh removed Saife from the board “Calculating”',
+    },
+  ])(
+    'uses the current actor name for historical $eventType activity',
+    ({
+      eventType,
+      storedMessage,
+      expectedMessage,
+    }) => {
+      const presentation =
+        getActivityPresentation(
+          createEvent({
+            actorDisplayName: 'meh',
+            eventType,
+            message: storedMessage,
+          }),
+        )
+
+      expect(presentation.message).toBe(
+        expectedMessage,
+      )
+      expect(presentation.message).not.toContain(
+        'meh · Sai',
+      )
+    },
+  )
+
   it('does not duplicate an actor already present in a fallback message', () => {
     const presentation = getActivityPresentation(
       createEvent({

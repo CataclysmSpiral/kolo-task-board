@@ -145,10 +145,6 @@ type ActivityPresentation = {
 
 const QUOTED_VALUE = '"([^"]+)"'
 
-function escapeRegularExpression(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 function stripFinalFullStop(value: string): string {
   return value.trim().replace(/\.$/, '')
 }
@@ -200,31 +196,35 @@ export function getActivityPresentation(
 ): ActivityPresentation {
   const actor = event.actorDisplayName.trim() || 'Someone'
   const message = event.message.trim()
-  const escapedActor = escapeRegularExpression(actor)
-
-  const memberAdded = message.match(
-    new RegExp(`^${escapedActor} added (.+) to board (.+)\\.$`),
+  const membershipAdded = message.match(
+    /^.+? added (.+) to board (.+)\.$/,
   )
 
-  if (event.eventType === 'MEMBER_ADDED' && memberAdded) {
+  if (
+    event.eventType === 'MEMBER_ADDED' &&
+    membershipAdded
+  ) {
     return {
       message: withActor(
         actor,
-        `added ${memberAdded[1]} to the board “${memberAdded[2]}”`,
+        `added ${membershipAdded[1]} to the board “${membershipAdded[2]}”`,
       ),
       variant: 'create',
     }
   }
 
-  const memberRemoved = message.match(
-    new RegExp(`^${escapedActor} removed (.+) from board (.+)\\.$`),
+  const membershipRemoved = message.match(
+    /^.+? removed (.+) from board (.+)\.$/,
   )
 
-  if (event.eventType === 'MEMBER_REMOVED' && memberRemoved) {
+  if (
+    event.eventType === 'MEMBER_REMOVED' &&
+    membershipRemoved
+  ) {
     return {
       message: withActor(
         actor,
-        `removed ${memberRemoved[1]} from the board “${memberRemoved[2]}”`,
+        `removed ${membershipRemoved[1]} from the board “${membershipRemoved[2]}”`,
       ),
       variant: 'delete',
     }

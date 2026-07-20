@@ -23,6 +23,7 @@ import type { BoardColumn } from '../../types/column'
 type BoardDetailProps = {
   board: Board
   isOwner: boolean
+  profileRefreshKey?: number
 }
 
 type ColumnState =
@@ -33,6 +34,7 @@ type ColumnState =
 export function BoardDetail({
   board,
   isOwner,
+  profileRefreshKey = 0,
 }: BoardDetailProps) {
   const [state, setState] = useState<ColumnState>({ status: 'loading' })
   const [taskRefreshKey, setTaskRefreshKey] = useState(0)
@@ -491,7 +493,10 @@ export function BoardDetail({
       </div>
 
       {isOwner ? (
-        <BoardMembersPanel boardId={board.id} />
+        <BoardMembersPanel
+          boardId={board.id}
+          profileRefreshKey={profileRefreshKey}
+        />
       ) : null}
 
       {state.status === 'success' ? (
@@ -655,7 +660,9 @@ export function BoardDetail({
       ) : null}
       <ActivityFeed
         boardId={board.id}
-        refreshKey={activityRefreshKey}
+        refreshKey={
+          activityRefreshKey + profileRefreshKey
+        }
         onRealtimeActivity={handleRealtimeActivity}
       />
     </section>

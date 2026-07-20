@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.cataclysmspiral.engineeringboard.dto.ActivityEventResponse;
 import io.github.cataclysmspiral.engineeringboard.model.ActivityEvent;
 import io.github.cataclysmspiral.engineeringboard.model.Board;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
@@ -87,6 +88,86 @@ class ActivityEventRepositoryTest {
                 testData.actorId(),
                 testData.actorDisplayName()
         );
+    }
+
+    /**
+     * Verifies that historical activity resolves the actor's current display
+     * name after the account is renamed.
+     *
+     * The activity row and actor ID remain unchanged. Response mapping follows
+     * the existing actor relationship to the latest user-account display name.
+     */
+    @Test
+    void historicalActivityShouldResolveCurrentActorDisplayNameAfterRename() {
+        UserAccount actor = userAccountRepository.save(
+                new UserAccount(
+                        "Original Activity Name",
+                        "renamed-activity-user@example.com",
+                        "hashed-password"
+                )
+        );
+
+        Board board = boardRepository.save(
+                new Board(
+                        actor,
+                        "Historical Activity Rename Board",
+                        "Verifies current actor-name resolution"
+                )
+        );
+
+        ActivityEvent historicalEvent =
+                activityEventRepository.save(
+                        new ActivityEvent(
+                                actor,
+                                "TASK_CREATED",
+                                "Task \"Historical task\" was created.",
+                                board.getId(),
+                                10L,
+                                100L
+                        )
+                );
+
+        Long actorId = actor.getId();
+        Long boardId = board.getId();
+        Long eventId = historicalEvent.getId();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        UserAccount persistedActor =
+                userAccountRepository.findById(actorId)
+                        .orElseThrow();
+
+        persistedActor.updateDisplayName(
+                "Updated Activity Name"
+        );
+        userAccountRepository.save(persistedActor);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<ActivityEvent> events =
+                activityEventRepository
+                        .findByBoardIdOrderByCreatedAtDesc(
+                                boardId
+                        );
+
+        assertThat(events).hasSize(1);
+
+        ActivityEventResponse response =
+                ActivityEventResponse.fromEntity(
+                        events.getFirst()
+                );
+
+        assertThat(response.getId()).isEqualTo(eventId);
+        assertThat(response.getActorId())
+                .isEqualTo(actorId);
+        assertThat(response.getActorDisplayName())
+                .isEqualTo("Updated Activity Name");
+        assertThat(response.getEventType())
+                .isEqualTo("TASK_CREATED");
+        assertThat(response.getBoardId())
+                .isEqualTo(boardId);
     }
 
     private TestData persistActivityEvent() {

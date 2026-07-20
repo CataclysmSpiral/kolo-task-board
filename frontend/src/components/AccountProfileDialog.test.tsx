@@ -53,15 +53,15 @@ describe('AccountProfileDialog presentation', () => {
     expect(dialog).toHaveTextContent(
       'Display name',
     )
-    expect(dialog).toHaveTextContent(
-      'Coming soon',
-    )
+    expect(
+      screen.queryByText('Coming soon'),
+    ).not.toBeInTheDocument()
 
     expect(
       screen.getByRole('button', {
         name: 'Change',
       }),
-    ).toBeDisabled()
+    ).toBeEnabled()
 
     expect(
       dialog.querySelector(
@@ -94,6 +94,307 @@ describe('AccountProfileDialog presentation', () => {
 
     expect(document.body.style.overflow).toBe(
       'auto',
+    )
+  })
+})
+
+describe('AccountProfileDialog display-name editing', () => {
+  it('opens the editor with the current name focused', async () => {
+    const userInteraction = userEvent.setup()
+
+    render(
+      <AccountProfileDialog
+        user={user}
+        onClose={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    )
+
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    expect(input).toHaveValue(
+      user.displayName,
+    )
+    expect(input).toHaveFocus()
+    expect(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    ).toBeEnabled()
+    expect(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    ).toBeEnabled()
+  })
+
+  it('cancels editing and restores the current display name', async () => {
+    const userInteraction = userEvent.setup()
+
+    render(
+      <AccountProfileDialog
+        user={user}
+        onClose={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    )
+
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    await userInteraction.clear(input)
+    await userInteraction.type(
+      input,
+      'Discarded Name',
+    )
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Display name',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    ).toBeEnabled()
+    expect(
+      screen.getByRole('dialog'),
+    ).toHaveTextContent(
+      user.displayName,
+    )
+  })
+
+  it('rejects a blank display name without submitting', async () => {
+    const userInteraction = userEvent.setup()
+    const onUpdateDisplayName = vi.fn()
+
+    render(
+      <AccountProfileDialog
+        user={user}
+        onClose={vi.fn()}
+        onLogout={vi.fn()}
+        onUpdateDisplayName={
+          onUpdateDisplayName
+        }
+      />,
+    )
+
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    await userInteraction.clear(input)
+    await userInteraction.type(input, '   ')
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent(
+      'Display name is required.',
+    )
+    expect(input).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+    expect(
+      onUpdateDisplayName,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unchanged normalized display name', async () => {
+    const userInteraction = userEvent.setup()
+    const onUpdateDisplayName = vi.fn()
+
+    render(
+      <AccountProfileDialog
+        user={user}
+        onClose={vi.fn()}
+        onLogout={vi.fn()}
+        onUpdateDisplayName={
+          onUpdateDisplayName
+        }
+      />,
+    )
+
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    await userInteraction.clear(input)
+    await userInteraction.type(
+      input,
+      `  ${user.displayName}  `,
+    )
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent(
+      'Change the display name before saving.',
+    )
+    expect(
+      onUpdateDisplayName,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('submits the trimmed name and exits after success', async () => {
+    const userInteraction = userEvent.setup()
+    const onUpdateDisplayName =
+      vi.fn().mockResolvedValue(true)
+
+    render(
+      <AccountProfileDialog
+        user={user}
+        onClose={vi.fn()}
+        onLogout={vi.fn()}
+        onUpdateDisplayName={
+          onUpdateDisplayName
+        }
+      />,
+    )
+
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    await userInteraction.clear(input)
+    await userInteraction.type(
+      input,
+      '  Updated Student  ',
+    )
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      onUpdateDisplayName,
+    ).toHaveBeenCalledOnce()
+    expect(
+      onUpdateDisplayName,
+    ).toHaveBeenCalledWith(
+      'Updated Student',
+    )
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Display name',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps editing available when the update fails', async () => {
+    const userInteraction = userEvent.setup()
+    const onUpdateDisplayName =
+      vi.fn().mockResolvedValue(false)
+
+    render(
+      <AccountProfileDialog
+        user={user}
+        displayNameUpdateError="Account update failed"
+        onClose={vi.fn()}
+        onLogout={vi.fn()}
+        onUpdateDisplayName={
+          onUpdateDisplayName
+        }
+      />,
+    )
+
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const input = screen.getByRole(
+      'textbox',
+      {
+        name: 'Display name',
+      },
+    )
+
+    await userInteraction.clear(input)
+    await userInteraction.type(
+      input,
+      'Updated Student',
+    )
+    await userInteraction.click(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    )
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Display name',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent(
+      'Account update failed',
     )
   })
 })

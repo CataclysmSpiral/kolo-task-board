@@ -1,7 +1,9 @@
 package io.github.cataclysmspiral.engineeringboard.config;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -10,10 +12,12 @@ import java.util.Optional;
 
 import io.github.cataclysmspiral.engineeringboard.controller.BoardController;
 import io.github.cataclysmspiral.engineeringboard.controller.HealthController;
+import io.github.cataclysmspiral.engineeringboard.controller.UserAccountController;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.UserAccountRepository;
 import io.github.cataclysmspiral.engineeringboard.service.BoardService;
 import io.github.cataclysmspiral.engineeringboard.service.JwtService;
+import io.github.cataclysmspiral.engineeringboard.service.UserAccountService;
 import io.jsonwebtoken.MalformedJwtException;
 
 import org.junit.jupiter.api.AfterEach;
@@ -34,7 +38,8 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest({
         HealthController.class,
-        BoardController.class
+        BoardController.class,
+        UserAccountController.class
 })
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
@@ -44,6 +49,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private BoardService boardService;
+
+    @MockitoBean
+    private UserAccountService userAccountService;
 
     @MockitoBean
     private JwtService jwtService;
@@ -68,6 +76,25 @@ class SecurityConfigTest {
     void boardsEndpointWithoutTokenShouldReturnUnauthorized() throws Exception {
         mockMvc.perform(get("/api/boards"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void currentUserUpdateWithoutTokenShouldReturnUnauthorized()
+            throws Exception {
+        mockMvc.perform(
+                        patch("/api/users/me")
+                                .contentType(
+                                        org.springframework.http
+                                                .MediaType
+                                                .APPLICATION_JSON
+                                )
+                                .content(
+                                        "{\"displayName\":\"Saife\"}"
+                                )
+                )
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(userAccountService);
     }
 
     @Test

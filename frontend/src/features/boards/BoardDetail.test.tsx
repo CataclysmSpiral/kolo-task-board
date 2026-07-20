@@ -30,7 +30,15 @@ vi.mock('../../api/columns', () => ({
 }))
 
 vi.mock('./BoardMembersPanel', () => ({
-  BoardMembersPanel: () => <div>Board members</div>,
+  BoardMembersPanel: ({
+    profileRefreshKey,
+  }: {
+    profileRefreshKey?: number
+  }) => (
+    <div>
+      Board members refresh key {profileRefreshKey ?? 0}
+    </div>
+  ),
 }))
 
 vi.mock('./CreateColumnForm', () => ({
@@ -79,8 +87,10 @@ vi.mock('./ColumnTasks', () => ({
 
 vi.mock('./ActivityFeed', () => ({
   ActivityFeed: ({
+    refreshKey,
     onRealtimeActivity,
   }: {
+    refreshKey: number
     onRealtimeActivity?: (
       event: {
         eventType: string
@@ -89,6 +99,9 @@ vi.mock('./ActivityFeed', () => ({
   }) => (
     <div>
       <span>Activity feed</span>
+      <span>
+        Activity refresh key {refreshKey}
+      </span>
       <button
         type="button"
         onClick={() =>
@@ -166,6 +179,35 @@ function getSuccessNotification(
 
   return successEvent.detail
 }
+
+describe('BoardDetail profile refresh routing', () => {
+  it('passes the profile refresh key to membership and activity', async () => {
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+        profileRefreshKey={7}
+      />,
+    )
+
+    expect(
+      screen.getByText(
+        'Board members refresh key 7',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Activity refresh key 7',
+      ),
+    ).toBeInTheDocument()
+
+    expect(
+      await screen.findByRole('heading', {
+        name: column.name,
+      }),
+    ).toBeInTheDocument()
+  })
+})
 
 describe('BoardDetail background column refresh', () => {
   it('keeps the successful column grid visible while refreshed columns are loading', async () => {
