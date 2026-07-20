@@ -184,45 +184,34 @@ describe('BoardWorkspaceNavigation', () => {
     })
   })
 
-  it('uses automatic scrolling when reduced motion is preferred', () => {
-    mockReducedMotion(true)
-
-    const destination =
-      document.createElement('section')
-    const scrollIntoView = vi.fn()
-
-    destination.id = 'account-section'
-
-    Object.defineProperties(destination, {
-      scrollIntoView: {
-        configurable: true,
-        value: scrollIntoView,
-      },
-      focus: {
-        configurable: true,
-        value: vi.fn(),
-      },
-    })
-
-    document.body.append(destination)
+  it('opens the account profile through the Account action', async () => {
+    const user = userEvent.setup()
+    const onOpenAccount = vi.fn()
 
     render(
       <BoardWorkspaceNavigation
         hasSelectedBoard={false}
         onLogout={() => undefined}
+        onOpenAccount={onOpenAccount}
       />,
     )
 
-    fireEvent.click(
-      screen.getByRole('button', {
+    const accountButton = screen.getByRole(
+      'button',
+      {
         name: 'Account',
-      }),
+      },
     )
 
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      behavior: 'auto',
-      block: 'start',
-    })
+    await user.click(accountButton)
+
+    expect(onOpenAccount).toHaveBeenCalledOnce()
+    expect(accountButton).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(accountButton).not.toHaveClass(
+      'active',
+    )
   })
 
   it('calls the existing logout callback', async () => {
@@ -265,6 +254,11 @@ describe('BoardWorkspaceNavigation', () => {
   })
   it('marks the current destination and transfers the active state', async () => {
     const user = userEvent.setup()
+
+    vi.spyOn(
+      window,
+      'requestAnimationFrame',
+    ).mockImplementation(() => 1)
 
     for (const destinationId of [
       'boards-section',
@@ -419,7 +413,7 @@ describe('BoardWorkspaceNavigation', () => {
     )
   })
 
-  it('tracks the active destination as the viewport moves', () => {
+  it('tracks scroll-based destinations without treating Account as a location', () => {
     let simulatedScrollOffset = 0
 
     vi.spyOn(
@@ -432,11 +426,11 @@ describe('BoardWorkspaceNavigation', () => {
 
     const destinationPositions = [
       {
-        id: 'account-section',
+        id: 'boards-section',
         top: 100,
       },
       {
-        id: 'boards-section',
+        id: 'column-workflow-section',
         top: 600,
       },
     ]
@@ -473,29 +467,34 @@ describe('BoardWorkspaceNavigation', () => {
 
     render(
       <BoardWorkspaceNavigation
-        hasSelectedBoard={false}
+        hasSelectedBoard
         onLogout={() => undefined}
+        onOpenAccount={vi.fn()}
       />,
     )
 
-    const accountButton = screen.getByRole('button', {
-      name: 'Account',
-    })
-    const boardsButton = screen.getByRole('button', {
-      name: 'Boards',
-    })
-
-    expect(accountButton).toHaveClass('active')
-    expect(accountButton).toHaveAttribute(
-      'aria-current',
-      'location',
+    const accountButton = screen.getByRole(
+      'button',
+      {
+        name: 'Account',
+      },
     )
-    expect(boardsButton).not.toHaveClass('active')
+    const boardsButton = screen.getByRole(
+      'button',
+      {
+        name: 'Boards',
+      },
+    )
+    const columnsButton = screen.getByRole(
+      'button',
+      {
+        name: 'Columns',
+      },
+    )
 
-    simulatedScrollOffset = 650
-    fireEvent.scroll(window)
-
-    expect(accountButton).not.toHaveClass('active')
+    expect(accountButton).not.toHaveClass(
+      'active',
+    )
     expect(accountButton).not.toHaveAttribute(
       'aria-current',
     )
@@ -504,6 +503,31 @@ describe('BoardWorkspaceNavigation', () => {
       'aria-current',
       'location',
     )
+    expect(columnsButton).not.toHaveClass(
+      'active',
+    )
+
+    simulatedScrollOffset = 650
+    fireEvent.scroll(window)
+
+    expect(accountButton).not.toHaveClass(
+      'active',
+    )
+    expect(accountButton).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(boardsButton).not.toHaveClass(
+      'active',
+    )
+    expect(boardsButton).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(columnsButton).toHaveClass('active')
+    expect(columnsButton).toHaveAttribute(
+      'aria-current',
+      'location',
+    )
+
     expect(
       screen.getAllByRole('button').filter(
         (button) =>

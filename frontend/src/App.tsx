@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from 'react'
 import './App.css'
 import {
   AUTH_SESSION_CLEARED_EVENT,
@@ -11,6 +15,7 @@ import {
   OPERATION_SUCCESS_EVENT,
   type OperationSuccessNotification,
 } from './api/operationSuccess'
+import { AccountProfileDialog } from './components/AccountProfileDialog'
 import { BoardWorkspaceNavigation } from './components/BoardWorkspaceNavigation'
 import { OperationSuccessToast } from './components/OperationSuccessToast'
 import { AuthPanel } from './features/auth/AuthPanel'
@@ -25,6 +30,10 @@ function App() {
     useState<OperationSuccessNotification | null>(null)
   const [hasSelectedBoard, setHasSelectedBoard] =
     useState(false)
+  const [
+    isAccountProfileOpen,
+    setIsAccountProfileOpen,
+  ] = useState(false)
 
   useEffect(() => {
     if (!authSession) {
@@ -50,11 +59,13 @@ function App() {
 
       if (!storedSession) {
         setHasSelectedBoard(false)
+        setIsAccountProfileOpen(false)
       }
     }
 
     function handleSessionCleared() {
       setHasSelectedBoard(false)
+      setIsAccountProfileOpen(false)
       setAuthSession(null)
     }
 
@@ -141,13 +152,23 @@ function App() {
     )
 
     setHasSelectedBoard(false)
+    setIsAccountProfileOpen(false)
     setAuthSession(session)
   }
 
-  function handleLogout() {
+  const handleOpenAccount = useCallback(() => {
+    setIsAccountProfileOpen(true)
+  }, [])
+
+  const handleCloseAccount = useCallback(() => {
+    setIsAccountProfileOpen(false)
+  }, [])
+
+  const handleLogout = useCallback(() => {
     setHasSelectedBoard(false)
+    setIsAccountProfileOpen(false)
     clearStoredAuthSession()
-  }
+  }, [])
 
   return (
     <main
@@ -261,25 +282,16 @@ function App() {
           <BoardWorkspaceNavigation
             hasSelectedBoard={hasSelectedBoard}
             onLogout={handleLogout}
+            onOpenAccount={handleOpenAccount}
           />
 
-          <section
-            id="account-section"
-            className="auth-session-panel"
-            aria-label="Signed in user"
-            tabIndex={-1}
-          >
-            <div>
-              <p className="eyebrow">Signed in</p>
-              <h2>{authSession.user.displayName}</h2>
-              <p className="auth-description">{authSession.user.email}</p>
-              <p className="auth-scope-note">
-                Protected APIs are active. Owned and shared boards use
-                ownership-aware collaboration controls.
-              </p>
-            </div>
-
-          </section>
+          {isAccountProfileOpen ? (
+            <AccountProfileDialog
+              user={authSession.user}
+              onClose={handleCloseAccount}
+              onLogout={handleLogout}
+            />
+          ) : null}
 
           <BoardList
             currentUser={authSession.user}

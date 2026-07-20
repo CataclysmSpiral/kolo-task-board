@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react'
 type BoardWorkspaceNavigationProps = {
   hasSelectedBoard: boolean
   onLogout: () => void
+  onOpenAccount?: () => void
 }
 
 type NavigationDestination =
-  | 'account-section'
   | 'boards-section'
   | 'column-workflow-section'
   | 'activity-section'
@@ -143,6 +143,7 @@ function LogoutIcon() {
 export function BoardWorkspaceNavigation({
   hasSelectedBoard,
   onLogout,
+  onOpenAccount,
 }: BoardWorkspaceNavigationProps) {
   const [activeDestination, setActiveDestination] =
     useState<NavigationDestination | null>(null)
@@ -168,7 +169,6 @@ export function BoardWorkspaceNavigation({
 
     function synchronizeActiveDestination() {
       const destinations: NavigationDestination[] = [
-        'account-section',
         'boards-section',
         'column-workflow-section',
         'activity-section',
@@ -286,23 +286,9 @@ export function BoardWorkspaceNavigation({
     >
       <div className="workspace-navigation-list">
         <button
-          className={[
-            'workspace-navigation-item',
-            activeDestination === 'account-section'
-              ? 'active'
-              : null,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          aria-current={
-            activeDestination === 'account-section'
-              ? 'location'
-              : undefined
-          }
+          className="workspace-navigation-item"
           type="button"
-          onClick={() =>
-            handleNavigation('account-section')
-          }
+          onClick={onOpenAccount}
         >
           <AccountIcon />
           <span className="workspace-navigation-label">

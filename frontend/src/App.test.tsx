@@ -1,5 +1,6 @@
 import {
   act,
+  fireEvent,
   render,
   screen,
 } from '@testing-library/react'
@@ -163,10 +164,15 @@ describe('App authenticated workspace visibility', () => {
       }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('region', {
-        name: 'Signed in user',
+      screen.queryByRole('dialog', {
+        name: 'Portfolio Student',
       }),
-    ).toBeInTheDocument()
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        /Protected APIs are active/,
+      ),
+    ).not.toBeInTheDocument()
     expect(
       screen.getByText('Board list'),
     ).toBeInTheDocument()
@@ -198,8 +204,10 @@ describe('App workspace navigation integration', () => {
       }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Portfolio Student'),
-    ).toBeInTheDocument()
+      screen.queryByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', {
         name: 'Columns',
@@ -210,6 +218,96 @@ describe('App workspace navigation integration', () => {
         name: 'Activity',
       }),
     ).toBeDisabled()
+  })
+
+  it('opens and dismisses the account profile without leaving the workspace', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Account',
+      }),
+    )
+
+    const dialog = screen.getByRole('dialog', {
+      name: 'Portfolio Student',
+    })
+
+    expect(dialog).toHaveTextContent(
+      'Portfolio Student',
+    )
+    expect(dialog).toHaveTextContent(
+      'student@example.com',
+    )
+    expect(
+      screen.getByText('Board list'),
+    ).toBeInTheDocument()
+
+    const backdrop = dialog.parentElement
+
+    expect(backdrop).not.toBeNull()
+
+    fireEvent.mouseDown(
+      backdrop as HTMLElement,
+    )
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Account',
+      }),
+    ).not.toHaveFocus()
+    expect(
+      screen.getByText('Board list'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('navigation', {
+        name: 'Workspace navigation',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('dismisses the account profile with Escape without keeping navigation expanded', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    const accountButton = screen.getByRole(
+      'button',
+      {
+        name: 'Account',
+      },
+    )
+
+    await user.click(accountButton)
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).toBeInTheDocument()
+
+    fireEvent.keyDown(window, {
+      key: 'Escape',
+    })
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).not.toBeInTheDocument()
+    expect(accountButton).not.toHaveFocus()
+    expect(
+      screen.getByText('Board list'),
+    ).toBeInTheDocument()
   })
 
   it('enables board-dependent navigation after board selection', async () => {
