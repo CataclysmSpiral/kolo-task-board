@@ -95,6 +95,84 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
+describe('App authenticated workspace visibility', () => {
+  it('keeps the existing portfolio content visible while signed out', () => {
+    render(<App />)
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Collaborative Engineering Board',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Backend foundation',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Real-time direction',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: 'DevOps foundation',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Secure, real-time board collaboration',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('hides portfolio content from the authenticated product workspace', () => {
+    storeAuthenticatedSession()
+
+    render(<App />)
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Collaborative Engineering Board',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Backend foundation',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Real-time direction',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'DevOps foundation',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Secure, real-time board collaboration',
+      }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByRole('navigation', {
+        name: 'Workspace navigation',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', {
+        name: 'Signed in user',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Board list'),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('App workspace navigation integration', () => {
   it('does not render workspace navigation while signed out', () => {
     render(<App />)

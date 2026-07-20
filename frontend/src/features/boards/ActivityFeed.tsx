@@ -6,14 +6,49 @@ import {
 } from '../../api/realtimeActivity'
 import type { ActivityEvent } from '../../types/activity'
 import {
+  filterActivityEvents,
   formatRelativeActivityTime,
   getActivityPresentation,
+  groupActivityEventsByDate,
+  type ActivityDateGroup,
+  type ActivityFilter,
   type ActivityVariant,
 } from './activityPresentation'
 
 const POLLING_INTERVAL_MS = 5000
 
 type ActivitySyncMode = 'websocket' | 'polling' | 'manual'
+
+const ACTIVITY_FILTERS: {
+  value: ActivityFilter
+  label: string
+}[] = [
+  {
+    value: 'all',
+    label: 'All',
+  },
+  {
+    value: 'tasks',
+    label: 'Tasks',
+  },
+  {
+    value: 'columns',
+    label: 'Columns',
+  },
+  {
+    value: 'members',
+    label: 'Members',
+  },
+]
+
+const ACTIVITY_DATE_GROUP_LABELS: Record<
+  ActivityDateGroup,
+  string
+> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  earlier: 'Earlier',
+}
 
 type ActivityFeedProps = {
   boardId: number
@@ -52,7 +87,7 @@ function getConnectionStatusLabel(
   }
 
   if (status === 'connected') {
-    return 'Live'
+    return 'Connected'
   }
 
   if (status === 'connecting') {
@@ -142,6 +177,8 @@ export function ActivityFeed({
   onRealtimeActivity,
 }: ActivityFeedProps) {
   const knownEventIdsRef = useRef<Set<number>>(new Set())
+  const realtimeHighlightTimeoutRef =
+    useRef<number | null>(null)
 
   const [state, setState] = useState<ActivityState>({ status: 'loading' })
   const [connectionStatus, setConnectionStatus] =
@@ -153,6 +190,26 @@ export function ActivityFeed({
   )
   const [isManualRefreshRunning, setIsManualRefreshRunning] = useState(false)
   const [relativeTimeNow, setRelativeTimeNow] = useState(() => new Date())
+  const [activityFilter, setActivityFilter] =
+    useState<ActivityFilter>('all')
+  const [
+    newlyReceivedEventId,
+    setNewlyReceivedEventId,
+  ] = useState<number | null>(null)
+
+  const filteredEvents =
+    state.status === 'success'
+      ? filterActivityEvents(
+          state.events,
+          activityFilter,
+        )
+      : []
+
+  const groupedEvents =
+    groupActivityEventsByDate(
+      filteredEvents,
+      relativeTimeNow,
+    )
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -169,6 +226,26 @@ export function ActivityFeed({
 
     setLastPollingCheckAt(null)
   }, [boardId, syncMode])
+
+  useEffect(() => {
+    setNewlyReceivedEventId(null)
+
+    if (realtimeHighlightTimeoutRef.current !== null) {
+      window.clearTimeout(
+        realtimeHighlightTimeoutRef.current,
+      )
+      realtimeHighlightTimeoutRef.current = null
+    }
+
+    return () => {
+      if (realtimeHighlightTimeoutRef.current !== null) {
+        window.clearTimeout(
+          realtimeHighlightTimeoutRef.current,
+        )
+        realtimeHighlightTimeoutRef.current = null
+      }
+    }
+  }, [boardId])
 
   useEffect(() => {
     let ignoreResult = false
@@ -218,6 +295,20 @@ export function ActivityFeed({
 
         knownEventIdsRef.current.add(event.id)
         onRealtimeActivity?.(event)
+
+        if (realtimeHighlightTimeoutRef.current !== null) {
+          window.clearTimeout(
+            realtimeHighlightTimeoutRef.current,
+          )
+        }
+
+        setNewlyReceivedEventId(event.id)
+
+        realtimeHighlightTimeoutRef.current =
+          window.setTimeout(() => {
+            setNewlyReceivedEventId(null)
+            realtimeHighlightTimeoutRef.current = null
+          }, 1200)
 
         setState((currentState) => {
           if (currentState.status !== 'success') {
@@ -346,7 +437,7 @@ export function ActivityFeed({
                 setSyncMode(event.target.value as ActivitySyncMode)
               }
             >
-              <option value="websocket">WebSocket live</option>
+              <option value="websocket">WebSocket sync</option>
               <option value="polling">HTTP polling</option>
               <option value="manual">Manual refresh</option>
             </select>
@@ -366,6 +457,35 @@ export function ActivityFeed({
             {getConnectionStatusLabel(syncMode, connectionStatus)}
           </span>
         </div>
+      </div>
+
+      <div
+        className="activity-filter-bar"
+        aria-label="Filter board activity"
+        role="group"
+      >
+        {ACTIVITY_FILTERS.map((filter) => (
+          <button
+            aria-pressed={
+              activityFilter === filter.value
+            }
+            className={[
+              'activity-filter-button',
+              activityFilter === filter.value
+                ? 'active'
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            key={filter.value}
+            type="button"
+            onClick={() =>
+              setActivityFilter(filter.value)
+            }
+          >
+            {filter.label}
+          </button>
+        ))}
       </div>
 
       {syncMode === 'polling' ? (
@@ -433,43 +553,81 @@ export function ActivityFeed({
         </p>
       ) : null}
 
-      {state.status === 'success' && state.events.length > 0 ? (
-        <ol className="activity-list">
-          {state.events.map((event) => {
-            const presentation = getActivityPresentation(event)
-            const exactTime = formatActivityTime(event.createdAt)
+      {state.status === 'success' &&
+      state.events.length > 0 &&
+      filteredEvents.length === 0 ? (
+        <p className="state-message activity-filter-empty">
+          No {activityFilter} activity has been recorded for this board
+        </p>
+      ) : null}
 
-            return (
-              <li
-                className={`activity-item ${presentation.variant}`}
-                key={event.id}
+      {state.status === 'success' &&
+      groupedEvents.length > 0 ? (
+        <div className="activity-groups">
+          {groupedEvents.map((group) => (
+            <section
+              className="activity-date-group"
+              aria-labelledby={`activity-${group.dateGroup}-heading`}
+              key={group.dateGroup}
+            >
+              <h4
+                className="activity-date-heading"
+                id={`activity-${group.dateGroup}-heading`}
               >
-                <span
-                  aria-hidden="true"
-                  className="activity-item-icon"
-                >
-                  <ActivityIcon variant={presentation.variant} />
-                </span>
+                {ACTIVITY_DATE_GROUP_LABELS[group.dateGroup]}
+              </h4>
 
-                <p className="activity-item-message">
-                  {presentation.message}
-                </p>
+              <ol className="activity-list">
+                {group.events.map((event) => {
+                  const presentation =
+                    getActivityPresentation(event)
+                  const exactTime =
+                    formatActivityTime(event.createdAt)
 
-                <time
-                  aria-label={`Recorded ${exactTime}`}
-                  className="activity-item-time"
-                  dateTime={event.createdAt}
-                  title={exactTime}
-                >
-                  {formatRelativeActivityTime(
-                    event.createdAt,
-                    relativeTimeNow,
-                  )}
-                </time>
-              </li>
-            )
-          })}
-        </ol>
+                  return (
+                    <li
+                      className={[
+                        'activity-item',
+                        presentation.variant,
+                        newlyReceivedEventId === event.id
+                          ? 'newly-received'
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      key={event.id}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="activity-item-icon"
+                      >
+                        <ActivityIcon
+                          variant={presentation.variant}
+                        />
+                      </span>
+
+                      <p className="activity-item-message">
+                        {presentation.message}
+                      </p>
+
+                      <time
+                        aria-label={`Recorded ${exactTime}`}
+                        className="activity-item-time"
+                        dateTime={event.createdAt}
+                        title={exactTime}
+                      >
+                        {formatRelativeActivityTime(
+                          event.createdAt,
+                          relativeTimeNow,
+                        )}
+                      </time>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          ))}
+        </div>
       ) : null}
     </section>
   )

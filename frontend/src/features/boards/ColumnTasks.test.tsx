@@ -111,6 +111,171 @@ beforeEach(() => {
   })
 })
 
+describe('ColumnTasks count reporting', () => {
+  it('reports the loaded task count for its column', async () => {
+    const onTaskCountChange = vi.fn()
+
+    mockedGetColumnTasks.mockResolvedValue(
+      reorderTasks,
+    )
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+        onTaskCountChange={
+          onTaskCountChange
+        }
+      />,
+    )
+
+    await screen.findByText(
+      firstReorderTask.title,
+    )
+
+    expect(
+      onTaskCountChange,
+    ).toHaveBeenCalledWith(
+      toDoColumn.id,
+      null,
+    )
+
+    await waitFor(() => {
+      expect(
+        onTaskCountChange,
+      ).toHaveBeenLastCalledWith(
+        toDoColumn.id,
+        reorderTasks.length,
+      )
+    })
+  })
+
+  it('reports the refreshed task count after the refresh key changes', async () => {
+    const onTaskCountChange = vi.fn()
+
+    mockedGetColumnTasks
+      .mockResolvedValueOnce([task])
+      .mockResolvedValueOnce(reorderTasks)
+
+    const { rerender } = render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+        onTaskCountChange={
+          onTaskCountChange
+        }
+      />,
+    )
+
+    await waitFor(() => {
+      expect(
+        onTaskCountChange,
+      ).toHaveBeenLastCalledWith(
+        toDoColumn.id,
+        1,
+      )
+    })
+
+    rerender(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={1}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+        onTaskCountChange={
+          onTaskCountChange
+        }
+      />,
+    )
+
+    expect(
+      onTaskCountChange,
+    ).toHaveBeenLastCalledWith(
+      toDoColumn.id,
+      1,
+    )
+
+    await waitFor(() => {
+      expect(
+        onTaskCountChange,
+      ).toHaveBeenLastCalledWith(
+        toDoColumn.id,
+        reorderTasks.length,
+      )
+    })
+
+    expect(
+      mockedGetColumnTasks,
+    ).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('ColumnTasks background refresh', () => {
+  it('keeps successful task content visible while refreshed tasks are loading', async () => {
+    let resolveRefresh:
+      | ((tasks: Task[]) => void)
+      | undefined
+
+    mockedGetColumnTasks
+      .mockResolvedValueOnce([task])
+      .mockImplementationOnce(
+        () =>
+          new Promise<Task[]>((resolve) => {
+            resolveRefresh = resolve
+          }),
+      )
+
+    const { rerender } = render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    expect(
+      await screen.findByText(task.title),
+    ).toBeInTheDocument()
+
+    rerender(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={1}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByText(task.title),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Task creation form'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Loading tasks...'),
+    ).not.toBeInTheDocument()
+
+    resolveRefresh?.(reorderTasks)
+
+    expect(
+      await screen.findByText(
+        firstReorderTask.title,
+      ),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('ColumnTasks movement routing', () => {
   it('routes dropdown movement through the destination callback', async () => {
     const user = userEvent.setup()

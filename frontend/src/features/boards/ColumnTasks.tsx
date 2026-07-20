@@ -30,6 +30,10 @@ type ColumnTasksProps = {
   onTaskMoved: (
     targetColumn?: BoardColumn,
   ) => void
+  onTaskCountChange?: (
+    columnId: number,
+    taskCount: number | null,
+  ) => void
 }
 
 type TaskState =
@@ -43,12 +47,16 @@ export function ColumnTasks({
   refreshKey,
   onActivityChanged,
   onTaskMoved,
+  onTaskCountChange,
 }: ColumnTasksProps) {
   const autoScrollFrameRef = useRef<number | null>(null)
   const autoScrollVelocityRef = useRef({ x: 0, y: 0 })
   const autoScrollEnabledRef = useRef(false)
 
   const [state, setState] = useState<TaskState>({ status: 'loading' })
+  const stateRef = useRef<TaskState>(state)
+  stateRef.current = state
+
   const [movingTaskId, setMovingTaskId] = useState<number | null>(null)
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null)
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
@@ -152,7 +160,17 @@ export function ColumnTasks({
     let ignoreResult = false
 
     async function loadTasks() {
-      setState({ status: 'loading' })
+      setState((currentState) =>
+        currentState.status === 'success'
+          ? currentState
+          : { status: 'loading' },
+      )
+      if (stateRef.current.status !== 'success') {
+        onTaskCountChange?.(
+          column.id,
+          null,
+        )
+      }
 
       try {
         const tasks = await getColumnTasks(column.id)
@@ -162,12 +180,18 @@ export function ColumnTasks({
         }
       } catch (error) {
         if (!ignoreResult) {
-          setState({
-            status: 'error',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'An unknown error occurred while loading tasks.',
+          setState((currentState) => {
+            if (currentState.status === 'success') {
+              return currentState
+            }
+
+            return {
+              status: 'error',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'An unknown error occurred while loading tasks.',
+            }
           })
         }
       }
@@ -178,7 +202,24 @@ export function ColumnTasks({
     return () => {
       ignoreResult = true
     }
-  }, [column.id, refreshKey])
+  }, [
+    column.id,
+    onTaskCountChange,
+    refreshKey,
+  ])
+
+  useEffect(() => {
+    if (state.status === 'success') {
+      onTaskCountChange?.(
+        column.id,
+        state.tasks.length,
+      )
+    }
+  }, [
+    column.id,
+    onTaskCountChange,
+    state,
+  ])
 
   useEffect(() => {
     if (draggingTaskId === null) {

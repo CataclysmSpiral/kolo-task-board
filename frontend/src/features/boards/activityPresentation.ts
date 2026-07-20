@@ -7,6 +7,137 @@ export type ActivityVariant =
   | 'delete'
   | 'neutral'
 
+export type ActivityFilter =
+  | 'all'
+  | 'tasks'
+  | 'columns'
+  | 'members'
+
+export type ActivityDateGroup =
+  | 'today'
+  | 'yesterday'
+  | 'earlier'
+
+export type GroupedActivityEvents = {
+  dateGroup: ActivityDateGroup
+  events: ActivityEvent[]
+}
+
+const ACTIVITY_DATE_GROUP_ORDER: ActivityDateGroup[] = [
+  'today',
+  'yesterday',
+  'earlier',
+]
+
+function startOfLocalDay(value: Date): Date {
+  return new Date(
+    value.getFullYear(),
+    value.getMonth(),
+    value.getDate(),
+  )
+}
+
+export function getActivityFilter(
+  eventType: string,
+): Exclude<ActivityFilter, 'all'> | null {
+  if (eventType.startsWith('TASK_')) {
+    return 'tasks'
+  }
+
+  if (eventType.startsWith('COLUMN_')) {
+    return 'columns'
+  }
+
+  if (
+    eventType === 'MEMBER_ADDED' ||
+    eventType === 'MEMBER_REMOVED'
+  ) {
+    return 'members'
+  }
+
+  return null
+}
+
+export function filterActivityEvents(
+  events: ActivityEvent[],
+  filter: ActivityFilter,
+): ActivityEvent[] {
+  if (filter === 'all') {
+    return events
+  }
+
+  return events.filter(
+    (event) =>
+      getActivityFilter(event.eventType) === filter,
+  )
+}
+
+export function getActivityDateGroup(
+  createdAt: string,
+  now: Date = new Date(),
+): ActivityDateGroup {
+  const eventDate = new Date(createdAt)
+
+  if (
+    Number.isNaN(eventDate.getTime()) ||
+    Number.isNaN(now.getTime())
+  ) {
+    return 'earlier'
+  }
+
+  const currentDay = startOfLocalDay(now)
+  const eventDay = startOfLocalDay(eventDate)
+  const yesterday = new Date(currentDay)
+
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  if (eventDay.getTime() === currentDay.getTime()) {
+    return 'today'
+  }
+
+  if (eventDay.getTime() === yesterday.getTime()) {
+    return 'yesterday'
+  }
+
+  return 'earlier'
+}
+
+export function groupActivityEventsByDate(
+  events: ActivityEvent[],
+  now: Date = new Date(),
+): GroupedActivityEvents[] {
+  const groupedEvents = new Map<
+    ActivityDateGroup,
+    ActivityEvent[]
+  >()
+
+  for (const event of events) {
+    const dateGroup = getActivityDateGroup(
+      event.createdAt,
+      now,
+    )
+    const currentEvents =
+      groupedEvents.get(dateGroup) ?? []
+
+    currentEvents.push(event)
+    groupedEvents.set(dateGroup, currentEvents)
+  }
+
+  return ACTIVITY_DATE_GROUP_ORDER.flatMap(
+    (dateGroup) => {
+      const dateGroupEvents =
+        groupedEvents.get(dateGroup)
+
+      return dateGroupEvents
+        ? [{
+            dateGroup,
+            events: dateGroupEvents,
+          }]
+        : []
+    },
+  )
+}
+
 type ActivityPresentation = {
   message: string
   variant: ActivityVariant

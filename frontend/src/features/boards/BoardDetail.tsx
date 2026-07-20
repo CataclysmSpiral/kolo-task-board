@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from 'react'
 import type { FormEvent } from 'react'
 import {
   deleteBoardColumn,
@@ -34,6 +38,10 @@ export function BoardDetail({
   const [taskRefreshKey, setTaskRefreshKey] = useState(0)
   const [activityRefreshKey, setActivityRefreshKey] = useState(0)
   const [columnRefreshKey, setColumnRefreshKey] = useState(0)
+  const [
+    taskCountsByColumn,
+    setTaskCountsByColumn,
+  ] = useState<Record<number, number>>({})
   const [editingColumnId, setEditingColumnId] = useState<number | null>(
     null,
   )
@@ -58,10 +66,19 @@ export function BoardDetail({
   } = useOperationFeedback()
 
   useEffect(() => {
+    setTaskCountsByColumn({})
+    setState({ status: 'loading' })
+  }, [board.id])
+
+  useEffect(() => {
     let ignoreResult = false
 
     async function loadColumns() {
-      setState({ status: 'loading' })
+      setState((currentState) =>
+        currentState.status === 'success'
+          ? currentState
+          : { status: 'loading' },
+      )
 
       try {
         const columns = await getBoardColumns(board.id)
@@ -71,12 +88,18 @@ export function BoardDetail({
         }
       } catch (error) {
         if (!ignoreResult) {
-          setState({
-            status: 'error',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'An unknown error occurred while loading columns.',
+          setState((currentState) => {
+            if (currentState.status === 'success') {
+              return currentState
+            }
+
+            return {
+              status: 'error',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'An unknown error occurred while loading columns.',
+            }
           })
         }
       }
@@ -281,6 +304,56 @@ export function BoardDetail({
     setActivityRefreshKey((currentKey) => currentKey + 1)
   }
 
+  const handleTaskCountChange = useCallback(
+    (
+      columnId: number,
+      taskCount: number | null,
+    ) => {
+      setTaskCountsByColumn(
+        (currentCounts) => {
+          if (taskCount === null) {
+            if (
+              !Object.prototype.hasOwnProperty.call(
+                currentCounts,
+                columnId,
+              )
+            ) {
+              return currentCounts
+            }
+
+            const nextCounts = {
+              ...currentCounts,
+            }
+
+            delete nextCounts[columnId]
+
+            return nextCounts
+          }
+
+          if (
+            currentCounts[columnId] ===
+            taskCount
+          ) {
+            return currentCounts
+          }
+
+          const nextCounts = {
+            ...currentCounts,
+          }
+
+          Reflect.set(
+            nextCounts,
+            columnId,
+            taskCount,
+          )
+
+          return nextCounts
+        },
+      )
+    },
+    [],
+  )
+
   function handleTaskMoved(
     targetColumn?: BoardColumn,
   ) {
@@ -293,6 +366,33 @@ export function BoardDetail({
       'move',
     )
   }
+
+  const loadedColumns =
+    state.status === 'success'
+      ? state.columns
+      : null
+
+  const columnCount =
+    loadedColumns?.length ?? null
+
+  const hasCompleteTaskCount =
+    loadedColumns !== null &&
+    loadedColumns.every((column) =>
+      Object.prototype.hasOwnProperty.call(
+        taskCountsByColumn,
+        column.id,
+      ),
+    )
+
+  const taskCount =
+    hasCompleteTaskCount && loadedColumns
+      ? loadedColumns.reduce(
+          (total, column) =>
+            total +
+            taskCountsByColumn[column.id],
+          0,
+        )
+      : null
 
   const handleRealtimeActivity = useCallback((event: ActivityEvent) => {
     if (
@@ -367,6 +467,26 @@ export function BoardDetail({
               No description provided for this board
             </p>
           )}
+
+          {columnCount !== null ? (
+            <dl
+              className="selected-board-statistics"
+              aria-label="Selected board statistics"
+              role="group"
+            >
+              <div>
+                <dt>Columns</dt>
+                <dd>{columnCount}</dd>
+              </div>
+
+              {taskCount !== null ? (
+                <div>
+                  <dt>Tasks</dt>
+                  <dd>{taskCount}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
         </div>
       </div>
 
@@ -522,6 +642,9 @@ export function BoardDetail({
                       refreshKey={taskRefreshKey}
                       onActivityChanged={handleActivityChanged}
                       onTaskMoved={handleTaskMoved}
+                      onTaskCountChange={
+                        handleTaskCountChange
+                      }
                     />
                   </>
                 )}

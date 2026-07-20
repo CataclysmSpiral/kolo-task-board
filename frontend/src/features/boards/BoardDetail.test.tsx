@@ -38,11 +38,69 @@ vi.mock('./CreateColumnForm', () => ({
 }))
 
 vi.mock('./ColumnTasks', () => ({
-  ColumnTasks: () => <div>Column tasks</div>,
+  ColumnTasks: ({
+    column,
+    onTaskCountChange,
+  }: {
+    column: BoardColumn
+    onTaskCountChange?: (
+      columnId: number,
+      taskCount: number | null,
+    ) => void
+  }) => (
+    <div>
+      <span>Column tasks for {column.name}</span>
+      <button
+        type="button"
+        onClick={() =>
+          onTaskCountChange?.(
+            column.id,
+            column.id === 30 ? 3 : 2,
+          )
+        }
+      >
+        Report task count for {column.name}
+      </button>
+
+      <button
+        type="button"
+        onClick={() =>
+          onTaskCountChange?.(
+            column.id,
+            null,
+          )
+        }
+      >
+        Invalidate task count for {column.name}
+      </button>
+    </div>
+  ),
 }))
 
 vi.mock('./ActivityFeed', () => ({
-  ActivityFeed: () => <div>Activity feed</div>,
+  ActivityFeed: ({
+    onRealtimeActivity,
+  }: {
+    onRealtimeActivity?: (
+      event: {
+        eventType: string
+      },
+    ) => void
+  }) => (
+    <div>
+      <span>Activity feed</span>
+      <button
+        type="button"
+        onClick={() =>
+          onRealtimeActivity?.({
+            eventType: 'COLUMN_UPDATED',
+          })
+        }
+      >
+        Receive realtime column update
+      </button>
+    </div>
+  ),
 }))
 
 const mockedGetBoardColumns =
@@ -67,6 +125,13 @@ const column: BoardColumn = {
   position: 2,
   createdAt: '2026-07-16T00:00:00Z',
   updatedAt: '2026-07-16T00:00:00Z',
+}
+
+const secondColumn: BoardColumn = {
+  ...column,
+  id: 31,
+  name: 'Done',
+  position: 3,
 }
 
 beforeEach(() => {
@@ -101,6 +166,172 @@ function getSuccessNotification(
 
   return successEvent.detail
 }
+
+describe('BoardDetail background column refresh', () => {
+  it('keeps the successful column grid visible while refreshed columns are loading', async () => {
+    const user = userEvent.setup()
+    let resolveRefresh:
+      | ((columns: BoardColumn[]) => void)
+      | undefined
+
+    mockedGetBoardColumns
+      .mockResolvedValueOnce([column])
+      .mockImplementationOnce(
+        () =>
+          new Promise<BoardColumn[]>(
+            (resolve) => {
+              resolveRefresh = resolve
+            },
+          ),
+      )
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    expect(
+      await screen.findByRole('heading', {
+        name: column.name,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        `Column tasks for ${column.name}`,
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Receive realtime column update',
+      }),
+    )
+
+    expect(
+      screen.getByRole('heading', {
+        name: column.name,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        `Column tasks for ${column.name}`,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Loading columns for this board...',
+      ),
+    ).not.toBeInTheDocument()
+
+    resolveRefresh?.([
+      {
+        ...column,
+        name: 'Ready for review',
+      },
+    ])
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Ready for review',
+      }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('BoardDetail selected-board statistics', () => {
+  it('shows the column count and waits for every task count before showing the total', async () => {
+    const user = userEvent.setup()
+
+    mockedGetBoardColumns.mockResolvedValue([
+      column,
+      secondColumn,
+    ])
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    const statistics =
+      await screen.findByRole('group', {
+        name: 'Selected board statistics',
+      })
+
+    expect(statistics).toHaveTextContent(
+      'Columns2',
+    )
+    expect(statistics).not.toHaveTextContent(
+      'Tasks',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Report task count for ${column.name}`,
+      }),
+    )
+
+    expect(statistics).not.toHaveTextContent(
+      'Tasks',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Report task count for ${secondColumn.name}`,
+      }),
+    )
+
+    expect(statistics).toHaveTextContent(
+      'Tasks5',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Invalidate task count for ${column.name}`,
+      }),
+    )
+
+    expect(statistics).not.toHaveTextContent(
+      'Tasks',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Report task count for ${column.name}`,
+      }),
+    )
+
+    expect(statistics).toHaveTextContent(
+      'Tasks5',
+    )
+  })
+
+  it('shows truthful zero column and task counts for an empty board', async () => {
+    mockedGetBoardColumns.mockResolvedValue([])
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    const statistics =
+      await screen.findByRole('group', {
+        name: 'Selected board statistics',
+      })
+
+    expect(statistics).toHaveTextContent(
+      'Columns0',
+    )
+    expect(statistics).toHaveTextContent(
+      'Tasks0',
+    )
+  })
+})
 
 describe('BoardDetail column editing', () => {
   it('blocks an unchanged column save without reporting success', async () => {

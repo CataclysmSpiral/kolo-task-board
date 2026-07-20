@@ -150,7 +150,15 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main
+      className={
+        authSession
+          ? 'app-shell authenticated-workspace'
+          : 'app-shell'
+      }
+    >
+      {!authSession ? (
+        <>
       <section className="hero-section">
         <div className="hero-content">
           <p className="eyebrow">Real-time engineering workflow</p>
@@ -245,6 +253,9 @@ function App() {
         </article>
       </section>
 
+        </>
+      ) : null}
+
       {authSession ? (
         <>
           <BoardWorkspaceNavigation
@@ -279,6 +290,7 @@ function App() {
         <AuthPanel onAuthenticated={handleAuthenticated} />
       )}
 
+      {!authSession ? (
       <section id="frontend-roadmap" className="roadmap-section">
         <div>
           <p className="eyebrow">Next frontend milestones</p>
@@ -294,6 +306,8 @@ function App() {
           <li>Completed owned and shared board permission workflows.</li>
         </ol>
       </section>
+
+      ) : null}
 
       <OperationSuccessToast notification={successNotification} />
     </main>

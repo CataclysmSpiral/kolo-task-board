@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { ActivityEvent } from '../../types/activity'
 import {
+  filterActivityEvents,
   formatRelativeActivityTime,
+  getActivityDateGroup,
+  getActivityFilter,
   getActivityPresentation,
   getActivityVariant,
+  groupActivityEventsByDate,
 } from './activityPresentation'
 
 const DEFAULT_EVENT: ActivityEvent = {
@@ -26,6 +30,228 @@ function createEvent(
     ...overrides,
   }
 }
+
+describe('activity filtering', () => {
+  it.each([
+    ['TASK_CREATED', 'tasks'],
+    ['TASK_UPDATED', 'tasks'],
+    ['TASK_MOVED', 'tasks'],
+    ['TASK_DELETED', 'tasks'],
+    ['COLUMN_CREATED', 'columns'],
+    ['COLUMN_UPDATED', 'columns'],
+    ['COLUMN_DELETED', 'columns'],
+    ['MEMBER_ADDED', 'members'],
+    ['MEMBER_REMOVED', 'members'],
+    ['BOARD_CREATED', null],
+    ['BOARD_UPDATED', null],
+    ['CUSTOM_EVENT', null],
+  ] as const)(
+    'maps %s to %s',
+    (eventType, expectedFilter) => {
+      expect(getActivityFilter(eventType)).toBe(
+        expectedFilter,
+      )
+    },
+  )
+
+  it('preserves all events and their order for the All filter', () => {
+    const events = [
+      createEvent({
+        id: 1,
+        eventType: 'BOARD_UPDATED',
+      }),
+      createEvent({
+        id: 2,
+        eventType: 'TASK_MOVED',
+      }),
+      createEvent({
+        id: 3,
+        eventType: 'MEMBER_ADDED',
+      }),
+    ]
+
+    expect(
+      filterActivityEvents(events, 'all'),
+    ).toEqual(events)
+  })
+
+  it.each([
+    {
+      filter: 'tasks',
+      expectedIds: [2, 5],
+    },
+    {
+      filter: 'columns',
+      expectedIds: [3],
+    },
+    {
+      filter: 'members',
+      expectedIds: [4],
+    },
+  ] as const)(
+    'returns only $filter activity',
+    ({ filter, expectedIds }) => {
+      const events = [
+        createEvent({
+          id: 1,
+          eventType: 'BOARD_UPDATED',
+        }),
+        createEvent({
+          id: 2,
+          eventType: 'TASK_CREATED',
+        }),
+        createEvent({
+          id: 3,
+          eventType: 'COLUMN_UPDATED',
+        }),
+        createEvent({
+          id: 4,
+          eventType: 'MEMBER_REMOVED',
+        }),
+        createEvent({
+          id: 5,
+          eventType: 'TASK_DELETED',
+        }),
+      ]
+
+      expect(
+        filterActivityEvents(events, filter).map(
+          (event) => event.id,
+        ),
+      ).toEqual(expectedIds)
+    },
+  )
+})
+
+describe('activity date grouping', () => {
+  const now = new Date(2026, 6, 20, 12, 0, 0)
+
+  function localTimestamp(
+    year: number,
+    monthIndex: number,
+    day: number,
+    hour: number,
+  ): string {
+    return new Date(
+      year,
+      monthIndex,
+      day,
+      hour,
+      0,
+      0,
+    ).toISOString()
+  }
+
+  it.each([
+    [
+      localTimestamp(2026, 6, 20, 0),
+      'today',
+    ],
+    [
+      localTimestamp(2026, 6, 19, 23),
+      'yesterday',
+    ],
+    [
+      localTimestamp(2026, 6, 18, 23),
+      'earlier',
+    ],
+    [
+      'not-a-date',
+      'earlier',
+    ],
+  ] as const)(
+    'groups %s as %s',
+    (createdAt, expectedGroup) => {
+      expect(
+        getActivityDateGroup(createdAt, now),
+      ).toBe(expectedGroup)
+    },
+  )
+
+  it('returns Today, Yesterday, and Earlier in display order', () => {
+    const events = [
+      createEvent({
+        id: 1,
+        createdAt: localTimestamp(
+          2026,
+          6,
+          18,
+          10,
+        ),
+      }),
+      createEvent({
+        id: 2,
+        createdAt: localTimestamp(
+          2026,
+          6,
+          20,
+          11,
+        ),
+      }),
+      createEvent({
+        id: 3,
+        createdAt: localTimestamp(
+          2026,
+          6,
+          19,
+          23,
+        ),
+      }),
+      createEvent({
+        id: 4,
+        createdAt: localTimestamp(
+          2026,
+          6,
+          20,
+          9,
+        ),
+      }),
+    ]
+
+    const groups = groupActivityEventsByDate(
+      events,
+      now,
+    )
+
+    expect(
+      groups.map((group) => group.dateGroup),
+    ).toEqual([
+      'today',
+      'yesterday',
+      'earlier',
+    ])
+    expect(
+      groups.map((group) =>
+        group.events.map((event) => event.id),
+      ),
+    ).toEqual([
+      [2, 4],
+      [3],
+      [1],
+    ])
+  })
+
+  it('omits empty date groups', () => {
+    const groups = groupActivityEventsByDate(
+      [
+        createEvent({
+          id: 1,
+          createdAt: localTimestamp(
+            2026,
+            6,
+            20,
+            8,
+          ),
+        }),
+      ],
+      now,
+    )
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0].dateGroup).toBe('today')
+    expect(groups[0].events).toHaveLength(1)
+  })
+})
 
 describe('getActivityVariant', () => {
   it.each([
