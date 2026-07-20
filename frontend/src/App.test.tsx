@@ -24,6 +24,10 @@ import type {
   AuthSession,
   UserAccount,
 } from './types/auth'
+import type {
+  WorkspaceSearchRequest,
+  WorkspaceSearchTarget,
+} from './types/search'
 
 vi.mock('./api/userAccount', () => ({
   updateDisplayName: vi.fn(),
@@ -33,14 +37,55 @@ vi.mock('./features/auth/AuthPanel', () => ({
   AuthPanel: () => <div>Authentication panel</div>,
 }))
 
+vi.mock('./components/WorkspaceSearchDialog', () => ({
+  WorkspaceSearchDialog: ({
+    onClose,
+    onSelectResult,
+  }: {
+    onClose: () => void
+    onSelectResult: (
+      target: WorkspaceSearchTarget,
+    ) => void
+  }) => (
+    <div
+      aria-label="Find your work"
+      role="dialog"
+    >
+      <span>Mock workspace search</span>
+
+      <button
+        type="button"
+        onClick={() => {
+          onSelectResult({
+            boardId: 42,
+            destination: 'columns',
+          })
+          onClose()
+        }}
+      >
+        Select mock task result
+      </button>
+
+      <button
+        type="button"
+        onClick={onClose}
+      >
+        Close mock search
+      </button>
+    </div>
+  ),
+}))
+
 vi.mock('./features/boards/BoardList', () => ({
   BoardList: ({
     currentUser,
     profileRefreshKey = 0,
+    searchRequest = null,
     onSelectedBoardChange,
   }: {
     currentUser: UserAccount
     profileRefreshKey?: number
+    searchRequest?: WorkspaceSearchRequest | null
     onSelectedBoardChange?: (
       hasSelectedBoard: boolean,
     ) => void
@@ -52,6 +97,12 @@ vi.mock('./features/boards/BoardList', () => ({
       </span>
       <span>
         Profile refresh key {profileRefreshKey}
+      </span>
+      <span>
+        Search request{' '}
+        {searchRequest
+          ? `${searchRequest.boardId} ${searchRequest.destination}`
+          : 'none'}
       </span>
       <button
         type="button"
@@ -241,6 +292,211 @@ describe('App workspace navigation integration', () => {
         name: 'Activity',
       }),
     ).toBeDisabled()
+  })
+
+  it.each([
+    {
+      shortcutName: 'Control',
+      ctrlKey: true,
+      metaKey: false,
+    },
+    {
+      shortcutName: 'Command',
+      ctrlKey: false,
+      metaKey: true,
+    },
+  ])(
+    'opens workspace Search with $shortcutName + K',
+    ({
+      ctrlKey,
+      metaKey,
+    }) => {
+      storeAuthenticatedSession()
+      render(<App />)
+
+      fireEvent.keyDown(window, {
+        key: 'k',
+        ctrlKey,
+        metaKey,
+      })
+
+      expect(
+        screen.getByRole('dialog', {
+          name: 'Find your work',
+        }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('does not open Search with the shortcut while signed out', () => {
+    render(<App />)
+
+    fireEvent.keyDown(window, {
+      key: 'k',
+      ctrlKey: true,
+    })
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Find your work',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Authentication panel'),
+    ).toBeInTheDocument()
+  })
+
+  it('does not intercept the Search shortcut inside a form field', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Account',
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Change',
+      }),
+    )
+
+    const displayNameInput =
+      screen.getByRole('textbox', {
+        name: 'Display name',
+      })
+
+    fireEvent.keyDown(displayNameInput, {
+      key: 'k',
+      ctrlKey: true,
+    })
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Find your work',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).toBeInTheDocument()
+    expect(displayNameInput).toHaveFocus()
+  })
+
+  it('opens and dismisses workspace Search without selecting a board', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Search',
+      }),
+    ).toBeEnabled()
+    expect(
+      screen.getByText('Search request none'),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Search',
+      }),
+    )
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Find your work',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Close mock search',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Find your work',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Board list'),
+    ).toBeInTheDocument()
+  })
+
+  it('forwards a selected Search result to BoardList and closes Search', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Search',
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Select mock task result',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Find your work',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Search request 42 columns',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps Account and Search dialogs mutually exclusive', async () => {
+    const user = userEvent.setup()
+
+    storeAuthenticatedSession()
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Search',
+      }),
+    )
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Find your work',
+      }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Account',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Find your work',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Portfolio Student',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('opens and dismisses the account profile without leaving the workspace', async () => {

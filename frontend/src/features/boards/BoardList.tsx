@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { FormEvent } from 'react'
 import { deleteBoard, getBoards, updateBoard } from '../../api/boards'
 import { subscribeToGlobalActivity } from '../../api/realtimeActivity'
@@ -10,6 +15,7 @@ import { BoardDetail } from './BoardDetail'
 import type { ActivityEvent } from '../../types/activity'
 import type { UserAccount } from '../../types/auth'
 import type { Board } from '../../types/board'
+import type { WorkspaceSearchRequest } from '../../types/search'
 
 type BoardListState =
   | { status: 'loading' }
@@ -34,12 +40,14 @@ function formatDateTime(value: string): string {
 type BoardListProps = {
   currentUser: UserAccount
   profileRefreshKey?: number
+  searchRequest?: WorkspaceSearchRequest | null
   onSelectedBoardChange?: (hasSelectedBoard: boolean) => void
 }
 
 export function BoardList({
   currentUser,
   profileRefreshKey = 0,
+  searchRequest = null,
   onSelectedBoardChange,
 }: BoardListProps) {
   const [state, setState] = useState<BoardListState>({ status: 'loading' })
@@ -50,6 +58,9 @@ export function BoardList({
   const [editName, setEditName] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [boardEditWarning, setBoardEditWarning] = useState<string | null>(null)
+  const processedSearchRequestIdRef =
+    useRef<number | null>(null)
+
   useEffect(() => {
     onSelectedBoardChange?.(selectedBoard !== null)
   }, [onSelectedBoardChange, selectedBoard])
@@ -79,6 +90,59 @@ export function BoardList({
     const boards = await getBoards()
     applyLoadedBoards(boards)
   }, [applyLoadedBoards])
+
+  useEffect(() => {
+    if (
+      !searchRequest ||
+      state.status !== 'success' ||
+      processedSearchRequestIdRef.current ===
+        searchRequest.requestId
+    ) {
+      return
+    }
+
+    const requestedBoard = state.boards.find(
+      (board) =>
+        board.id === searchRequest.boardId,
+    )
+
+    if (!requestedBoard) {
+      return
+    }
+
+    processedSearchRequestIdRef.current =
+      searchRequest.requestId
+    setSelectedBoard(requestedBoard)
+
+    const destinationId =
+      searchRequest.destination === 'columns'
+        ? 'column-workflow-section'
+        : 'board-detail-section'
+
+    window.requestAnimationFrame(() => {
+      const destination =
+        document.getElementById(destinationId)
+
+      if (!destination) {
+        return
+      }
+
+      const prefersReducedMotion =
+        window.matchMedia(
+          '(prefers-reduced-motion: reduce)',
+        ).matches
+
+      destination.scrollIntoView({
+        behavior: prefersReducedMotion
+          ? 'auto'
+          : 'smooth',
+        block: 'start',
+      })
+      destination.focus({
+        preventScroll: true,
+      })
+    })
+  }, [searchRequest, state])
 
   useEffect(() => {
     let ignoreResult = false

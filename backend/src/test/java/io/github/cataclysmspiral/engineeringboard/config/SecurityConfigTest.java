@@ -13,11 +13,14 @@ import java.util.Optional;
 import io.github.cataclysmspiral.engineeringboard.controller.BoardController;
 import io.github.cataclysmspiral.engineeringboard.controller.HealthController;
 import io.github.cataclysmspiral.engineeringboard.controller.UserAccountController;
+import io.github.cataclysmspiral.engineeringboard.controller.WorkspaceSearchController;
+import io.github.cataclysmspiral.engineeringboard.dto.WorkspaceSearchResponse;
 import io.github.cataclysmspiral.engineeringboard.model.UserAccount;
 import io.github.cataclysmspiral.engineeringboard.repository.UserAccountRepository;
 import io.github.cataclysmspiral.engineeringboard.service.BoardService;
 import io.github.cataclysmspiral.engineeringboard.service.JwtService;
 import io.github.cataclysmspiral.engineeringboard.service.UserAccountService;
+import io.github.cataclysmspiral.engineeringboard.service.WorkspaceSearchService;
 import io.jsonwebtoken.MalformedJwtException;
 
 import org.junit.jupiter.api.AfterEach;
@@ -39,7 +42,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest({
         HealthController.class,
         BoardController.class,
-        UserAccountController.class
+        UserAccountController.class,
+        WorkspaceSearchController.class
 })
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
@@ -52,6 +56,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private UserAccountService userAccountService;
+
+    @MockitoBean
+    private WorkspaceSearchService workspaceSearchService;
 
     @MockitoBean
     private JwtService jwtService;
@@ -95,6 +102,73 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(userAccountService);
+    }
+
+    @Test
+    void searchEndpointWithoutTokenShouldReturnUnauthorized()
+            throws Exception {
+        mockMvc.perform(
+                        get("/api/search")
+                                .queryParam("q", "release")
+                )
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(workspaceSearchService);
+    }
+
+    @Test
+    void searchEndpointWithValidTokenShouldReturnResults()
+            throws Exception {
+        UserAccount userAccount = new UserAccount(
+                "Portfolio Student",
+                "student@example.com",
+                "hashed-password"
+        );
+
+        when(jwtService.extractEmail("valid-token"))
+                .thenReturn("student@example.com");
+        when(userAccountRepository.findByEmail(
+                "student@example.com"
+        )).thenReturn(Optional.of(userAccount));
+        when(jwtService.isTokenValid(
+                "valid-token",
+                userAccount
+        )).thenReturn(true);
+        when(workspaceSearchService.search("release"))
+                .thenReturn(
+                        new WorkspaceSearchResponse(
+                                "release",
+                                List.of(),
+                                List.of(),
+                                List.of()
+                        )
+                );
+
+        mockMvc.perform(
+                        get("/api/search")
+                                .queryParam("q", "release")
+                                .header(
+                                        "Authorization",
+                                        "Bearer valid-token"
+                                )
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.query")
+                                .value("release")
+                )
+                .andExpect(
+                        jsonPath("$.boards")
+                                .isArray()
+                )
+                .andExpect(
+                        jsonPath("$.columns")
+                                .isArray()
+                )
+                .andExpect(
+                        jsonPath("$.tasks")
+                                .isArray()
+                );
     }
 
     @Test

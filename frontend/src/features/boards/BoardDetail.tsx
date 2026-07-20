@@ -418,7 +418,12 @@ export function BoardDetail({
   }, [])
 
   return (
-    <section className="board-detail-section" aria-label="Selected board details">
+    <section
+      id="board-detail-section"
+      className="board-detail-section"
+      aria-label="Selected board details"
+      tabIndex={-1}
+    >
       <div className="section-heading selected-board-heading">
         <div className="selected-board-accent" aria-hidden="true" />
 

@@ -67,13 +67,13 @@ describe('BoardWorkspaceNavigation', () => {
       'Account',
       'Boards',
       'Columns',
-      'SearchSoon',
+      'Search',
       'Activity',
       'Logout',
     ])
   })
 
-  it('disables board-dependent actions and the future search action', () => {
+  it('keeps Search available while board-dependent actions are disabled', () => {
     render(
       <BoardWorkspaceNavigation
         hasSelectedBoard={false}
@@ -88,9 +88,9 @@ describe('BoardWorkspaceNavigation', () => {
     ).toBeDisabled()
     expect(
       screen.getByRole('button', {
-        name: /Search\s*Soon/,
+        name: 'Search',
       }),
-    ).toBeDisabled()
+    ).toBeEnabled()
     expect(
       screen.getByRole('button', {
         name: 'Activity',
@@ -107,12 +107,9 @@ describe('BoardWorkspaceNavigation', () => {
     )
     expect(
       screen.getByRole('button', {
-        name: /Search\s*Soon/,
+        name: 'Search',
       }),
-    ).toHaveAttribute(
-      'title',
-      'Search coming later',
-    )
+    ).not.toHaveAttribute('title')
   })
 
   it('enables Columns and Activity when a board is selected', () => {
@@ -135,9 +132,9 @@ describe('BoardWorkspaceNavigation', () => {
     ).toBeEnabled()
     expect(
       screen.getByRole('button', {
-        name: /Search\s*Soon/,
+        name: 'Search',
       }),
-    ).toBeDisabled()
+    ).toBeEnabled()
   })
 
   it('scrolls to and focuses a destination', async () => {
@@ -211,6 +208,36 @@ describe('BoardWorkspaceNavigation', () => {
     )
     expect(accountButton).not.toHaveClass(
       'active',
+    )
+  })
+
+  it('opens workspace Search through the Search action', async () => {
+    const user = userEvent.setup()
+    const onOpenSearch = vi.fn()
+
+    render(
+      <BoardWorkspaceNavigation
+        hasSelectedBoard={false}
+        onLogout={() => undefined}
+        onOpenSearch={onOpenSearch}
+      />,
+    )
+
+    const searchButton = screen.getByRole(
+      'button',
+      {
+        name: 'Search',
+      },
+    )
+
+    await user.click(searchButton)
+
+    expect(onOpenSearch).toHaveBeenCalledOnce()
+    expect(searchButton).not.toHaveClass(
+      'active',
+    )
+    expect(searchButton).not.toHaveAttribute(
+      'aria-current',
     )
   })
 

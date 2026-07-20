@@ -3,7 +3,11 @@ package io.github.cataclysmspiral.engineeringboard.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.github.cataclysmspiral.engineeringboard.model.Task;
 
@@ -54,5 +58,48 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     Optional<Task> findByIdAndColumnBoardOwnerId(
             Long id,
             Long ownerId
+    );
+
+    /**
+     * Searches accessible tasks by title or description.
+     *
+     * Matching tasks are restricted to boards owned by or shared with the
+     * authenticated account before the result limit is applied.
+     *
+     * @param userAccountId authenticated user-account ID
+     * @param query normalized lowercase search text
+     * @param pageable result limit and page definition
+     * @return accessible matching tasks
+     */
+    @EntityGraph(attributePaths = {
+            "column",
+            "column.board",
+            "column.board.owner"
+    })
+    @Query("""
+            SELECT task
+            FROM Task task
+            JOIN task.column boardColumn
+            JOIN boardColumn.board board
+            WHERE (
+                    board.owner.id = :userAccountId
+                    OR EXISTS (
+                        SELECT boardMember.id
+                        FROM BoardMember boardMember
+                        WHERE boardMember.board = board
+                          AND boardMember.userAccount.id = :userAccountId
+                    )
+                  )
+              AND (
+                    LOWER(task.title) LIKE CONCAT('%', :query, '%')
+                    OR LOWER(COALESCE(task.description, ''))
+                        LIKE CONCAT('%', :query, '%')
+                  )
+            ORDER BY LOWER(task.title), task.id
+            """)
+    List<Task> searchAccessibleTasks(
+            @Param("userAccountId") Long userAccountId,
+            @Param("query") String query,
+            Pageable pageable
     );
 }

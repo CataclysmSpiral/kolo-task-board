@@ -20,9 +20,14 @@ import { updateDisplayName } from './api/userAccount'
 import { AccountProfileDialog } from './components/AccountProfileDialog'
 import { BoardWorkspaceNavigation } from './components/BoardWorkspaceNavigation'
 import { OperationSuccessToast } from './components/OperationSuccessToast'
+import { WorkspaceSearchDialog } from './components/WorkspaceSearchDialog'
 import { AuthPanel } from './features/auth/AuthPanel'
 import { BoardList } from './features/boards/BoardList'
 import type { AuthSession } from './types/auth'
+import type {
+  WorkspaceSearchRequest,
+  WorkspaceSearchTarget,
+} from './types/search'
 
 function App() {
   const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
@@ -36,6 +41,16 @@ function App() {
     isAccountProfileOpen,
     setIsAccountProfileOpen,
   ] = useState(false)
+  const [
+    isWorkspaceSearchOpen,
+    setIsWorkspaceSearchOpen,
+  ] = useState(false)
+  const [
+    workspaceSearchRequest,
+    setWorkspaceSearchRequest,
+  ] = useState<WorkspaceSearchRequest | null>(
+    null,
+  )
   const [
     isUpdatingDisplayName,
     setIsUpdatingDisplayName,
@@ -74,12 +89,16 @@ function App() {
       if (!storedSession) {
         setHasSelectedBoard(false)
         setIsAccountProfileOpen(false)
+        setIsWorkspaceSearchOpen(false)
+        setWorkspaceSearchRequest(null)
       }
     }
 
     function handleSessionCleared() {
       setHasSelectedBoard(false)
       setIsAccountProfileOpen(false)
+      setIsWorkspaceSearchOpen(false)
+      setWorkspaceSearchRequest(null)
       setAuthSession(null)
     }
 
@@ -167,11 +186,14 @@ function App() {
 
     setHasSelectedBoard(false)
     setIsAccountProfileOpen(false)
+    setIsWorkspaceSearchOpen(false)
+    setWorkspaceSearchRequest(null)
     setAuthSession(session)
   }
 
   const handleOpenAccount = useCallback(() => {
     setDisplayNameUpdateError(null)
+    setIsWorkspaceSearchOpen(false)
     setIsAccountProfileOpen(true)
   }, [])
 
@@ -180,9 +202,78 @@ function App() {
     setIsAccountProfileOpen(false)
   }, [])
 
+  const handleOpenSearch = useCallback(() => {
+    setIsAccountProfileOpen(false)
+    setDisplayNameUpdateError(null)
+    setIsWorkspaceSearchOpen(true)
+  }, [])
+
+  const handleCloseSearch = useCallback(() => {
+    setIsWorkspaceSearchOpen(false)
+  }, [])
+
+  useEffect(() => {
+    if (!authSession) {
+      return undefined
+    }
+
+    function handleSearchShortcut(
+      event: globalThis.KeyboardEvent,
+    ) {
+      if (
+        event.key.toLowerCase() !== 'k' ||
+        (!event.metaKey && !event.ctrlKey)
+      ) {
+        return
+      }
+
+      const target = event.target
+
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (
+          target instanceof HTMLElement &&
+          target.isContentEditable
+        )
+      ) {
+        return
+      }
+
+      event.preventDefault()
+      handleOpenSearch()
+    }
+
+    window.addEventListener(
+      'keydown',
+      handleSearchShortcut,
+    )
+
+    return () => {
+      window.removeEventListener(
+        'keydown',
+        handleSearchShortcut,
+      )
+    }
+  }, [authSession, handleOpenSearch])
+
+  const handleSearchResultSelected =
+    useCallback(
+      (target: WorkspaceSearchTarget) => {
+        setWorkspaceSearchRequest({
+          ...target,
+          requestId: Date.now(),
+        })
+      },
+      [],
+    )
+
   const handleLogout = useCallback(() => {
     setHasSelectedBoard(false)
     setIsAccountProfileOpen(false)
+    setIsWorkspaceSearchOpen(false)
+    setWorkspaceSearchRequest(null)
     setIsUpdatingDisplayName(false)
     setDisplayNameUpdateError(null)
     clearStoredAuthSession()
@@ -346,6 +437,7 @@ function App() {
             hasSelectedBoard={hasSelectedBoard}
             onLogout={handleLogout}
             onOpenAccount={handleOpenAccount}
+            onOpenSearch={handleOpenSearch}
           />
 
           {isAccountProfileOpen ? (
@@ -368,9 +460,19 @@ function App() {
             />
           ) : null}
 
+          {isWorkspaceSearchOpen ? (
+            <WorkspaceSearchDialog
+              onClose={handleCloseSearch}
+              onSelectResult={
+                handleSearchResultSelected
+              }
+            />
+          ) : null}
+
           <BoardList
             currentUser={authSession.user}
             profileRefreshKey={profileRefreshKey}
+            searchRequest={workspaceSearchRequest}
             onSelectedBoardChange={setHasSelectedBoard}
           />
         </>

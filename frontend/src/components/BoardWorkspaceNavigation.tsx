@@ -4,6 +4,7 @@ type BoardWorkspaceNavigationProps = {
   hasSelectedBoard: boolean
   onLogout: () => void
   onOpenAccount?: () => void
+  onOpenSearch?: () => void
 }
 
 type NavigationDestination =
@@ -144,6 +145,7 @@ export function BoardWorkspaceNavigation({
   hasSelectedBoard,
   onLogout,
   onOpenAccount,
+  onOpenSearch,
 }: BoardWorkspaceNavigationProps) {
   const [activeDestination, setActiveDestination] =
     useState<NavigationDestination | null>(null)
@@ -358,16 +360,12 @@ export function BoardWorkspaceNavigation({
 
         <button
           className="workspace-navigation-item"
-          disabled
-          title="Search coming later"
           type="button"
+          onClick={onOpenSearch}
         >
           <SearchIcon />
           <span className="workspace-navigation-label">
             Search
-          </span>
-          <span className="workspace-navigation-soon">
-            Soon
           </span>
         </button>
 

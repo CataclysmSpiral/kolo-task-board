@@ -38,7 +38,15 @@ vi.mock('./CreateBoardForm', () => ({
 }))
 
 vi.mock('./BoardDetail', () => ({
-  BoardDetail: () => <div>Selected board details</div>,
+  BoardDetail: ({
+    board,
+  }: {
+    board: Board
+  }) => (
+    <div>
+      Selected board details for {board.name}
+    </div>
+  ),
 }))
 
 const mockedGetBoards = vi.mocked(getBoards)
@@ -74,6 +82,24 @@ const sharedBoard: Board = {
 
 beforeEach(() => {
   vi.resetAllMocks()
+
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn().mockImplementation(
+      (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    ),
+  })
+
   mockedGetBoards.mockResolvedValue([board])
 })
 
@@ -147,6 +173,136 @@ describe('BoardList selected-board availability', () => {
       expect(
         onSelectedBoardChange,
       ).toHaveBeenLastCalledWith(true)
+    })
+  })
+})
+
+describe('BoardList Search selection', () => {
+  it('selects the requested board and opens board details', async () => {
+    mockedGetBoards.mockResolvedValue([
+      board,
+      sharedBoard,
+    ])
+
+    const destination =
+      document.createElement('section')
+    const scrollIntoView = vi.fn()
+    const focus = vi.fn()
+
+    destination.id = 'board-detail-section'
+
+    Object.defineProperties(destination, {
+      scrollIntoView: {
+        configurable: true,
+        value: scrollIntoView,
+      },
+      focus: {
+        configurable: true,
+        value: focus,
+      },
+    })
+
+    document.body.append(destination)
+
+    vi.spyOn(
+      window,
+      'requestAnimationFrame',
+    ).mockImplementation((callback) => {
+      callback(0)
+      return 1
+    })
+
+    const { rerender } = render(
+      <BoardList
+        currentUser={currentUser}
+        searchRequest={{
+          boardId: sharedBoard.id,
+          destination: 'board',
+          requestId: 1,
+        }}
+      />,
+    )
+
+    expect(
+      await screen.findByText(
+        `Selected board details for ${sharedBoard.name}`,
+      ),
+    ).toBeInTheDocument()
+
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    })
+    expect(focus).toHaveBeenCalledWith({
+      preventScroll: true,
+    })
+
+    rerender(
+      <BoardList
+        currentUser={currentUser}
+        searchRequest={{
+          boardId: sharedBoard.id,
+          destination: 'board',
+          requestId: 1,
+        }}
+      />,
+    )
+
+    expect(scrollIntoView).toHaveBeenCalledOnce()
+  })
+
+  it('opens the Columns destination for a column or task result', async () => {
+    const destination =
+      document.createElement('section')
+    const scrollIntoView = vi.fn()
+    const focus = vi.fn()
+
+    destination.id = 'column-workflow-section'
+
+    Object.defineProperties(destination, {
+      scrollIntoView: {
+        configurable: true,
+        value: scrollIntoView,
+      },
+      focus: {
+        configurable: true,
+        value: focus,
+      },
+    })
+
+    document.body.append(destination)
+
+    vi.spyOn(
+      window,
+      'requestAnimationFrame',
+    ).mockImplementation((callback) => {
+      callback(0)
+      return 1
+    })
+
+    render(
+      <BoardList
+        currentUser={currentUser}
+        searchRequest={{
+          boardId: board.id,
+          destination: 'columns',
+          requestId: 2,
+        }}
+      />,
+    )
+
+    expect(
+      await screen.findByText(
+        `Selected board details for ${board.name}`,
+      ),
+    ).toBeInTheDocument()
+
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    })
+    expect(focus).toHaveBeenCalledWith({
+      preventScroll: true,
     })
   })
 })
@@ -248,7 +404,9 @@ describe('BoardList card presentation', () => {
     )
 
     expect(
-      screen.getByText('Selected board details'),
+      screen.getByText(
+        `Selected board details for ${board.name}`,
+      ),
     ).toBeInTheDocument()
   })
 })

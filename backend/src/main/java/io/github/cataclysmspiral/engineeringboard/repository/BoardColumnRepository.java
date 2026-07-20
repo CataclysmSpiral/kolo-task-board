@@ -3,7 +3,11 @@ package io.github.cataclysmspiral.engineeringboard.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.github.cataclysmspiral.engineeringboard.model.BoardColumn;
 
@@ -54,5 +58,43 @@ public interface BoardColumnRepository extends JpaRepository<BoardColumn, Long> 
     Optional<BoardColumn> findByIdAndBoardOwnerId(
             Long id,
             Long ownerId
+    );
+
+    /**
+     * Searches accessible columns by name.
+     *
+     * The owner-or-member condition is part of the database query, preventing
+     * columns from unrelated boards from entering the result set.
+     *
+     * @param userAccountId authenticated user-account ID
+     * @param query normalized lowercase search text
+     * @param pageable result limit and page definition
+     * @return accessible matching columns
+     */
+    @EntityGraph(attributePaths = {
+            "board",
+            "board.owner"
+    })
+    @Query("""
+            SELECT boardColumn
+            FROM BoardColumn boardColumn
+            JOIN boardColumn.board board
+            WHERE (
+                    board.owner.id = :userAccountId
+                    OR EXISTS (
+                        SELECT boardMember.id
+                        FROM BoardMember boardMember
+                        WHERE boardMember.board = board
+                          AND boardMember.userAccount.id = :userAccountId
+                    )
+                  )
+              AND LOWER(boardColumn.name)
+                    LIKE CONCAT('%', :query, '%')
+            ORDER BY LOWER(boardColumn.name), boardColumn.id
+            """)
+    List<BoardColumn> searchAccessibleColumns(
+            @Param("userAccountId") Long userAccountId,
+            @Param("query") String query,
+            Pageable pageable
     );
 }
