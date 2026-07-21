@@ -19,6 +19,7 @@ import {
 import { updateDisplayName } from './api/userAccount'
 import { AccountProfileDialog } from './components/AccountProfileDialog'
 import { BoardWorkspaceNavigation } from './components/BoardWorkspaceNavigation'
+import { KoloBrand } from './components/KoloBrand'
 import { OperationSuccessToast } from './components/OperationSuccessToast'
 import { WorkspaceSearchDialog } from './components/WorkspaceSearchDialog'
 import { AuthPanel } from './features/auth/AuthPanel'
@@ -433,6 +434,8 @@ function App() {
 
       {authSession ? (
         <>
+          <KoloBrand />
+
           <BoardWorkspaceNavigation
             hasSelectedBoard={hasSelectedBoard}
             onLogout={handleLogout}
