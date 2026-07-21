@@ -1,0 +1,17 @@
+target
+*.class
+
+.git
+.gitignore
+
+.idea
+.vscode
+*.iml
+
+.DS_Store
+
+*.log
+.env
+.env.*
+
+README.md

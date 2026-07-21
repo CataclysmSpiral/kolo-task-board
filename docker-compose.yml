@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:17
-    container_name: engineering-board-postgres
+    container_name: kolo-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: taskboard_db
@@ -11,6 +11,58 @@ services:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U taskboard_user -d taskboard_db
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: kolo-backend:local
+    container_name: kolo-backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskboard_db
+      SPRING_DATASOURCE_USERNAME: taskboard_user
+      SPRING_DATASOURCE_PASSWORD: taskboard_password
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: "false"
+      APP_JWT_SECRET: local-docker-demo-secret-key-for-kolo-jwt-change-before-production
+      APP_JWT_EXPIRATION_MILLIS: "21600000"
+      JAVA_OPTS: -XX:MaxRAMPercentage=75.0
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl --fail --silent --show-error http://127.0.0.1:8080/api/health
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    image: kolo-frontend:local
+    container_name: kolo-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:
