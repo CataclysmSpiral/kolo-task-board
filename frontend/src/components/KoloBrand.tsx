@@ -52,11 +52,21 @@ function KoloLogoMark() {
   )
 }
 
-export function KoloBrand() {
+type KoloBrandProps = {
+  alwaysExpanded?: boolean
+}
+
+export function KoloBrand({
+  alwaysExpanded = false,
+}: KoloBrandProps) {
+  const className = alwaysExpanded
+    ? 'kolo-brand kolo-brand-always-expanded'
+    : 'kolo-brand'
+
   return (
     <button
       aria-label="Refresh Kolo"
-      className="kolo-brand"
+      className={className}
       type="button"
       onClick={() => {
         window.location.reload()

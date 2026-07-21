@@ -28,6 +28,9 @@ describe('OperationFeedbackMessage', () => {
     const alert = screen.getByRole('alert')
 
     expect(alert).toHaveTextContent(
+      'Member email is required',
+    )
+    expect(alert).not.toHaveTextContent(
       'Member email is required.',
     )
     expect(alert).toHaveClass('form-error')

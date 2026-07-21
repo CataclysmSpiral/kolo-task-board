@@ -19,7 +19,7 @@ export function OperationFeedbackMessage({
 
   return (
     <p className="form-error" role="alert">
-      {feedback.message}
+      {feedback.message.trim().replace(/\.+$/, '')}
     </p>
   )
 }

@@ -118,7 +118,7 @@ describe('searchWorkspace', () => {
     await expect(
       searchWorkspace('release'),
     ).rejects.toThrow(
-      'Could not search the workspace. Please try again.',
+      'Could not search the workspace. Please try again',
     )
   })
 })

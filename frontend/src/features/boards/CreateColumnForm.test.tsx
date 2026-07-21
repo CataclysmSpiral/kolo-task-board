@@ -86,7 +86,7 @@ describe('CreateColumnForm', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Column name is required.')
+    ).toHaveTextContent('Column name is required')
     expect(mockedCreateBoardColumn).not.toHaveBeenCalled()
   })
 
@@ -109,7 +109,7 @@ describe('CreateColumnForm', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Column name is required.')
+    ).toHaveTextContent('Column name is required')
 
     await user.type(
       screen.getByLabelText('Column name'),

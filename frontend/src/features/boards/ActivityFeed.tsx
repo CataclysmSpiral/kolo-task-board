@@ -276,7 +276,7 @@ export function ActivityFeed({
               message:
                 error instanceof Error
                   ? error.message
-                  : 'An unknown error occurred while loading activity.',
+                  : 'An unknown error occurred while loading activity',
             }
           })
         }
@@ -375,7 +375,7 @@ export function ActivityFeed({
             message:
               error instanceof Error
                 ? error.message
-                : 'An unknown error occurred while polling activity.',
+                : 'An unknown error occurred while polling activity',
           })
         }
       }
@@ -414,7 +414,7 @@ export function ActivityFeed({
         message:
           error instanceof Error
             ? error.message
-            : 'An unknown error occurred while refreshing activity.',
+            : 'An unknown error occurred while refreshing activity',
       })
     } finally {
       setIsManualRefreshRunning(false)

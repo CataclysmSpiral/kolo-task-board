@@ -101,7 +101,7 @@ export function BoardMembersPanel({
               message:
                 error instanceof Error
                   ? error.message
-                  : 'An unknown error occurred while loading members.',
+                  : 'An unknown error occurred while loading members',
             }
           })
         }
@@ -124,7 +124,7 @@ export function BoardMembersPanel({
     const normalizedEmail = memberEmail.trim()
 
     if (!normalizedEmail) {
-      showMemberError('Member email is required.')
+      showMemberError('Member email is required')
       return
     }
 
@@ -164,7 +164,7 @@ export function BoardMembersPanel({
       showMemberError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while adding the member.',
+          : 'An unknown error occurred while adding the member',
       )
     } finally {
       setIsAddingMember(false)
@@ -211,7 +211,7 @@ export function BoardMembersPanel({
       showMemberError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while removing the member.',
+          : 'An unknown error occurred while removing the member',
       )
     } finally {
       setRemovingUserAccountId(null)

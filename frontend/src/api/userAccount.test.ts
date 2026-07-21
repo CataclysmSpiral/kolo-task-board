@@ -133,7 +133,7 @@ describe('updateDisplayName', () => {
         displayName: 'Saife',
       }),
     ).rejects.toThrow(
-      'Could not update the display name. Please try again.',
+      'Could not update the display name. Please try again',
     )
   })
 })

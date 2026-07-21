@@ -20,7 +20,7 @@ async function parseSearchError(
     // Use the generic user-facing message below.
   }
 
-  return 'Could not search the workspace. Please try again.'
+  return 'Could not search the workspace. Please try again'
 }
 
 export async function searchWorkspace(

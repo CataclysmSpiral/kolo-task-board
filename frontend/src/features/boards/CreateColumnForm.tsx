@@ -27,14 +27,14 @@ export function CreateColumnForm({
     const trimmedName = name.trim()
 
     if (!trimmedName) {
-      setStatus({ type: 'error', message: 'Column name is required.' })
+      setStatus({ type: 'error', message: 'Column name is required' })
       return
     }
 
     if (trimmedName.length > 120) {
       setStatus({
         type: 'error',
-        message: 'Column name must be at most 120 characters.',
+        message: 'Column name must be at most 120 characters',
       })
       return
     }
@@ -56,7 +56,7 @@ export function CreateColumnForm({
         message:
           error instanceof Error
             ? error.message
-            : 'An unknown error occurred while creating the column.',
+            : 'An unknown error occurred while creating the column',
       })
     }
   }

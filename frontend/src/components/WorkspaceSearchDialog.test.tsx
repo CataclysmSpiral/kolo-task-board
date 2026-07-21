@@ -338,7 +338,7 @@ describe('WorkspaceSearchDialog', () => {
   it('shows a restrained error while preserving the query', async () => {
     mockedSearchWorkspace.mockRejectedValue(
       new Error(
-        'Could not search the workspace. Please try again.',
+        'Could not search the workspace. Please try again',
       ),
     )
 
@@ -366,7 +366,7 @@ describe('WorkspaceSearchDialog', () => {
     expect(
       screen.getByRole('alert'),
     ).toHaveTextContent(
-      'Could not search the workspace. Please try again.',
+      'Could not search the workspace. Please try again',
     )
     expect(input).toHaveValue('release')
   })

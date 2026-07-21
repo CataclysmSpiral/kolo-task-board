@@ -180,14 +180,14 @@ export function AccountProfileDialog({
 
     if (!normalizedDisplayName) {
       setDisplayNameValidationError(
-        'Display name is required.',
+        'Display name is required',
       )
       return
     }
 
     if (normalizedDisplayName.length > 120) {
       setDisplayNameValidationError(
-        'Display name must be at most 120 characters.',
+        'Display name must be at most 120 characters',
       )
       return
     }

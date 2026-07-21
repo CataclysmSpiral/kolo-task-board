@@ -190,7 +190,7 @@ export function ColumnTasks({
               message:
                 error instanceof Error
                   ? error.message
-                  : 'An unknown error occurred while loading tasks.',
+                  : 'An unknown error occurred while loading tasks',
             }
           })
         }
@@ -356,7 +356,7 @@ export function ColumnTasks({
       showTaskError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while updating the task.',
+          : 'An unknown error occurred while updating the task',
       )
     } finally {
       setUpdatingTaskId(null)
@@ -401,7 +401,7 @@ export function ColumnTasks({
       showTaskError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while deleting the task.',
+          : 'An unknown error occurred while deleting the task',
       )
     } finally {
       setDeletingTaskId(null)
@@ -441,7 +441,7 @@ export function ColumnTasks({
       showTaskError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while moving the task.',
+          : 'An unknown error occurred while moving the task',
       )
     } finally {
       stopAutoScroll()
@@ -486,7 +486,7 @@ export function ColumnTasks({
       showTaskError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while reordering the task.',
+          : 'An unknown error occurred while reordering the task',
       )
     } finally {
       setMovingTaskId(null)

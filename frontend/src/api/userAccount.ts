@@ -31,7 +31,7 @@ async function parseDisplayNameError(
     // Fall back to the generic user-facing message below.
   }
 
-  return 'Could not update the display name. Please try again.'
+  return 'Could not update the display name. Please try again'
 }
 
 export async function updateDisplayName(

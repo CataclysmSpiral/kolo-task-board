@@ -410,7 +410,7 @@ describe('ColumnTasks movement routing', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Unable to move the task.')
+    ).toHaveTextContent('Unable to move the task')
     expect(onTaskMoved).not.toHaveBeenCalled()
     expect(
       screen.queryByRole('status'),
@@ -571,7 +571,7 @@ describe('ColumnTasks same-column ordering controls', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Unable to reorder the task.')
+    ).toHaveTextContent('Unable to reorder the task')
 
     expect(onTaskMoved).not.toHaveBeenCalled()
   })

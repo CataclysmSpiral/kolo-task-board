@@ -161,7 +161,7 @@ export function BoardList({
             message:
               error instanceof Error
                 ? error.message
-                : 'An unknown error occurred while loading boards.',
+                : 'An unknown error occurred while loading boards',
           })
         }
       }
@@ -252,17 +252,17 @@ export function BoardList({
     const trimmedDescription = editDescription.trim()
 
     if (!trimmedName) {
-      showBoardError('Board name is required.')
+      showBoardError('Board name is required')
       return
     }
 
     if (trimmedName.length > 120) {
-      showBoardError('Board name must be at most 120 characters.')
+      showBoardError('Board name must be at most 120 characters')
       return
     }
 
     if (trimmedDescription.length > 500) {
-      showBoardError('Description must be at most 500 characters.')
+      showBoardError('Description must be at most 500 characters')
       return
     }
 
@@ -313,7 +313,7 @@ export function BoardList({
       showBoardError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while updating the board.',
+          : 'An unknown error occurred while updating the board',
       )
     } finally {
       setUpdatingBoardId(null)
@@ -361,7 +361,7 @@ export function BoardList({
       showBoardError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while deleting the board.',
+          : 'An unknown error occurred while deleting the board',
       )
     } finally {
       setDeletingBoardId(null)

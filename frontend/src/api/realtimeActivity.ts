@@ -41,7 +41,7 @@ function createActivityClient(
 
   if (!authSession) {
     throw new Error(
-      'An authenticated session is required for real-time updates.',
+      'An authenticated session is required for real-time updates',
     )
   }
 

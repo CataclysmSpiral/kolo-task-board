@@ -183,7 +183,7 @@ export function WorkspaceSearchDialog({
               message:
                 error instanceof Error
                   ? error.message
-                  : 'Could not search the workspace. Please try again.',
+                  : 'Could not search the workspace. Please try again',
             })
           }
         }

@@ -23,14 +23,14 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
     const trimmedDescription = description.trim()
 
     if (!trimmedName) {
-      setStatus({ type: 'error', message: 'Board name is required.' })
+      setStatus({ type: 'error', message: 'Board name is required' })
       return
     }
 
     if (trimmedName.length > 120) {
       setStatus({
         type: 'error',
-        message: 'Board name must be at most 120 characters.',
+        message: 'Board name must be at most 120 characters',
       })
       return
     }
@@ -38,7 +38,7 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
     if (trimmedDescription.length > 500) {
       setStatus({
         type: 'error',
-        message: 'Description must be at most 500 characters.',
+        message: 'Description must be at most 500 characters',
       })
       return
     }
@@ -61,7 +61,7 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
         message:
           error instanceof Error
             ? error.message
-            : 'An unknown error occurred while creating the board.',
+            : 'An unknown error occurred while creating the board',
       })
     }
   }

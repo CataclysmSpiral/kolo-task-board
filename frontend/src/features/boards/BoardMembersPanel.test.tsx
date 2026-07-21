@@ -463,7 +463,7 @@ describe('BoardMembersPanel feedback lifecycle', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Member email is required.')
+    ).toHaveTextContent('Member email is required')
     expect(mockedAddBoardMember).not.toHaveBeenCalled()
   })
 })

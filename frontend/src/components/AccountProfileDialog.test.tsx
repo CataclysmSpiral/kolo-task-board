@@ -230,7 +230,7 @@ describe('AccountProfileDialog display-name editing', () => {
     expect(
       screen.getByRole('alert'),
     ).toHaveTextContent(
-      'Display name is required.',
+      'Display name is required',
     )
     expect(input).toHaveAttribute(
       'aria-invalid',

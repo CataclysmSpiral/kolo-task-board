@@ -100,7 +100,7 @@ export function BoardDetail({
               message:
                 error instanceof Error
                   ? error.message
-                  : 'An unknown error occurred while loading columns.',
+                  : 'An unknown error occurred while loading columns',
             }
           })
         }
@@ -166,20 +166,20 @@ export function BoardDetail({
     const position = Number(editColumnPosition)
 
     if (!trimmedName) {
-      showColumnError('Column name is required.')
+      showColumnError('Column name is required')
       return
     }
 
     if (trimmedName.length > 120) {
       showColumnError(
-        'Column name must be at most 120 characters.',
+        'Column name must be at most 120 characters',
       )
       return
     }
 
     if (!Number.isInteger(position) || position < 0) {
       showColumnError(
-        'Column position must be a non-negative whole number.',
+        'Column position must be a non-negative whole number',
       )
       return
     }
@@ -247,7 +247,7 @@ export function BoardDetail({
       showColumnError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while updating the column.',
+          : 'An unknown error occurred while updating the column',
       )
     } finally {
       setUpdatingColumnId(null)
@@ -295,7 +295,7 @@ export function BoardDetail({
       showColumnError(
         error instanceof Error
           ? error.message
-          : 'An unknown error occurred while deleting the column.',
+          : 'An unknown error occurred while deleting the column',
       )
     } finally {
       setDeletingColumnId(null)

@@ -314,7 +314,7 @@ function App() {
         setDisplayNameUpdateError(
           error instanceof Error
             ? error.message
-            : 'An unknown error occurred while updating the display name.',
+            : 'An unknown error occurred while updating the display name',
         )
 
         return false

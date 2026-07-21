@@ -91,7 +91,7 @@ describe('CreateBoardForm', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Board name is required.')
+    ).toHaveTextContent('Board name is required')
     expect(mockedCreateBoard).not.toHaveBeenCalled()
   })
 
@@ -112,7 +112,7 @@ describe('CreateBoardForm', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Board name is required.')
+    ).toHaveTextContent('Board name is required')
 
     await user.type(
       screen.getByLabelText('Description'),
@@ -131,7 +131,7 @@ describe('CreateBoardForm', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Board name is required.')
+    ).toHaveTextContent('Board name is required')
 
     await user.type(
       screen.getByLabelText('Board name'),
