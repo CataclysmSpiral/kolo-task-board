@@ -28,6 +28,7 @@ services:
     container_name: kolo-backend
     restart: unless-stopped
     environment:
+      SPRING_PROFILES_ACTIVE: demo
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskboard_db
       SPRING_DATASOURCE_USERNAME: taskboard_user
       SPRING_DATASOURCE_PASSWORD: taskboard_password

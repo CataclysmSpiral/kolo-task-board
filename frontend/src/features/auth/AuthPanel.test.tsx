@@ -333,3 +333,70 @@ describe('AuthPanel authentication', () => {
     )
   })
 })
+
+describe('AuthPanel demo access integration', () => {
+  it('opens the prepared demo access dialog from the neutral trigger', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <AuthPanel onAuthenticated={vi.fn()} />,
+    )
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Explore the Kolo demo',
+      }),
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'View demo access',
+      }),
+    )
+
+    const dialog = screen.getByRole('dialog', {
+      name: 'Explore the Kolo demo',
+    })
+
+    expect(dialog).toBeVisible()
+    expect(dialog).toHaveTextContent(
+      'owner@kolo.local',
+    )
+    expect(dialog).toHaveTextContent(
+      'collaborator@kolo.local',
+    )
+    expect(
+      screen.getByRole('button', {
+        name: 'Close demo access',
+      }),
+    ).toHaveFocus()
+  })
+
+  it('closes the dialog and restores focus to the demo trigger', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <AuthPanel onAuthenticated={vi.fn()} />,
+    )
+
+    const trigger = screen.getByRole('button', {
+      name: 'View demo access',
+    })
+
+    await user.click(trigger)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Close demo access',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Explore the Kolo demo',
+      }),
+    ).not.toBeInTheDocument()
+
+    expect(trigger).toHaveFocus()
+  })
+})

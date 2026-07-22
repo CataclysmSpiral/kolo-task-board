@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { loginUser, registerUser } from '../../api/auth'
+import { DemoAccessDialog } from '../../components/DemoAccessDialog'
 import { KoloBrand } from '../../components/KoloBrand'
 import type { AuthSession } from '../../types/auth'
 
@@ -443,6 +444,8 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [status, setStatus] = useState<FormStatus>({ type: 'idle' })
+  const [isDemoAccessOpen, setIsDemoAccessOpen] =
+    useState(false)
 
   const isRegisterMode = mode === 'register'
   const isSubmitting = status.type === 'submitting'
@@ -734,6 +737,23 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           </div>
         </div>
       </div>
+
+      <p className="auth-demo-access-copy">
+        Want to explore first?{' '}
+        <button
+          className="auth-demo-access-button"
+          type="button"
+          onClick={() => setIsDemoAccessOpen(true)}
+        >
+          View demo access
+        </button>
+      </p>
+
+      {isDemoAccessOpen ? (
+        <DemoAccessDialog
+          onClose={() => setIsDemoAccessOpen(false)}
+        />
+      ) : null}
     </section>
   )
 }

@@ -197,7 +197,7 @@ export function AccountProfileDialog({
       user.displayName.trim()
     ) {
       setDisplayNameValidationError(
-        'Change the display name before saving.',
+        'Change the display name before saving',
       )
       return
     }

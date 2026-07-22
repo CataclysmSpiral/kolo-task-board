@@ -283,7 +283,7 @@ describe('AccountProfileDialog display-name editing', () => {
     expect(
       screen.getByRole('alert'),
     ).toHaveTextContent(
-      'Change the display name before saving.',
+      'Change the display name before saving',
     )
     expect(
       onUpdateDisplayName,

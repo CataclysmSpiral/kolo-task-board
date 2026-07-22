@@ -3,10 +3,16 @@ FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
 COPY pom.xml .
-RUN mvn -B -ntp dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -ntp \
+    -Dmaven.wagon.http.retryHandler.count=5 \
+    dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -ntp package -DskipTests \
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -ntp \
+    -Dmaven.wagon.http.retryHandler.count=5 \
+    package -DskipTests \
     && executable_jar="$(find target -maxdepth 1 -type f -name '*.jar' ! -name '*.original' | head -n 1)" \
     && test -n "$executable_jar" \
     && cp "$executable_jar" /workspace/application.jar
