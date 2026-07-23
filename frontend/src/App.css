@@ -8598,3 +8598,33 @@ body:has(.auth-section) {
   background: rgba(18, 17, 36, 0.94);
   backdrop-filter: blur(10px);
 }
+
+/* Keep the mobile authentication scrollbar consistent with Kolo */
+@media (max-width: 620px) {
+  .auth-section {
+    scrollbar-color:
+      rgba(167, 139, 250, 0.4)
+      rgba(8, 10, 20, 0.32);
+    scrollbar-width: thin;
+  }
+
+  .auth-section::-webkit-scrollbar {
+    width: 7px;
+  }
+
+  .auth-section::-webkit-scrollbar-track {
+    background: rgba(8, 10, 20, 0.32);
+  }
+
+  .auth-section::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: rgba(167, 139, 250, 0.4);
+    background-clip: padding-box;
+  }
+
+  .auth-section::-webkit-scrollbar-thumb:hover {
+    background: rgba(196, 181, 253, 0.58);
+    background-clip: padding-box;
+  }
+}
