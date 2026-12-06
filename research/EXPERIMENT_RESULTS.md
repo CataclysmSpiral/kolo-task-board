@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document records the results of the REST-versus-WebSocket synchronization experiment for the Real-Time Collaborative Engineering Board.
+This document records the results of the REST-versus-WebSocket synchronization experiment conducted during the development of Kolo, originally introduced as the Real-Time Collaborative Engineering Board.
 
 The experiment compares how different synchronization approaches keep multiple browser sessions updated when board activity happens.
 
@@ -400,18 +400,22 @@ Experiment-time limitations:
 
 Post-experiment implementation update:
 
-- board, membership, column, task, and activity routes require JWT authentication
+- profile, search, board, membership, column, task, and Activity routes require JWT authentication
 - board lists include boards owned by or shared with the authenticated account
 - board editing, deletion, and membership administration are owner-only
-- board lookup, column workflows, task workflows, and board-specific activity allow the owner or an approved member
-- persisted activity identifies the account that performed each operation
+- board lookup, column workflows, task workflows, and board-specific Activity allow the owner or an approved member
+- persisted Activity identifies the account that performed each operation
+- historical Activity resolves the actor's current display name
 - STOMP `CONNECT` frames require JWT authentication
-- participant-targeted private user destinations replaced shared activity topics
-- membership addition and removal publish targeted board-list notifications
+- participant-targeted private user destinations replaced shared Activity topics
+- membership addition and removal persist `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
+- membership changes publish targeted board-list notifications
+- removed accounts lose backend access immediately
+- revoked board cards and selected-board state are cleaned automatically
 - same-account and shared-member real-time updates were verified
 - unrelated-account REST and WebSocket isolation was verified
-- membership changes are not yet persisted in board activity history
-- automatic cleanup of stale revoked-board frontend state remains follow-up work
+- same-column Move up and Move down ordering uses contiguous task positions
+- the final environment uses three-service Docker Compose startup and deterministic demo data
 
 These capabilities were implemented after the experiment and are not part of the original synchronization measurements or screenshot evidence.
 
@@ -432,18 +436,28 @@ After the experiment, the application moved to JWT-authenticated, participant-ta
 /user/queue/boards/{boardId}/activity
 ```
 
-The current product adds:
+The current Kolo product adds:
 
+- responsive Login and Registration
+- JWT-authenticated REST and STOMP communication
+- account profile and display-name updates
+- current display names in historical Activity
+- authenticated workspace search
 - authoritative board ownership
 - owner-managed shared-board membership
 - owner-or-member collaboration access
-- actor-attributed activity history
-- participant-targeted activity delivery
-- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- actor-attributed Activity history
+- persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
+- participant-targeted private delivery
+- automatic revoked-board and selected-board cleanup
 - same-account and shared-member synchronization
+- same-column Move up and Move down task ordering
+- normalized contiguous task positions
+- full-stack Docker Compose startup
+- deterministic Docker demo data
 - unrelated-account isolation
 
-The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports activity and board-state synchronization for authorized participants.
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports Activity and board-state synchronization for authorized participants.
 
 Three-account acceptance testing distinguished:
 
@@ -453,9 +467,9 @@ Account B: approved board member
 Account C: unrelated account
 ```
 
-The testing verified that owner and member operations synchronize across authorized sessions, while the unrelated account remains isolated. Membership removal revokes backend access immediately.
+The testing verified that owner and member operations synchronize across authorized sessions, while the unrelated account remains isolated.
 
-A known frontend limitation remains because the removed account can retain a stale board card and selected-board shell until manual refresh.
+Membership removal revokes backend access immediately, persists `MEMBER_REMOVED` Activity, sends a global notification to the removed account, reloads the affected account's accessible boards, removes the revoked board card, and clears selected-board state.
 
 This later product evolution does not invalidate the synchronization comparison. WebSocket delivery remains backend-pushed, HTTP polling remains interval-based, and manual refresh remains user-triggered.
 
@@ -483,7 +497,7 @@ The synchronization experiment is complete for the documented local-development 
 
 The original measurements and screenshots remain preserved as experiment evidence. They demonstrate manual refresh, HTTP polling, WebSocket live updates, and reconnect behavior.
 
-The evidence does not demonstrate the authentication, ownership, membership, actor-attribution, participant-targeted delivery, session-expiration, or operation-feedback capabilities implemented afterward.
+The evidence does not demonstrate the later authentication, ownership, membership, Activity attribution, participant-targeted delivery, profile, workspace-search, normalized-ordering, session-expiration, operation-feedback, Docker, or demo capabilities.
 
 Completed outputs:
 
@@ -496,12 +510,14 @@ Completed outputs:
 - evidence scope documented in `research/evidence/README.md`
 - final research report documented in `research/RESEARCH_REPORT.md`
 
-Post-experiment functionality was verified separately through automated tests and multi-account acceptance testing.
+Post-experiment Kolo functionality was verified separately through automated tests, multi-account acceptance testing, and Docker runtime verification.
 
-Possible future research could include:
+Further investigation beyond the completed Kolo portfolio scope could examine:
 
 - deployed-environment timing measurements
 - more precise timestamp-based measurements
-- larger multi-user synchronization scenarios
+- larger authenticated multi-user synchronization scenarios
 - concurrent-update conflict experiments
 - external-broker behavior in a multi-instance deployment
+- synchronization behavior across horizontally scaled backend instances
+- long-duration reconnect and message-loss experiments

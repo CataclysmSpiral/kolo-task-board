@@ -1,6 +1,6 @@
 # Research Evidence
 
-This folder stores visual evidence for the synchronization experiment in the Real-Time Collaborative Engineering Board project.
+This folder stores visual evidence for the synchronization experiment conducted during the development of Kolo, a real-time collaborative task board. The project was originally introduced as the Real-Time Collaborative Engineering Board when the experiment was performed.
 
 The screenshots in this folder support the experiment results documented in:
 
@@ -55,19 +55,28 @@ WebSocket
 The screenshots should not be interpreted as evidence of:
 
 - JWT authentication
+- the final Kolo Login and Registration experience
 - authoritative board ownership
 - owner-managed board membership
 - owner-or-member collaboration authorization
-- actor-attributed activity history
+- actor-attributed Activity history
+- persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
 - participant-targeted private WebSocket delivery
 - unrelated-account REST or WebSocket isolation
-- membership addition or removal synchronization
+- automatic revoked-board cleanup
+- account profile and display-name updates
+- current display names in historical Activity
+- authenticated workspace search
+- same-column Move up and Move down task ordering
+- normalized contiguous task positions
 - frontend session-expiration handling
 - semantic operation feedback
+- full-stack Docker Compose startup
+- the deterministic Docker demo environment
 
 Those capabilities were implemented after the original synchronization experiment and verified separately through automated tests and multi-account acceptance testing.
 
-The current product uses an authoritative owner, approved members, and unrelated-account isolation. These later capabilities must not be presented as though they existed during the original experiment.
+The current Kolo product uses an authoritative owner, approved members, persisted membership Activity, participant-targeted delivery, and unrelated-account isolation. These later capabilities must not be presented as though they existed during the original experiment.
 
 ---
 
@@ -251,7 +260,7 @@ All eight required synchronization-experiment screenshots are present:
 - [x] Test D WebSocket Connecting state — `screenshots/test-d-websocket-connecting.png`
 - [x] Test D WebSocket Live after reconnect — `screenshots/test-d-websocket-live-after-reconnect.png`
 
-These files document synchronization behavior only. They are not evidence for later authentication, membership, activity-attribution, or access-control milestones.
+These files document synchronization behavior only. They are not evidence for later authentication, membership, Activity attribution, access control, workspace search, profile updates, normalized task ordering, full-stack Docker, or deterministic demo milestones.
 
 ---
 
@@ -264,15 +273,20 @@ The evidence set intentionally preserves experiment-time application behavior. E
 If separate post-experiment evidence is added, use clearly named files that distinguish it from the original synchronization experiment, for example:
 
 ```text
+kolo-login-registration.png
+kolo-demo-access-dialog.png
 security-three-account-isolation.png
-membership-add-board-list-sync.png
-membership-remove-access-revocation.png
+membership-add-activity-and-board-sync.png
+membership-remove-activity-and-revocation-cleanup.png
 shared-member-realtime-column-update.png
-activity-actor-attribution.png
+activity-current-display-name.png
+workspace-search-access-isolation.png
+task-move-up-down-ordering.png
+docker-three-service-health.png
 session-expiration-cleanup.png
 ```
 
-Post-experiment evidence should document the authoritative owner, approved member, and unrelated account separately. It should also distinguish immediate backend access revocation from the known stale selected-board frontend issue.
+Post-experiment evidence should document the authoritative owner, approved member, and unrelated account separately. Membership-removal evidence should distinguish immediate backend access revocation, the persisted `MEMBER_REMOVED` Activity event, affected-account board-list synchronization, and automatic selected-board cleanup.
 
 If additional synchronization screenshots are added, update this README checklist.
 

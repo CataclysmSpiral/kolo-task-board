@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This experiment plan defines how the Real-Time Collaborative Engineering Board will compare REST/polling-style synchronization with WebSocket-based synchronization.
+This experiment plan defines how the project now presented as Kolo, originally introduced as the Real-Time Collaborative Engineering Board, compared REST/polling-style synchronization with WebSocket-based synchronization.
 
 The goal is to understand which approach is more suitable for keeping multiple browser sessions updated when board activity happens, such as creating tasks, moving tasks, creating columns, or creating boards.
 
@@ -310,20 +310,24 @@ Experiment-time limitations:
 
 Post-experiment implementation update:
 
-- board, membership, column, task, and activity APIs are JWT-protected
+- profile, search, board, membership, column, task, and Activity APIs are JWT-protected
 - board lists include boards owned by or shared with the authenticated account
 - board editing, deletion, and membership administration are owner-only
-- board lookup, column workflows, task workflows, and board-specific activity allow the owner or an approved member
-- persisted activity identifies the account that performed each operation
+- board lookup, column workflows, task workflows, and board-specific Activity allow the owner or an approved member
+- persisted Activity identifies the account that performed each operation
+- historical Activity resolves the actor's current display name
 - STOMP connections require JWT authentication
-- shared activity topics were replaced by participant-targeted `/user/queue/...` destinations
-- membership addition and removal publish targeted board-list notifications
+- shared Activity topics were replaced by participant-targeted `/user/queue/...` destinations
+- membership addition and removal persist `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
+- membership changes publish targeted board-list notifications
+- removed accounts lose backend access immediately
+- revoked board cards and selected-board state are cleaned automatically
 - same-account and shared-member real-time updates were verified
 - unrelated-account REST and WebSocket isolation was verified
-- membership changes are not yet persisted in board activity history
-- automatic cleanup of stale revoked-board frontend state remains follow-up work
+- same-column Move up and Move down ordering uses contiguous task positions
+- the final environment uses three-service Docker Compose startup and deterministic demo data
 
-These items describe product evolution after the experiment and are not part of the original experimental evidence.
+These items describe Kolo's evolution after the experiment and are not part of the original experimental evidence.
 
 ---
 
@@ -350,23 +354,32 @@ Current private destinations:
 /user/queue/boards/{boardId}/activity
 ```
 
-The current product adds:
+The current Kolo product adds:
 
+- responsive Login and Registration
 - JWT-authenticated REST and STOMP communication
+- account profile and display-name updates
+- current display names in historical Activity
+- authenticated workspace search
 - authoritative board ownership
 - owner-managed shared-board membership
 - owner-or-member collaboration access
-- actor-attributed activity history
+- actor-attributed Activity history
+- persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
 - participant-targeted private WebSocket delivery
-- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- automatic revoked-board and selected-board cleanup
 - same-account and shared-member synchronization
+- same-column Move up and Move down task ordering
+- normalized contiguous task positions
+- full-stack Docker Compose startup
+- deterministic Docker demo data
 - unrelated-account isolation
 
-The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports activity and board-state synchronization for authorized participants.
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports Activity and board-state synchronization for authorized participants.
 
 This later product evolution does not alter the original experiment results. The experiment compared manual refresh, periodic HTTP polling, and backend-pushed WebSocket synchronization using the experiment-time shared topic.
 
-The current architecture preserves the same push-based synchronization principle while applying stronger authentication, authorization, attribution, and delivery rules.
+The current architecture preserves the same push-based synchronization principle while applying stronger authentication, authorization, attribution, ordering, persistence, and delivery rules.
 
 ## Current Outcome
 
@@ -388,11 +401,16 @@ Completed outputs:
 - final interpretation documented in `research/RESEARCH_REPORT.md`
 - all eight required screenshots documented in `research/evidence/README.md`
 
-The original experiment evidence demonstrates synchronization behavior only. It does not demonstrate the authentication, membership, actor-attribution, or participant-targeted delivery features implemented afterward.
+The original experiment evidence demonstrates synchronization behavior only. It does not demonstrate the later authentication, membership, Activity attribution, participant-targeted delivery, profile, search, normalized-ordering, Docker, or demo capabilities.
 
-Possible future research could include:
+The later Kolo implementation was verified separately through automated tests, multi-account acceptance testing, and Docker runtime verification.
+
+Further investigation beyond the completed Kolo portfolio scope could examine:
 
 - deployed-environment timing measurements
-- larger multi-user synchronization scenarios
+- larger authenticated multi-user synchronization scenarios
+- more precise timestamp-based delay measurements
 - concurrent-update conflict experiments
 - external-broker behavior in a multi-instance deployment
+- synchronization behavior across horizontally scaled backend instances
+- long-duration reconnect and message-loss experiments

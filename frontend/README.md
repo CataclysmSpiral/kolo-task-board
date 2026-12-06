@@ -1,745 +1,1463 @@
-# Frontend — Real-Time Collaborative Engineering Board
+# Kolo Frontend
 
-This folder contains the React TypeScript frontend for the Real-Time Collaborative Engineering Board.
+## Overview
 
-The frontend connects to the Spring Boot backend through JWT-protected REST APIs and authenticated WebSocket/STOMP subscriptions. Signed-in users can manage owned boards, collaborate on boards shared with them, view actor-attributed activity history, and receive participant-targeted real-time notifications. Unrelated accounts remain isolated.
+This directory contains the React and TypeScript frontend for Kolo, a real-time collaborative task board.
 
----
+The frontend provides:
 
-## Purpose
+- responsive Login and Registration;
+- JWT-backed session handling;
+- account profile and display-name editing;
+- authenticated workspace search;
+- owned and shared board navigation;
+- owner-only membership controls;
+- column and task workflows;
+- same-column task ordering;
+- cross-column drag-and-drop;
+- actor-attributed Activity;
+- WebSocket, polling, and manual synchronization modes;
+- a deterministic Docker demo-access experience;
+- responsive desktop, tablet, and mobile layouts.
 
-The frontend provides the browser interface for:
-
-- registering and signing in through the backend authentication API
-- persisting and validating the authenticated session
-- synchronizing login and logout state across browser tabs
-- automatically clearing malformed, expired, or backend-rejected sessions
-- sending JWT bearer tokens with protected REST and STOMP requests
-- viewing boards owned by or shared with the signed-in user
-- creating boards owned by the signed-in user
-- editing and deleting owned boards
-- adding and removing registered board members as the board owner
-- receiving real-time board-list updates after membership changes
-- selecting an owned or shared board
-- viewing, creating, editing, reordering, and deleting columns
-- viewing, creating, editing, deleting, and moving tasks
-- moving tasks with drag-and-drop or the Move to dropdown fallback
-- supporting viewport auto-scroll during task dragging
-- viewing actor-attributed board activity history
-- receiving authenticated real-time updates as an authorized participant
-- displaying inline operation errors and application-level success notifications
-- preventing unrelated accounts from accessing board data or real-time events
-- comparing manual refresh, HTTP polling, and WebSocket synchronization behavior for research
+The browser communicates with the Spring Boot backend through typed REST clients and authenticated STOMP/SockJS connections.
 
 ---
 
-## Technology Stack
+# Technology Stack
 
-The frontend uses:
+## Runtime Dependencies
 
-- React
-- TypeScript
-- Vite
-- Oxlint
-- Vitest
-- React Testing Library
-- user-event
-- jest-dom
-- jsdom
-- STOMP over WebSocket
-- SockJS fallback client
-
-Important real-time dependencies:
-
-```bash
-@stomp/stompjs
-sockjs-client
-@types/sockjs-client
-```
-
----
-
-## Local Development Requirements
-
-The frontend expects the backend to be running at:
+The frontend currently uses:
 
 ```text
-http://localhost:8080
+React               19.2.7
+React DOM           19.2.7
+STOMP.js            7.3.0
+SockJS client       1.6.1
 ```
 
-The Vite development server runs at:
+## Development Dependencies
+
+The frontend toolchain includes:
 
 ```text
-http://localhost:5173
+TypeScript          6.0.2
+Vite                8.1.1
+Vitest              4.1.10
+React Testing Library 16.3.2
+user-event          14.6.1
+jest-dom            6.9.1
+jsdom               29.1.1
+Oxlint              1.71.0
 ```
 
-From the project root, the backend should usually be started with Docker PostgreSQL:
+The exact installed versions remain locked through `package-lock.json`.
+
+---
+
+# Local Development Requirements
+
+Install:
+
+- Node.js compatible with the repository lock file and Vite 8;
+- npm;
+- the Kolo Spring Boot backend;
+- PostgreSQL through the repository Docker Compose environment or another compatible local setup.
+
+The recommended full-stack path is Docker Compose from the repository root.
+
+For frontend-only local development, install dependencies from this directory:
 
 ```bash
-cd backend
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+npm ci
 ```
 
 ---
 
-## Environment Configuration
+# Environment Configuration
 
-The backend API base URL is configured in:
+The frontend API base URL is defined in:
 
 ```text
 src/api/config.ts
 ```
 
-Default value:
+Current behavior:
+
+```ts
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+```
+
+## Local Vite Development
+
+Without a configured environment value, the frontend calls:
 
 ```text
 http://localhost:8080
 ```
 
-The frontend can also use:
+Optional local override:
 
 ```text
-VITE_API_BASE_URL
+VITE_API_BASE_URL=http://localhost:8080
 ```
 
-if a different backend URL is needed.
+## Docker Production Build
+
+The frontend Dockerfile builds with:
+
+```text
+VITE_API_BASE_URL=""
+```
+
+An empty base URL produces relative browser paths such as:
+
+```text
+/api/boards
+/api/search
+/ws
+```
+
+Nginx proxies these same-origin paths to the backend container.
 
 ---
 
-## Available Scripts
+# Available Scripts
 
-Run these commands from the `frontend` folder.
+## Install locked dependencies
 
-### Start development server
+```bash
+npm ci
+```
+
+## Start development server
 
 ```bash
 npm run dev
 ```
 
-Expected local URL:
+Vite prints the local development URL in the terminal.
 
-```text
-http://localhost:5173
-```
+The Spring Boot backend must be reachable through the configured API base URL.
 
-### Run automated tests
+## Run automated tests
 
 ```bash
 npm test
 ```
 
-The current suite contains 32 passing tests across seven test files.
+The package script runs:
 
-### Run tests in watch mode
+```text
+vitest run
+```
+
+## Run tests in watch mode
 
 ```bash
 npm run test:watch
 ```
 
-### Run lint checks
+## Run lint checks
 
 ```bash
 npm run lint
 ```
 
-Expected successful output:
+The package script runs Oxlint.
 
-```text
-Found 0 warnings and 0 errors.
-```
-
-### Build production bundle
+## Build production bundle
 
 ```bash
 npm run build
 ```
 
-Expected successful output:
+The build performs:
 
 ```text
-✓ built
+TypeScript project build
+Vite production build
 ```
 
-### Preview production build
+Generated assets are written to:
+
+```text
+dist
+```
+
+## Preview production build
 
 ```bash
 npm run preview
 ```
 
+This starts Vite's local production-preview server. The Docker production path uses Nginx instead.
+
 ---
 
-## Frontend Structure
-
-Current source structure:
+# Frontend Source Structure
 
 ```text
 src/
 ├── api/
-│   ├── activity.ts
-│   ├── auth.ts
-│   ├── authenticatedFetch.ts
-│   ├── boardMembers.ts
-│   ├── boards.ts
-│   ├── columns.ts
-│   ├── config.ts
-│   ├── operationSuccess.ts
-│   ├── realtimeActivity.ts
-│   └── tasks.ts
 ├── components/
-│   ├── OperationFeedbackMessage.tsx
-│   └── OperationSuccessToast.tsx
 ├── features/
 │   ├── auth/
-│   │   └── AuthPanel.tsx
 │   └── boards/
-│       ├── ActivityFeed.tsx
-│       ├── BoardDetail.tsx
-│       ├── BoardList.tsx
-│       ├── BoardMembersPanel.tsx
-│       ├── ColumnTasks.tsx
-│       ├── CreateBoardForm.tsx
-│       ├── CreateColumnForm.tsx
-│       └── CreateTaskForm.tsx
 ├── hooks/
-│   └── useOperationFeedback.ts
 ├── test/
-│   └── setup.ts
 ├── types/
-│   ├── activity.ts
-│   ├── auth.ts
-│   ├── board.ts
-│   ├── boardMember.ts
-│   ├── column.ts
-│   └── task.ts
-├── App.css
 ├── App.tsx
+├── App.css
+├── App.test.tsx
 ├── index.css
 └── main.tsx
 ```
 
-Frontend test files are colocated with the production modules they verify. Vitest configuration is maintained in frontend/vitest.config.ts.
+## `api/`
+
+Typed clients and shared communication behavior:
+
+```text
+activity.ts
+auth.ts
+boards.ts
+boardMembers.ts
+columns.ts
+tasks.ts
+userAccount.ts
+workspaceSearch.ts
+authenticatedFetch.ts
+realtimeActivity.ts
+operationSuccess.ts
+config.ts
+```
+
+
+Responsibilities include:
+
+- registration and login;
+- authenticated HTTP requests;
+- session cleanup after HTTP 401;
+- boards and membership;
+- columns and tasks;
+- account profile updates;
+- workspace search;
+- Activity retrieval;
+- STOMP/SockJS communication;
+- semantic success-message generation.
+
+## `components/`
+
+Shared interface components include:
+
+```text
+KoloBrand
+AccountProfileDialog
+WorkspaceSearchDialog
+DemoAccessDialog
+BoardWorkspaceNavigation
+IconActionButton
+OperationFeedbackMessage
+OperationSuccessToast
+```
+
+## `features/auth/`
+
+Contains the signed-out authentication experience:
+
+```text
+AuthPanel.tsx
+AuthPanel.test.tsx
+```
+
+## `features/boards/`
+
+Contains the authenticated collaboration workspace:
+
+```text
+BoardList
+BoardDetail
+BoardMembersPanel
+ColumnTasks
+CreateBoardForm
+CreateColumnForm
+CreateTaskForm
+ActivityFeed
+activityPresentation
+```
+
+## `hooks/`
+
+Shared React behavior currently includes:
+
+```text
+useOperationFeedback
+```
+
+## `types/`
+
+Typed frontend contracts include:
+
+```text
+activity
+auth
+board
+boardMember
+column
+search
+task
+```
 
 ---
 
-## Authentication UI
+# Root Application Architecture
 
-The frontend now includes a register/login interface backed by the Spring Boot authentication API.
+`App.tsx` coordinates the application shell and shared authenticated state.
 
-Authentication endpoints used by the frontend:
+Current responsibilities include:
 
-```text
-POST /api/auth/register
-POST /api/auth/login
-```
+- restoring the stored session;
+- current account state;
+- owned and shared boards;
+- selected board;
+- selected-board content;
+- membership state;
+- Activity state;
+- account profile dialog;
+- workspace search;
+- WebSocket connection state;
+- global account notifications;
+- selected-board notifications;
+- operation success feedback;
+- logout and expired-session cleanup.
 
-The authentication UI is implemented in:
+REST remains the authoritative source of persisted state.
 
-```text
-src/features/auth/AuthPanel.tsx
-```
-
-The typed authentication API client is implemented in:
-
-```text
-src/api/auth.ts
-```
-
-The shared authenticated request utility is implemented in:
-
-```text
-src/api/authenticatedFetch.ts
-```
-
-This utility reads the persisted authentication session and adds the JWT bearer token to protected REST requests.
-
-The authentication types are implemented in:
-
-```text
-src/types/auth.ts
-```
-
-Current frontend authentication behavior:
-
-1. When no auth session exists, the app shows the register/login panel instead of the board list.
-2. A successful registration signs the user in immediately.
-3. A successful login signs the user in.
-4. The signed-in panel shows the user's display name and email.
-5. The auth session is written to localStorage before authenticated board and WebSocket components render.
-6. This immediate write prevents the STOMP client from starting before the JWT is available.
-7. Refreshing the page keeps the user signed in.
-8. Logging out removes the auth session.
-9. Login/logout changes synchronize across browser tabs through the browser storage event.
-10. Stored JWT expiration is decoded and checked before protected application state is restored.
-11. Malformed or expired stored sessions are removed automatically.
-12. An active session is cleared when its JWT reaches its expiration time.
-13. A protected backend response with HTTP 401 clears the stale frontend session.
-14. Protected REST API clients read the stored auth session and send `Authorization: Bearer <token>`.
-15. The STOMP client sends the same bearer token in its `CONNECT` headers.
-16. The backend authenticates the WebSocket principal and delivers events through private `/user/queue/...` destinations.
-
-Manual browser testing verified:
-
-- invalid login shows `Invalid email or password`
-- duplicate registration shows `Email is already registered`
-- registered users can sign in again
-- successful login renders the authenticated UI immediately without requiring a manual refresh
-- refresh preserves the auth session
-- logout returns the app to the auth panel
-- cross-tab login/logout updates without manual refresh
-- the original account sees its three migrated boards
-- a newly registered second account initially sees an empty board list
-- a board created by the second account remains hidden from the original account
-- multiple tabs authenticated as the same account receive live updates
-- events from the second account remain hidden from the original account
-- events from the original account remain hidden from the second account
-- real-time status remains `Live` during same-account updates
-- existing board, column, task, drag-and-drop, activity, and real-time workflows still work after authentication
-- no browser console errors appeared during the two-account isolation test
-
-Current scope note:
-
-```text
-Backend register/login authentication is implemented.
-Frontend register/login UI is implemented.
-JWT tokens are issued after successful authentication.
-Malformed, expired, and backend-rejected sessions are cleared automatically.
-The frontend sends the stored JWT with protected REST requests.
-The frontend sends the JWT in the STOMP CONNECT frame.
-Board lists include boards owned by or shared with the current account.
-New boards are assigned to the authenticated creator.
-Board owners retain board administration and membership-management rights.
-Owners and approved members can collaborate on columns, tasks, and activity.
-Real-time events are delivered through authenticated private user queues.
-Unrelated accounts remain isolated.
-```
+WebSocket events notify the frontend that relevant state changed. The application then reloads protected REST resources instead of attempting to reconstruct all domain state from event payloads.
 
 ---
 
-## Board Membership and Shared Access
+# Kolo Product Experience
 
-Board owners can manage registered collaborators from the selected board view.
+`KoloBrand` provides the current product identity across signed-out and authenticated views.
 
-The frontend uses:
+The final product experience includes:
 
-```text
-GET    /api/boards/{boardId}/members
-POST   /api/boards/{boardId}/members
-DELETE /api/boards/{boardId}/members/{userAccountId}
-```
+- Kolo logo and wordmark;
+- browser title and favicon;
+- responsive authentication layout;
+- focused authenticated workspace;
+- consistent dark violet visual language;
+- semantic success and error presentation;
+- styled scroll containers;
+- reduced-motion behavior;
+- keyboard-accessible dialogs and controls.
 
-Membership management remains owner-only. Approved members receive shared-board collaboration access but cannot add or remove other members.
-
-The membership form trims the entered email before submission. Failed additions keep the submitted email available for correction, and changing the email clears the previous inline error. A successful addition clears the input.
-
-Membership changes are synchronized in real time:
-
-- an added account receives the shared board in its board list
-- a removed account loses backend access immediately
-- unrelated accounts receive no membership notification
-
-A known frontend issue remains after removal. The removed account can retain a stale selected-board shell and board card until manual refresh, even though subsequent board API requests are rejected.
-
-## Board Editing and Deletion
-
-Boards can be edited directly from the board card using the `Edit` button. The inline edit form updates the board name and description through:
-
-```text
-PATCH /api/boards/{id}
-```
-
-Boards can also be deleted from the board card using the `Delete` button. The delete action asks for browser confirmation before calling:
-
-```text
-DELETE /api/boards/{id}
-```
-
-Deleting a board also deletes its columns and tasks on the backend.
-
-The board list refreshes in real time when board-level activity events arrive from another browser session:
-
-1. BOARD_CREATED
-2. BOARD_UPDATED
-3. BOARD_DELETED
-
-Board creation and board update events trigger a board-list reload from the REST API. Board deletion events remove the deleted board immediately from frontend state using the event board ID so the UI updates without waiting for a manual refresh.
+Technical identifiers such as API paths, Java package names, database names, and backend service values are not renamed for visual branding.
 
 ---
 
-## Column Editing and Deletion
+# Authentication UI
 
-Authorized owners and members can edit a column's name and position through:
+`AuthPanel` provides Login and Registration modes within one responsive signed-out experience.
 
-```text
-PATCH /api/columns/{columnId}
-```
+## Login
 
-Column updates record COLUMN_UPDATED activity. The activity message describes name changes, position changes, or both, and identifies the account that performed the operation.
-
-Authorized owners and members can delete a column through:
+Login submits:
 
 ```text
-DELETE /api/columns/{columnId}
+email
+password
 ```
 
-The frontend asks for confirmation and warns that deleting the column also deletes all contained tasks. The backend performs this child-task cleanup explicitly and records COLUMN_DELETED before removing the column.
+Successful login stores:
 
-Column updates and deletions synchronize to other authorized participants through the existing WebSocket and protected REST refresh flow.
+- JWT token;
+- token type;
+- safe authenticated-account information.
 
-## Task Editing, Deletion, and Movement
+## Registration
 
-Tasks can be edited directly from the task card using the `Edit` button. The edit form updates the task title and description through:
+Registration submits:
 
 ```text
-PATCH /api/tasks/{taskId}
+display name
+email
+password
 ```
 
-Tasks can also be deleted from the task card using the `Delete` button. The delete action asks for browser confirmation before calling:
+Successful registration returns an authenticated session through the normal backend authentication flow.
+
+## Validation and Feedback
+
+The authentication interface provides:
+
+- required-field validation;
+- email validation;
+- backend conflict feedback;
+- authentication-failure feedback;
+- disabled submission while a request is active;
+- mode-specific labels and guidance;
+- responsive mobile and desktop presentation.
+
+## Demo-Access Entry
+
+The signed-out interface includes:
 
 ```text
-DELETE /api/tasks/{taskId}
+Want to explore first? View demo access
 ```
 
-Task updates and deletions record activity events in the backend and can update other browser tabs through the existing WebSocket activity flow.
+This opens `DemoAccessDialog`.
 
-Tasks can be moved between columns in two ways:
+The entry does not bypass authentication. Reviewers still sign in through the real backend login endpoint.
 
-1. Drag a task card into another column.
-2. Use the `Move to` dropdown on the task card.
+---
 
-Drag-and-drop movement uses the same backend API as the dropdown fallback:
+# Authenticated Session Lifecycle
+
+The frontend persists the authenticated session in:
+
+```text
+localStorage
+```
+
+Before restoring a session, the frontend validates the JWT expiration value.
+
+The session is removed when:
+
+- stored JSON is malformed;
+- required session fields are missing;
+- the token is expired before restoration;
+- a protected request returns HTTP 401;
+- the token expires during an active session;
+- the user logs out.
+
+## HTTP 401 Cleanup
+
+`authenticatedFetch` adds the stored bearer token to protected requests.
+
+When a protected request returns HTTP 401, the frontend clears the invalid session instead of repeatedly using an unusable token.
+
+## Cross-Tab Synchronization
+
+Browser storage events synchronize login and logout state across tabs for the same origin.
+
+## Session-Safe WebSocket Startup
+
+The real-time client is created only after an authenticated session exists.
+
+Attempting to connect without a session is rejected with a clear error.
+
+---
+
+# Account Profile and Display-Name Editing
+
+`AccountProfileDialog` presents the signed-in account in a focused modal.
+
+The dialog supports:
+
+- current display name;
+- account email presentation;
+- editable display name;
+- validation;
+- authenticated update request;
+- request errors;
+- success feedback;
+- Escape dismissal;
+- backdrop dismissal;
+- focus containment;
+- body-scroll locking;
+- focus restoration.
+
+The update endpoint is:
+
+```text
+PATCH /api/users/me
+```
+
+Display-name rules include:
+
+```text
+required
+non-whitespace
+maximum 120 characters
+```
+
+Email remains the stable login identity.
+
+## Current Names in Historical Activity
+
+Activity responses resolve the actor account's current display name.
+
+After a successful display-name change, historical Activity can show the updated name without rewriting every historical event row.
+
+The frontend refreshes relevant account and Activity presentation after the update.
+
+---
+
+# Workspace Search
+
+`WorkspaceSearchDialog` provides authenticated search through:
+
+```text
+GET /api/search
+```
+
+Search is limited to boards owned by or shared with the authenticated account.
+
+## Searchable Content
+
+Search matches accessible:
+
+- board names;
+- board descriptions;
+- column names;
+- task titles;
+- task descriptions;
+- collaborator context used for board-result matching.
+
+Matching is case-insensitive.
+
+## Result Groups
+
+The backend returns:
+
+```text
+boards
+columns
+tasks
+```
+
+The frontend presents:
+
+```text
+All
+Boards
+Columns
+Tasks
+```
+
+Each backend result group contains at most five results.
+
+## Search Interaction
+
+The dialog supports:
+
+- debounced requests;
+- loading and empty states;
+- grouped results;
+- arrow-key navigation;
+- Enter activation;
+- Escape dismissal;
+- focus containment;
+- focus restoration;
+- `Command + K` access;
+- `Control + K` access.
+
+## Search Navigation
+
+Board results navigate to the matched board.
+
+Column and task results include board and column context so the application can open the relevant workflow area.
+
+Unrelated-account resources never enter the result set.
+
+---
+
+# Board Navigation
+
+`BoardWorkspaceNavigation` and `BoardList` present boards accessible to the authenticated account.
+
+The frontend distinguishes:
+
+- owned boards;
+- shared boards;
+- selected board;
+- loading, empty, and error states.
+
+Board selection triggers protected loading of:
+
+- board detail;
+- columns;
+- tasks;
+- Activity;
+- membership data when the current account is the owner.
+
+---
+
+# Board Creation, Editing, and Deletion
+
+## Creation
+
+`CreateBoardForm` creates a board owned by the authenticated account.
+
+The backend assigns ownership from the JWT-backed security context.
+
+The client does not submit an owner ID.
+
+After creation:
+
+- the board list refreshes;
+- the board can be selected;
+- `BOARD_CREATED` appears in Activity;
+- operation success feedback is shown.
+
+## Editing
+
+Board editing is owner-only.
+
+Editable values include:
+
+```text
+name
+description
+```
+
+After update:
+
+- authoritative board data refreshes;
+- owner and connected members receive real-time notification;
+- `BOARD_UPDATED` appears in Activity;
+- operation success feedback is shown.
+
+## Deletion
+
+Board deletion is owner-only and requires confirmation.
+
+The frontend removes the board using `event.boardId` when real-time `BOARD_DELETED` arrives, because the deleted board can no longer be loaded through REST.
+
+If the selected board is deleted, selected-board state is cleared.
+
+---
+
+# Board Membership and Shared Access
+
+`BoardMembersPanel` is available only to the authoritative board owner.
+
+## Member Listing
+
+The owner can load registered accounts currently granted access to the board.
+
+## Member Addition
+
+The owner adds an existing registered account by email.
+
+The frontend handles:
+
+- email input;
+- request state;
+- validation errors;
+- missing-account response;
+- owner-as-member conflict;
+- duplicate membership conflict;
+- operation success feedback.
+
+Successful addition:
+
+- persists `MEMBER_ADDED` Activity;
+- notifies current participants;
+- notifies the newly added account;
+- reloads the affected account's board list;
+- makes the shared board available without manual page refresh.
+
+## Member Removal
+
+The owner can remove an additional member.
+
+Successful removal:
+
+- persists `MEMBER_REMOVED` Activity;
+- removes backend access immediately;
+- updates the owner and remaining participants;
+- sends one global-only notification to the removed account;
+- reloads the removed account's accessible boards;
+- removes the revoked board card;
+- clears selected-board state when the revoked board was selected;
+- shows operation success feedback to the initiating owner.
+
+Removed accounts do not receive future board-specific Activity.
+
+---
+
+# Column Workflows
+
+## Column Creation
+
+`CreateColumnForm` creates a column for the selected board.
+
+Owners and approved members can create columns.
+
+After creation:
+
+- columns reload;
+- `COLUMN_CREATED` appears in Activity;
+- participant sessions receive real-time notification;
+- operation success feedback is shown.
+
+## Column Editing
+
+Column editing supports:
+
+```text
+name
+position
+```
+
+Activity messages describe:
+
+- name-only changes;
+- position-only changes;
+- combined name and position changes.
+
+## Column Deletion
+
+Column deletion requires confirmation.
+
+The backend explicitly deletes tasks contained in the column before deleting the column.
+
+After deletion:
+
+- workflow state reloads;
+- `COLUMN_DELETED` appears in Activity;
+- connected participants synchronize;
+- operation success feedback is shown.
+
+---
+
+# Task Workflows
+
+`ColumnTasks` presents ordered tasks within one board column.
+
+## Task Creation
+
+`CreateTaskForm` submits:
+
+```text
+title
+description
+position
+```
+
+After creation:
+
+- task data reloads;
+- positions remain normalized;
+- `TASK_CREATED` appears in Activity;
+- connected participants synchronize;
+- operation success feedback is shown.
+
+## Task Editing
+
+Editable values include:
+
+```text
+title
+description
+```
+
+After update:
+
+- task data reloads;
+- `TASK_UPDATED` appears in Activity;
+- connected participants synchronize;
+- operation success feedback is shown.
+
+## Task Deletion
+
+Task deletion requires confirmation.
+
+After deletion:
+
+- remaining task positions are normalized;
+- `TASK_DELETED` appears in Activity;
+- connected participants synchronize;
+- operation success feedback is shown.
+
+---
+
+# Unified Task Movement and Ordering
+
+All task movement interactions use:
 
 ```text
 PATCH /api/tasks/{taskId}/move
 ```
 
-The moved task is placed at the bottom of the target column by sending the next available task position.
+The request contains:
 
-The drag-and-drop experience includes viewport auto-scroll. When a user drags a task near the top or bottom edge of the viewport, the page scrolls so off-screen columns can be reached more easily.
+```text
+targetColumnId
+newPosition
+```
 
-The dropdown fallback is retained because it provides a reliable non-drag movement path.
+The backend remains authoritative for validation, clamping, and normalization.
 
-Both movement interactions use the same backend API and report success through the same board-level callback. This prevents dropdown movement from displaying feedback in the source column while drag-and-drop displays it in the destination column.
+## Cross-Column Drag-and-Drop
+
+A task can be dragged into another column.
+
+The destination column initiates the movement request and delegates success feedback to the board-level handler.
+
+Viewport auto-scroll allows the pointer to reach workflow content outside the current viewport.
+
+Auto-scroll stops when movement ends or is cancelled.
+
+## Move-to-Column Dropdown
+
+The dropdown remains available as a reliable non-drag fallback.
+
+Dropdown movement and drag-and-drop share:
+
+- the same backend endpoint;
+- the same authorization rules;
+- the same Activity event;
+- the same board-level success-feedback path.
+
+## Same-Column Ordering
+
+Kolo uses explicit controls:
+
+```text
+Move up
+Move down
+```
+
+These controls are the official same-column ordering interaction.
+
+They provide deterministic and keyboard-accessible movement without requiring precision drag behavior.
+
+## Position Normalization
+
+Positions are zero-based in API responses and persistence.
+
+The backend:
+
+- rejects negative positions;
+- clamps oversized positions;
+- closes source-column gaps;
+- inserts at the requested destination;
+- rewrites affected positions contiguously.
+
+A normalized task list uses:
+
+```text
+0, 1, 2, 3, ...
+```
+
+## No-Op Movement
+
+Moving a task to its existing column and position is a no-op.
+
+A no-op:
+
+- does not write task data;
+- does not create `TASK_MOVED`;
+- returns the existing task response.
+
+## Activity Position Presentation
+
+The API and database use zero-based positions.
+
+Human-readable Activity uses one-based positions.
 
 ---
 
-## REST API Integration
+# REST API Integration
 
-The frontend uses typed REST API clients for authentication and board workflows:
+The frontend uses typed request modules instead of embedding request code throughout components.
+
+## Public Requests
+
+Public authentication requests use the auth API module.
+
+Public routes include:
 
 ```text
 POST /api/auth/register
 POST /api/auth/login
-
-GET    /api/boards
-POST   /api/boards
-PATCH  /api/boards/{id}
-DELETE /api/boards/{id}
-
-GET    /api/boards/{boardId}/members
-POST   /api/boards/{boardId}/members
-DELETE /api/boards/{boardId}/members/{userAccountId}
-
-GET    /api/boards/{boardId}/columns
-POST   /api/boards/{boardId}/columns
-PATCH  /api/columns/{columnId}
-DELETE /api/columns/{columnId}
-
-GET    /api/columns/{columnId}/tasks
-POST   /api/columns/{columnId}/tasks
-PATCH  /api/tasks/{taskId}
-PATCH  /api/tasks/{taskId}/move
-DELETE /api/tasks/{taskId}
-
-GET /api/activity
-GET /api/boards/{boardId}/activity
+GET  /api/health
 ```
 
-Registration and login are public. Board, column, task, and activity requests use `authenticatedFetch`, which adds the stored JWT as an `Authorization: Bearer <token>` header.
+## Protected Requests
 
-The backend returns boards owned by or shared with the authenticated account. Board administration and membership management remain owner-only, while authorized owners and members can collaborate on columns, tasks, and board activity.
+`authenticatedFetch`:
 
-An unrelated account cannot access a board by guessing its numeric ID. Missing and inaccessible resources use the same not-found behavior.
+1. reads the stored session;
+2. adds the bearer-token header;
+3. sends the request;
+4. clears the session after HTTP 401;
+5. returns the response for feature-specific handling.
 
-REST remains the reliable source of truth for persisted board state. WebSocket events notify the frontend when authorized state should be refreshed.
+Protected route areas include:
+
+```text
+/api/users/me
+/api/search
+/api/boards
+/api/columns
+/api/tasks
+/api/activity
+```
+
+## Structured Errors
+
+The frontend consumes structured backend errors for:
+
+- validation;
+- authentication;
+- missing or inaccessible resources;
+- duplicate resources;
+- membership conflicts.
+
+Feature components keep request errors near the interaction that caused the request.
 
 ---
 
-## WebSocket Integration
+# WebSocket Integration
 
-The frontend connects to the backend WebSocket/STOMP endpoint:
+The real-time client uses:
+
+```text
+@stomp/stompjs
+sockjs-client
+```
+
+The client connects to:
 
 ```text
 /ws
 ```
 
-Before activating the STOMP client, the frontend loads the persisted authentication session. The JWT is sent in the STOMP `CONNECT` headers:
+The JWT is sent in STOMP `CONNECT` headers.
 
-```http
-Authorization: Bearer <token>
-```
+## Private Subscriptions
 
-The backend validates the token, loads the matching user account, and establishes the account email as the authenticated WebSocket principal. Connections with missing, blank, malformed, invalid, or unknown-user tokens are rejected.
-
-For user-specific board-list updates, the frontend subscribes to:
+Global account queue:
 
 ```text
 /user/queue/activity
 ```
 
-For a selected board, the frontend subscribes to:
+Selected-board queue:
 
 ```text
 /user/queue/boards/{boardId}/activity
 ```
 
-The backend uses targeted private user delivery rather than shared `/topic/...` broadcasts. Multiple tabs authenticated as the same account receive relevant updates, and approved members receive events for shared boards. Unrelated accounts do not receive those events.
+## Global Events
 
-When account-specific board-level events arrive, the frontend refreshes or updates the board list:
+The global subscription handles:
 
-1. `BOARD_CREATED`
-2. `BOARD_UPDATED`
-3. `BOARD_DELETED`
-4. `Member added`
-5. `Member removed`
+- board creation;
+- board update;
+- board deletion;
+- membership addition;
+- membership removal;
+- accessible board-list synchronization.
 
-Board creation and update events trigger a protected board-list reload. Board deletion removes the deleted board from local state. Membership changes trigger a board-list reload for the affected account so newly shared boards appear and revoked boards can be removed.
+## Board Events
 
-When selected-board activity events arrive, the frontend:
+The board subscription handles:
 
-1. updates the Activity Feed
-2. refreshes relevant board/task state through existing REST API clients
+- board Activity;
+- column changes;
+- task changes;
+- task ordering;
+- membership Activity;
+- authoritative state reloads.
 
-This keeps REST as the source of truth while using WebSocket events for real-time notifications.
+## Reconnect Behavior
 
----
-
-## Activity Feed Synchronization Modes
-
-The Activity Feed currently supports three synchronization modes.
-
-### WebSocket live
-
-Default product behavior.
+The STOMP reconnect delay is:
 
 ```text
-Backend records an actor-attributed board activity event
-→ backend resolves the authorized board participants
-→ backend sends the event through targeted private user queues
-→ authenticated frontend receives the event
-→ Activity Feed updates
-→ board, column, or task state refreshes through protected REST requests
+5000 milliseconds
 ```
 
-### HTTP polling
+On reconnect, the frontend unsubscribes any previous board subscription reference before creating a new one.
 
-Research comparison mode.
+This prevents duplicate event processing.
+
+## Connection States
+
+The frontend models:
 
 ```text
-Frontend requests GET /api/boards/{boardId}/activity every 5 seconds
+connecting
+connected
+disconnected
+error
 ```
 
-The UI displays:
-
-- polling request count
-- last-checked timestamp
-- `Polling 5s` status badge
-
-### Manual refresh
-
-Research baseline mode.
+Readable UI states include:
 
 ```text
-No automatic update
-→ user clicks Refresh activity
-→ frontend reloads persisted activity through REST
-```
-
-This mode is used as the baseline in the synchronization experiment.
-
----
-
-## Real-Time Connection States
-
-The Activity Feed shows real-time connection states:
-
-```text
-Live
 Connecting
+Live
 Offline
 Connection issue
 ```
 
-Known behavior:
+---
 
-- backend running → `Live`
-- backend stopped → `Connecting`
-- backend restarted → returns to `Live`
-- real-time updates continue after reconnect
+# Activity Feed
+
+`ActivityFeed` presents durable actor-attributed history.
+
+## Event Presentation
+
+Activity is displayed:
+
+- newest first;
+- with actor-first messages;
+- with current actor display names;
+- with relative timestamps;
+- with filters for supported event groups;
+- with a short highlight for newly received items.
+
+## Event Deduplication
+
+The feed tracks known Activity IDs.
+
+A WebSocket event already loaded through REST is not inserted twice.
+
+## Supported Persisted Events
+
+```text
+BOARD_CREATED
+BOARD_UPDATED
+BOARD_DELETED
+COLUMN_CREATED
+COLUMN_UPDATED
+COLUMN_DELETED
+TASK_CREATED
+TASK_UPDATED
+TASK_MOVED
+TASK_DELETED
+MEMBER_ADDED
+MEMBER_REMOVED
+```
 
 ---
 
-## Important Vite Compatibility Fix
+# Activity Synchronization Modes
 
-`sockjs-client` expects a Node-style `global` variable.
+The Activity Feed supports three modes for the synchronization research.
 
-The browser/Vite environment uses `globalThis`.
+## WebSocket Live Mode
 
-To prevent this runtime error:
+In WebSocket mode:
+
+- existing Activity loads through REST;
+- a board-specific STOMP subscription is active;
+- new events appear immediately;
+- parent board state refreshes after relevant events;
+- connection status remains visible.
+
+## HTTP Polling Mode
+
+Polling mode refreshes through protected REST every:
 
 ```text
-Uncaught ReferenceError: global is not defined
+5000 milliseconds
 ```
 
-the frontend config includes this in `vite.config.ts`:
+The interface displays:
+
+- polling request count;
+- last polling-check time;
+- polling mode status.
+
+## Manual Refresh Mode
+
+Manual mode disables automatic WebSocket and polling updates for the board feed.
+
+Activity changes appear only when the user requests refresh.
+
+These three modes preserve the original comparison between:
+
+```text
+manual refresh
+HTTP polling
+WebSocket live updates
+```
+
+---
+
+# Demo-Access Dialog
+
+`DemoAccessDialog` presents the prepared Docker accounts.
+
+## Demo Owner
+
+```text
+Email:    owner@kolo.local
+Password: KoloDemo123!
+```
+
+## Demo Collaborator
+
+```text
+Email:    collaborator@kolo.local
+Password: KoloDemo123!
+```
+
+## Prepared Workspaces
+
+```text
+Kolo Release Workspace
+Owner Planning Notes
+```
+
+The shared release workspace supports a two-browser real-time demonstration.
+
+The private owner board demonstrates authorization isolation.
+
+## Copy Controls
+
+The dialog provides separate copy controls for:
+
+- email address;
+- password.
+
+Clipboard success and failure feedback is presented in the dialog.
+
+## Accessibility
+
+The dialog includes:
+
+- portal rendering;
+- `role="dialog"` semantics;
+- initial close-button focus;
+- focus containment;
+- Escape dismissal;
+- backdrop dismissal;
+- body-scroll locking;
+- focus restoration;
+- reduced-motion behavior.
+
+The dialog does not perform automatic login or bypass normal JWT authentication.
+
+---
+
+# Responsive and Accessible Interface
+
+Kolo is designed for:
+
+- desktop;
+- tablet;
+- mobile.
+
+## Responsive Behavior
+
+The interface adapts:
+
+- authentication layout;
+- board navigation;
+- task columns;
+- dialogs;
+- copy controls;
+- operation feedback;
+- search results;
+- account profile;
+- Activity presentation.
+
+At narrow mobile widths, demo credential values and copy controls stack vertically.
+
+## Scroll Behavior
+
+The demo dialog uses:
+
+- internal scrolling;
+- a restrained dark violet scrollbar;
+- a sticky close control;
+- no horizontal overflow.
+
+The signed-out mobile authentication page uses a narrow Kolo-styled scrollbar instead of the bright browser-default treatment.
+
+## Keyboard Behavior
+
+Keyboard support includes:
+
+- form submission;
+- dialog dismissal;
+- focus containment;
+- search arrow navigation;
+- Enter activation;
+- `Command + K` and `Control + K`;
+- Move up and Move down task ordering;
+- non-drag task movement fallback.
+
+## Reduced Motion
+
+Motion-sensitive behavior respects reduced-motion preferences where applicable.
+
+---
+
+# Operation Feedback
+
+Kolo separates:
+
+```text
+inline errors
+application-level success messages
+```
+
+`OperationFeedbackMessage` presents feature-level error or status feedback near the initiating control.
+
+`OperationSuccessToast` presents application-level success confirmation.
+
+`useOperationFeedback` coordinates message lifecycle.
+
+Success messages:
+
+- use create, update, move, or delete variants;
+- replace older success messages;
+- dismiss automatically after five seconds;
+- remain separate from durable Activity history.
+
+Activity history records domain actions. Success feedback confirms the result of the initiating interaction.
+
+---
+
+# Vite Compatibility
+
+The Vite configuration defines:
 
 ```ts
-define: {
-  global: 'globalThis',
-}
+global: 'globalThis'
 ```
 
-Do not remove this unless the SockJS setup is replaced.
+This supports the SockJS browser dependency when the dependency references a Node-style `global` variable.
+
+The fix is applied at build time through:
+
+```text
+vite.config.ts
+```
 
 ---
 
-## Operation Feedback
+# Docker and Nginx Production Frontend
 
-Operation failures remain inline near the form or control that initiated the request. This keeps validation and backend errors connected to the relevant input.
+The frontend Dockerfile uses two stages.
 
-Successful operations use one application-level notification rendered by `OperationSuccessToast`. The semantic variants are:
+## Build Stage
 
-- create or add: green with a plus icon
-- update or save: sky blue with a check icon
-- move: purple with a right-arrow icon
-- delete or remove: muted red with a trash icon
+```text
+node:22-alpine
+```
 
-Only one success notification is visible at a time. A newer notification replaces the current notification, restarts the dismissal timer, and remains visible for five seconds.
+The build stage:
 
-The notification uses a fixed viewport position so operation feedback remains visible while the user scrolls through the board.
+- runs `npm ci`;
+- copies frontend source;
+- receives `VITE_API_BASE_URL` as a build argument;
+- runs `npm run build`.
 
-Task movement success is reported through a shared board-level callback. Dropdown and drag-and-drop movement therefore use the same destination-based feedback behavior.
+## Runtime Stage
 
-Membership feedback follows the same responsibility split:
+```text
+nginx:1.27-alpine
+```
 
-- successful addition and removal use the global success notification
-- validation and backend failures remain inline
-- a failed email remains available for correction
-- editing the email clears the previous inline error
-- successful addition clears the email input
+The runtime stage:
+
+- copies `nginx.conf`;
+- copies `dist` into the Nginx document root;
+- serves port 80;
+- defines a health check.
+
+## Nginx Routing
+
+Nginx proxies:
+
+```text
+/api/ -> backend:8080
+/ws/  -> backend:8080
+```
+
+Nginx also provides:
+
+- WebSocket upgrade headers;
+- single-page application fallback;
+- immutable caching for hashed assets;
+- `no-store` for `index.html`;
+- basic browser security headers.
+
+The Docker browser entry point is:
+
+```text
+http://localhost:5173
+```
 
 ---
 
-## Frontend Automated Testing
+# Frontend Automated Testing
 
-The frontend uses:
+The current verified frontend suite contains:
 
-- Vitest
-- React Testing Library
-- user-event
-- jest-dom
-- jsdom
+```text
+22 test files
+242 tests
+0 lint warnings
+0 lint errors
+successful production build
+```
 
-The shared test setup provides deterministic in-memory `localStorage`. Rendered components and stored test sessions are cleared after each test.
+## Test Areas
 
-The current suite contains 32 passing tests across seven test files.
+Coverage includes:
 
-Current regression coverage includes:
+- root application behavior;
+- authenticated fetch and HTTP 401 cleanup;
+- operation-success message generation;
+- profile API requests;
+- workspace-search API requests;
+- account profile dialog;
+- workspace navigation;
+- demo-access dialog;
+- icon action buttons;
+- operation feedback;
+- success toast behavior;
+- workspace-search dialog;
+- Login and Registration;
+- Activity Feed modes;
+- board detail;
+- board list;
+- membership controls;
+- task rendering and movement;
+- board creation;
+- column creation;
+- task creation;
+- Activity presentation.
 
-- JWT expiration decoding
-- malformed JWT rejection
-- future and expired session validation
-- malformed and expired stored-session cleanup
-- bearer-token request headers
-- HTTP 401 session cleanup
-- semantic success events and unique notification identities
-- semantic notification icons and accessibility attributes
-- application-level popup replacement
-- five-second popup dismissal
-- dismissal-timer restart after replacement
-- inline error responsibility
-- membership failure and correction behavior
-- successful member addition and removal
-- cancelled member removal
-- required-email validation
-- consistent dropdown and drag-and-drop task movement
-- inline task-movement failures
+## Testing Libraries
 
-The frontend CI workflow is configured to run:
+The suite uses:
+
+```text
+Vitest
+React Testing Library
+user-event
+jest-dom
+jsdom
+```
+
+## Test Commands
+
+Run once:
 
 ```bash
-npm ci
 npm test
+```
+
+Watch mode:
+
+```bash
+npm run test:watch
+```
+
+Lint:
+
+```bash
 npm run lint
+```
+
+Production build:
+
+```bash
 npm run build
 ```
 
-The workflow will run after the repository is connected to GitHub. Remote workflow execution has not yet been verified.
+---
+
+# Verified Frontend Baseline
+
+Automated verification:
+
+```text
+Test files:       22 passed
+Tests:            242 passed
+Lint warnings:    0
+Lint errors:      0
+Production build: successful
+```
+
+Manual and automated acceptance testing has verified:
+
+- Login and Registration;
+- session restoration and expiration cleanup;
+- account profile updates;
+- current display names in historical Activity;
+- authenticated workspace search;
+- owned and shared board presentation;
+- private-board isolation;
+- owner-only membership controls;
+- membership success feedback;
+- membership Activity;
+- revoked-board cleanup;
+- column create, edit, and delete behavior;
+- task create, edit, move, order, and delete behavior;
+- same-column Move up and Move down controls;
+- cross-column drag-and-drop;
+- participant-targeted WebSocket updates;
+- unrelated-account isolation;
+- desktop, tablet, and mobile presentation;
+- demo-access copy controls;
+- styled authentication and dialog scrollbars;
+- production Nginx delivery.
 
 ---
 
-## Research Support
+# Research Support
 
-The frontend supports the synchronization research by providing:
-
-- manual refresh baseline mode
-- HTTP polling mode
-- WebSocket live mode
-- polling request count
-- last-checked polling timestamp
-- visible connection states
-
-Research documents are stored in:
+The frontend preserves synchronization modes used in the original research:
 
 ```text
-../research/
+WebSocket live updates
+HTTP polling
+manual refresh
 ```
 
-Screenshot evidence is stored in:
+The original experiment predates the final secured Kolo interface.
 
-```text
-../research/evidence/screenshots/
-```
+Research documents preserve experiment-time behavior and measurements.
+
+The current frontend adds:
+
+- JWT-authenticated sessions;
+- participant-targeted private queues;
+- board ownership and membership;
+- workspace search;
+- profile updates;
+- normalized task ordering;
+- responsive product identity;
+- deterministic Docker demo access.
+
+Historical evidence must not be rewritten as though all later features existed during the original experiment.
 
 ---
 
-## Development Notes
+# Current Frontend Boundaries
 
-Before committing frontend changes, run:
+The Kolo frontend is complete for the current portfolio scope.
 
-```bash
-npm test
-npm run lint
-npm run build
-```
+The verified deployment target is the Nginx frontend in the local Docker Compose environment.
 
-If backend behavior is involved, also run the backend tests:
+Current boundaries include:
 
-```bash
-cd ../backend
+- no public cloud deployment;
+- no offline-first state cache;
+- no service worker;
+- no optimistic conflict-resolution interface for simultaneous writes;
+- no external design-system package;
+- no end-to-end browser automation suite in the repository;
+- no generated API client from OpenAPI;
+- local demonstration credentials in the Docker demo dialog.
 
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
-SPRING_DATASOURCE_USERNAME=taskboard_user \
-SPRING_DATASOURCE_PASSWORD=taskboard_password \
-./mvnw test
-```
-
-Current verification results:
-
-```text
-Backend tests:   136 passed
-Frontend tests:  32 passed across seven files
-Frontend lint:   0 warnings and 0 errors
-Frontend build:  successful
-```
-
-Separate backend and frontend GitHub Actions workflows are configured. The workflows have not yet run remotely because the local repository is not connected to GitHub.
-
-Current frontend priorities include:
-
-- automatically closing and removing a selected shared board after the current account's membership is revoked
-- adding regression coverage for revoked-board cleanup
-- expanding automated coverage alongside future features
-- completing the remaining planned features
-- completing final UI and responsive-design polish
-
-The complete frontend and backend Docker setup will be created after application behavior and UI work are stable.
+These boundaries do not block the verified Kolo workflow. They describe additions relevant only to a larger public production deployment.

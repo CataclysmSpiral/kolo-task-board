@@ -2,7 +2,7 @@
 
 ## Project
 
-Real-Time Collaborative Engineering Board
+Kolo, originally introduced as the Real-Time Collaborative Engineering Board
 
 ## Research Topic
 
@@ -144,7 +144,7 @@ The research will evaluate whether the added complexity of WebSockets is justifi
 
 The project will use an experimental comparison.
 
-Both approaches will be implemented or simulated under controlled conditions.
+Both approaches were implemented or simulated under controlled conditions.
 
 The results will be compared using measured observations and engineering analysis.
 
@@ -158,11 +158,11 @@ The final research report includes:
 - discussion
 - conclusion
 - limitations
-- future work
+- further investigation
 
 ## Connection to System Architecture
 
-The backend activity-event system was intentionally designed to support this research.
+The backend Activity-event system was intentionally designed to support this research.
 
 Experiment-relevant event types included:
 
@@ -171,21 +171,28 @@ Experiment-relevant event types included:
 - `TASK_CREATED`
 - `TASK_MOVED`
 
-The current persisted event model also includes:
+The final persisted event model includes:
 
+- `BOARD_CREATED`
 - `BOARD_UPDATED`
 - `BOARD_DELETED`
+- `COLUMN_CREATED`
 - `COLUMN_UPDATED`
 - `COLUMN_DELETED`
+- `TASK_CREATED`
 - `TASK_UPDATED`
+- `TASK_MOVED`
 - `TASK_DELETED`
+- `MEMBER_ADDED`
+- `MEMBER_REMOVED`
 
-Persisted activity provides a common foundation for:
+Persisted Activity provides a common foundation for:
 
-- activity history
+- durable actor-attributed history
 - WebSocket live synchronization
 - HTTP polling comparison
 - manual-refresh comparison
+- protected REST reconciliation after real-time notifications
 
 The original synchronization experiment used a shared board-specific WebSocket topic:
 
@@ -193,12 +200,16 @@ The original synchronization experiment used a shared board-specific WebSocket t
 /topic/boards/{boardId}/activity
 ```
 
-After the experiment, the product evolved to JWT-authenticated STOMP connections, actor-attributed activity, shared-board membership, and participant-targeted private user destinations:
+After the experiment, Kolo evolved to JWT-authenticated STOMP connections, authoritative board ownership, shared-board membership, persisted membership Activity, and participant-targeted private user destinations:
 
 ```text
 /user/queue/activity
 /user/queue/boards/{boardId}/activity
 ```
+
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports Activity and board-state synchronization for authorized owners and members.
+
+The final architecture also provides automatic revoked-board cleanup. A removed account receives a global membership-change notification but no future board-specific delivery.
 
 This later architecture preserves the original synchronization principle. REST remains authoritative for persisted state, while WebSocket notifications tell authorized clients when relevant state has changed.
 
@@ -241,44 +252,60 @@ WebSocket reconnect
 
 ### Current Product Implementation
 
-The product has evolved beyond the original experiment and now includes:
+The product has evolved into Kolo and now includes:
 
-- React TypeScript frontend
-- Spring Boot backend
-- PostgreSQL persistence
+- React 19 and TypeScript frontend
+- Spring Boot and Java 21 backend
+- PostgreSQL 17 persistence
 - Flyway migrations `V1` through `V4`
 - Hibernate schema validation
-- registered user accounts
-- backend and frontend authentication
-- JWT-protected board, membership, column, task, and activity APIs
+- responsive Kolo Login and Registration
+- registered user accounts and BCrypt password hashing
+- JWT-protected REST and STOMP communication
+- persisted frontend sessions with expiration and HTTP 401 cleanup
+- cross-tab login and logout synchronization
+- account profile and display-name editing
+- current display names in historical Activity
+- authenticated workspace search across accessible boards, columns, and tasks
 - authoritative board ownership
 - owner-managed shared-board membership
-- owned and shared board lists
+- owned, shared, and private boards
 - owner-only board and membership administration
 - owner-or-member collaboration access
-- complete column lifecycle, including editing and deletion
-- complete task workflows, including drag-and-drop and dropdown movement
-- actor-attributed activity history
+- persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
+- automatic board-list synchronization after membership changes
+- automatic revoked-board and selected-board cleanup
+- complete column creation, editing, positioning, and deletion
+- explicit child-task cleanup during column deletion
+- task creation, editing, deletion, and cross-column movement
+- same-column Move up and Move down ordering
+- contiguous zero-based task positions
+- actor-attributed Activity history
 - JWT-authenticated STOMP connections
 - participant-targeted private user destinations
-- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
 - same-account and shared-member real-time updates
 - unrelated-account REST and WebSocket isolation
-- JWT expiration and frontend session cleanup
-- inline operation errors
-- application-level semantic success notifications
-- Docker Compose PostgreSQL service
+- inline request errors and application-level success feedback
+- responsive desktop, tablet, and mobile layouts
+- three-service Docker Compose architecture
+- Nginx same-origin `/api` and `/ws` proxying
+- deterministic Docker-only demo seeding
 - separate backend and frontend GitHub Actions workflow configurations
 
 ### Current Verification
 
-Current verification includes:
+Current automated verification includes:
 
 ```text
-Backend tests:   136 passing
-Frontend tests:  32 passing across seven test files
-Frontend lint:   0 warnings and 0 errors
-Frontend build:  successful
+Backend tests:       165 passed
+Backend failures:    0
+Backend errors:      0
+Backend skipped:     0
+
+Frontend test files: 22 passed
+Frontend tests:      242 passed
+Frontend lint:       0 warnings and 0 errors
+Production build:    successful
 ```
 
 Three-account acceptance testing distinguishes:
@@ -289,34 +316,40 @@ Account B: approved board member
 Account C: unrelated account
 ```
 
-Remote GitHub Actions execution has not yet been verified because the repository is not connected to GitHub.
+Acceptance testing has also verified:
 
-### Remaining Product Work
+- JWT login for the Docker demo accounts
+- owner-only board and membership administration
+- owner-or-member workflow collaboration
+- persisted membership Activity
+- automatic revoked-board cleanup
+- current display names in historical Activity
+- authenticated workspace-search isolation
+- same-column and cross-column task movement
+- contiguous task positions
+- same-account and shared-member real-time synchronization
+- unrelated-account REST and WebSocket isolation
+- healthy PostgreSQL, backend, and frontend containers
+- deterministic demo restart behavior
+- desktop, tablet, and mobile presentation
 
-Remaining product work includes:
+The repository includes separate GitHub Actions workflow configurations for backend and frontend verification. The documented verification baseline reflects completed local execution; remote CI status is outside the scope of the completed local research experiment.
 
-- automatically removing a revoked shared board from the affected account’s board list
-- automatically closing stale selected-board state after membership revocation
-- persisting membership additions and removals in board activity history
-- adding revoked-board cleanup regression coverage
-- completing remaining planned application features
-- final UI and responsive-design polish
-- final architecture diagrams and supporting technical evidence
-- full-stack containerization
+### Further Investigation
 
-### Possible Future Research
-
-Possible future research includes:
+Further investigation beyond the completed Kolo portfolio scope could examine:
 
 - deployed-environment synchronization measurements
 - larger authenticated multi-user scenarios
 - more precise timestamp-based delay measurements
 - simultaneous-update conflict experiments
 - external-broker behavior in a multi-instance deployment
+- synchronization behavior across horizontally scaled backend instances
+- long-duration reconnect and message-loss experiments
 
 ## Post-Experiment Implementation Note
 
-The synchronization experiment was completed before the secured collaboration architecture was introduced.
+The synchronization experiment was completed before the final secured Kolo collaboration architecture was introduced.
 
 The original experiment used:
 
@@ -333,13 +366,21 @@ The current product uses:
 
 The post-experiment architecture adds:
 
+- Kolo product identity and responsive authentication
 - JWT-authenticated REST and STOMP communication
 - authoritative board ownership
 - owner-managed shared-board membership
 - owner-or-member collaboration
-- actor-attributed activity
+- actor-attributed Activity
+- persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
 - participant-targeted private delivery
-- targeted membership-change notifications
+- automatic revoked-board cleanup
+- account profile and display-name updates
+- current display names in historical Activity
+- authenticated workspace search
+- normalized same-column task ordering
+- full-stack Docker Compose startup
+- deterministic Docker demonstration data
 - unrelated-account isolation
 
 These additions do not change the original synchronization comparison:
@@ -357,4 +398,4 @@ WebSocket
 
 The original experiment results and screenshots remain valid historical evidence for synchronization behavior only.
 
-The later product functionality was verified separately through automated tests and three-account acceptance testing. It must not be presented as though it existed during the original experiment.
+The later Kolo functionality was verified separately through automated tests, multi-account acceptance testing, and Docker runtime verification. It must not be presented as though it existed during the original experiment.

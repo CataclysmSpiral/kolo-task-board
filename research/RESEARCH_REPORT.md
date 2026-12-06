@@ -2,7 +2,7 @@
 
 ## Project
 
-Real-Time Collaborative Engineering Board
+Kolo, originally introduced as the Real-Time Collaborative Engineering Board
 
 ## Research Topic
 
@@ -12,7 +12,7 @@ Comparing manual refresh, HTTP polling, and WebSocket-based synchronization for 
 
 ## 1. Introduction
 
-The Real-Time Collaborative Engineering Board is a full-stack web application designed to support board-based engineering workflows. Users can create boards, create workflow columns, create tasks, move tasks between columns, and view activity history.
+Kolo is a full-stack real-time collaborative task board, originally introduced as the Real-Time Collaborative Engineering Board. Users can create boards, create workflow columns, create tasks, move and order tasks, and view Activity history.
 
 A key goal of the project is to support collaboration. In a collaborative board, changes made in one browser session should become visible in another browser session without requiring users to manually reload the page.
 
@@ -471,18 +471,22 @@ Experiment-time limitations:
 
 Post-experiment implementation update:
 
-- board, membership, column, task, and activity APIs require JWT authentication
+- profile, search, board, membership, column, task, and Activity APIs require JWT authentication
 - board lists include boards owned by or shared with the authenticated account
 - board editing, deletion, and membership administration are owner-only
-- board lookup, column workflows, task workflows, and board-specific activity allow the owner or an approved member
-- persisted activity identifies the account that performed each operation
+- board lookup, column workflows, task workflows, and board-specific Activity allow the owner or an approved member
+- persisted Activity identifies the account that performed each operation
+- historical Activity resolves the actor's current display name
 - STOMP `CONNECT` frames require JWT authentication
-- participant-targeted private user destinations replaced shared activity topics
-- membership addition and removal publish targeted board-list notifications
+- participant-targeted private user destinations replaced shared Activity topics
+- membership addition and removal persist `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
+- membership changes publish targeted board-list notifications
+- removed accounts lose backend access immediately
+- revoked board cards and selected-board state are cleaned automatically
 - same-account and shared-member real-time updates were verified
 - unrelated-account REST and WebSocket isolation was verified
-- membership changes are not yet persisted in board activity history
-- automatic cleanup of stale revoked-board frontend state remains follow-up work
+- same-column Move up and Move down ordering uses contiguous task positions
+- the final environment uses three-service Docker Compose startup and deterministic demo data
 
 These capabilities were implemented after the experiment and are not part of the original measurements or screenshot evidence.
 
@@ -509,18 +513,28 @@ The frontend sends a JWT in the STOMP `CONNECT` headers:
 Authorization: Bearer <token>
 ```
 
-The current product adds:
+The current Kolo product adds:
 
+- responsive Login and Registration
+- JWT-authenticated REST and STOMP communication
+- account profile and display-name updates
+- current display names in historical Activity
+- authenticated workspace search
 - authoritative board ownership
 - owner-managed shared-board membership
 - owner-or-member collaboration access
-- actor-attributed activity history
-- participant-targeted activity delivery
-- targeted `MEMBER_ADDED` and `MEMBER_REMOVED` notifications
+- actor-attributed Activity history
+- persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
+- participant-targeted private delivery
+- automatic revoked-board and selected-board cleanup
 - same-account and shared-member synchronization
+- same-column Move up and Move down task ordering
+- normalized contiguous task positions
+- full-stack Docker Compose startup
+- deterministic Docker demo data
 - unrelated-account isolation
 
-The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports activity and board-state synchronization for authorized participants.
+The account-specific queue supports board-list and membership-change synchronization. The board-specific queue supports Activity and board-state synchronization for authorized participants.
 
 Three-account acceptance testing distinguishes:
 
@@ -530,9 +544,9 @@ Account B: approved board member
 Account C: unrelated account
 ```
 
-The testing verified that owner and member operations synchronize across authorized sessions, while the unrelated account remains isolated. Membership removal revokes backend access immediately.
+The testing verified that owner and member operations synchronize across authorized sessions, while the unrelated account remains isolated.
 
-A known frontend limitation remains because the removed account can retain a stale board card and selected-board shell until manual refresh.
+Membership removal revokes backend access immediately, persists `MEMBER_REMOVED` Activity, sends a global notification to the removed account, reloads the affected account's accessible boards, removes the revoked board card, and clears selected-board state.
 
 This later product evolution does not change the original synchronization conclusion. WebSocket delivery remains backend-pushed, HTTP polling remains interval-based, and manual refresh remains user-triggered.
 
@@ -552,41 +566,42 @@ Therefore, the project should continue to use REST APIs for persisted board stat
 
 ---
 
-## 14. Future Work
+## 14. Post-Experiment Product Completion and Further Investigation
 
-The following improvements were completed after the experiment:
+The following Kolo capabilities were completed after the experiment:
 
-- frontend registration and login integration
-- JWT-protected board, membership, column, task, and activity APIs
+- responsive Login and Registration
+- JWT-protected profile, search, board, membership, column, task, and Activity APIs
+- account profile and display-name editing
+- current display names in historical Activity
+- authenticated workspace search
 - authoritative board ownership
 - owner-managed shared-board membership
-- owned and shared board lists
+- owned, shared, and private boards
 - owner-only board and membership administration
 - owner-or-member collaboration access
-- actor-attributed activity history
+- actor-attributed Activity history
+- persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity
 - authenticated STOMP connections
 - participant-targeted private user destinations
-- targeted membership-change notifications
 - same-account and shared-member real-time synchronization
 - three-account REST and WebSocket isolation testing
+- automatic revoked-board and selected-board cleanup
 - JWT expiration and frontend session cleanup
 - semantic operation-success feedback
+- same-column Move up and Move down task ordering
+- contiguous task-position normalization
+- responsive desktop, tablet, and mobile layouts
+- three-service Docker Compose architecture
+- deterministic Docker demonstration data
+- complete technical architecture documentation
 
-Remaining product work includes:
-
-- automatically removing a revoked shared board from the affected account’s board list
-- automatically closing stale selected-board state after membership revocation
-- persisting membership additions and removals in board activity history
-- adding revoked-board cleanup regression coverage
-- completing remaining planned application features
-- final UI and responsive-design polish
-- final architecture diagrams and supporting technical evidence
-- full-stack containerization
-
-Possible future research includes:
+Further investigation beyond the completed Kolo portfolio scope could examine:
 
 - synchronization testing in a deployed environment
 - more precise timestamp-based delay measurements
 - larger authenticated multi-user synchronization scenarios
 - simultaneous-update conflict experiments
 - external-broker behavior in a multi-instance deployment
+- synchronization behavior across horizontally scaled backend instances
+- long-duration reconnect and message-loss experiments
