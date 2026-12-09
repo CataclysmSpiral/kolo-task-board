@@ -1601,8 +1601,8 @@ npm test -- --run
 Verified result:
 
 ```text
-22 test files passed
-242 tests passed
+23 test files passed
+261 tests passed
 ```
 
 Run the production build:
@@ -1990,8 +1990,8 @@ Current automated verification:
 
 ```text
 Backend tests:       165 passed
-Frontend test files: 22 passed
-Frontend tests:      242 passed
+Frontend test files: 23 passed
+Frontend tests:      261 passed
 Frontend lint:       0 warnings and 0 errors
 Production build:    successful
 ```

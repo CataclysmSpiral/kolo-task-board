@@ -9,6 +9,7 @@ import {
   getBoardColumns,
   updateBoardColumn,
 } from '../../api/columns'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
@@ -53,6 +54,8 @@ export function BoardDetail({
   const [deletingColumnId, setDeletingColumnId] = useState<number | null>(
     null,
   )
+  const [columnPendingDeletion, setColumnPendingDeletion] =
+    useState<BoardColumn | null>(null)
   const [editColumnName, setEditColumnName] = useState('')
   const [editColumnPosition, setEditColumnPosition] = useState('')
   const [columnEditWarning, setColumnEditWarning] =
@@ -255,16 +258,6 @@ export function BoardDetail({
   }
 
   async function handleDeleteColumn(column: BoardColumn) {
-    const shouldDelete = window.confirm(
-      `Delete column "${column.name}"? ` +
-        'This also deletes all tasks inside it. ' +
-        'This action cannot be undone.',
-    )
-
-    if (!shouldDelete) {
-      return
-    }
-
     setDeletingColumnId(column.id)
     clearColumnFeedback()
 
@@ -290,6 +283,7 @@ export function BoardDetail({
 
       setTaskRefreshKey((currentKey) => currentKey + 1)
       handleActivityChanged()
+      setColumnPendingDeletion(null)
       showColumnSuccess('Column deleted', 'delete')
     } catch (error) {
       showColumnError(
@@ -640,7 +634,7 @@ export function BoardDetail({
                           }
                           variant="delete"
                           onClick={() =>
-                            void handleDeleteColumn(column)
+                            setColumnPendingDeletion(column)
                           }
                         />
                       </div>
@@ -663,6 +657,28 @@ export function BoardDetail({
           })}
         </div>
       ) : null}
+      {columnPendingDeletion ? (
+        <ConfirmationDialog
+          confirmLabel="Delete column"
+          confirmingLabel="Deleting column..."
+          description={
+            <p>
+              <strong>{columnPendingDeletion.name}</strong> and every
+              task inside it will be permanently deleted
+            </p>
+          }
+          isConfirming={
+            deletingColumnId === columnPendingDeletion.id
+          }
+          onCancel={() => setColumnPendingDeletion(null)}
+          onConfirm={() =>
+            void handleDeleteColumn(columnPendingDeletion)
+          }
+          title="Delete column?"
+          warning="This action cannot be undone"
+        />
+      ) : null}
+
       <ActivityFeed
         boardId={board.id}
         refreshKey={

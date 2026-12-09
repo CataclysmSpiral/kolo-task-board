@@ -10,6 +10,7 @@ import {
   moveTask,
   updateTask,
 } from '../../api/tasks'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
@@ -62,6 +63,8 @@ export function ColumnTasks({
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
   const [updatingTaskId, setUpdatingTaskId] = useState<number | null>(null)
   const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null)
+  const [taskPendingDeletion, setTaskPendingDeletion] =
+    useState<Task | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [taskEditWarning, setTaskEditWarning] = useState<string | null>(null)
@@ -364,14 +367,6 @@ export function ColumnTasks({
   }
 
   async function handleDeleteTask(task: Task) {
-    const shouldDelete = window.confirm(
-      `Delete task "${task.title}"? This action cannot be undone.`,
-    )
-
-    if (!shouldDelete) {
-      return
-    }
-
     setDeletingTaskId(task.id)
     clearTaskFeedback()
 
@@ -396,6 +391,7 @@ export function ColumnTasks({
       }
 
       onActivityChanged()
+      setTaskPendingDeletion(null)
       showTaskSuccess('Task deleted', 'delete')
     } catch (error) {
       showTaskError(
@@ -708,7 +704,9 @@ export function ColumnTasks({
                                   : `Delete task ${task.title}`
                               }
                               variant="delete"
-                              onClick={() => void handleDeleteTask(task)}
+                              onClick={() =>
+                                setTaskPendingDeletion(task)
+                              }
                             />
                           </div>
                         </div>
@@ -796,6 +794,28 @@ export function ColumnTasks({
           </div>
         )}
       </div>
+
+      {taskPendingDeletion ? (
+        <ConfirmationDialog
+          confirmLabel="Delete task"
+          confirmingLabel="Deleting task..."
+          description={
+            <p>
+              <strong>{taskPendingDeletion.title}</strong> will be
+              permanently deleted
+            </p>
+          }
+          isConfirming={
+            deletingTaskId === taskPendingDeletion.id
+          }
+          onCancel={() => setTaskPendingDeletion(null)}
+          onConfirm={() =>
+            void handleDeleteTask(taskPendingDeletion)
+          }
+          title="Delete task?"
+          warning="This action cannot be undone"
+        />
+      ) : null}
     </>
   )
 }

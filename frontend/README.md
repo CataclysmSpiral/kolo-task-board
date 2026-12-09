@@ -779,6 +779,36 @@ After deletion:
 
 ---
 
+# Destructive-Action Confirmation
+
+`ConfirmationDialog` provides one reusable Kolo confirmation experience for:
+
+- board deletion;
+- column deletion;
+- task deletion;
+- board-member removal.
+
+The component replaces browser-native confirmation windows with an accessible application dialog that provides:
+
+- action-specific titles, impact descriptions, and button labels;
+- initial focus on the safer **Cancel** action;
+- Tab and Shift+Tab focus containment;
+- Escape and backdrop dismissal before submission;
+- focus restoration to the initiating control;
+- body-scroll locking;
+- disabled dismissal while the request is in progress;
+- action-specific progress labels;
+- responsive desktop and mobile layouts;
+- reduced-motion support.
+
+Deletion dialogs identify the affected resource and explain that the action cannot be undone.
+
+Member removal uses different copy because access can be granted again. The dialog explains that the member will immediately lose board access and stop receiving board updates.
+
+Confirmation copy uses concise interface labels without terminal full stops.
+
+---
+
 # Unified Task Movement and Ordering
 
 All task movement interactions use:
@@ -1302,8 +1332,8 @@ http://localhost:5173
 The current verified frontend suite contains:
 
 ```text
-22 test files
-242 tests
+23 test files
+261 tests
 0 lint warnings
 0 lint errors
 successful production build
@@ -1321,6 +1351,9 @@ Coverage includes:
 - account profile dialog;
 - workspace navigation;
 - demo-access dialog;
+- reusable destructive-action confirmation dialog;
+- board, column, task, and member-removal confirmation flows;
+- confirmation cancellation, success, failure, loading, focus, and dismissal behavior;
 - icon action buttons;
 - operation feedback;
 - success toast behavior;
@@ -1381,8 +1414,8 @@ npm run build
 Automated verification:
 
 ```text
-Test files:       22 passed
-Tests:            242 passed
+Test files:       23 passed
+Tests:            261 passed
 Lint warnings:    0
 Lint errors:      0
 Production build: successful

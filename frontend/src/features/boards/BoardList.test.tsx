@@ -12,6 +12,7 @@ import {
   vi,
 } from 'vitest'
 import {
+  deleteBoard,
   getBoards,
   updateBoard,
 } from '../../api/boards'
@@ -49,6 +50,7 @@ vi.mock('./BoardDetail', () => ({
   ),
 }))
 
+const mockedDeleteBoard = vi.mocked(deleteBoard)
 const mockedGetBoards = vi.mocked(getBoards)
 const mockedUpdateBoard = vi.mocked(updateBoard)
 
@@ -585,5 +587,138 @@ describe('BoardList board editing', () => {
       OPERATION_SUCCESS_EVENT,
       successListener,
     )
+  })
+})
+
+describe('BoardList board deletion confirmation', () => {
+  it('cancels board deletion without calling the API', async () => {
+    const user = userEvent.setup()
+
+    render(<BoardList currentUser={currentUser} />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete board ${board.name}`,
+      }),
+    )
+
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Delete board?',
+    })
+
+    expect(dialog).toHaveTextContent(board.name)
+    expect(dialog).toHaveTextContent(
+      'all of its columns and tasks will be permanently deleted',
+    )
+    expect(dialog).toHaveTextContent(
+      'This action cannot be undone',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
+    expect(mockedDeleteBoard).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('heading', {
+        name: board.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('confirms board deletion and removes the board', async () => {
+    const user = userEvent.setup()
+    const successListener = vi.fn()
+
+    mockedDeleteBoard.mockResolvedValue()
+
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+
+    render(<BoardList currentUser={currentUser} />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete board ${board.name}`,
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Delete board',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mockedDeleteBoard).toHaveBeenCalledWith(
+        board.id,
+      )
+    })
+
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', {
+        name: board.name,
+      }),
+    ).not.toBeInTheDocument()
+    expect(successListener).toHaveBeenCalledOnce()
+
+    const successEvent =
+      successListener.mock.calls[0][0] as CustomEvent<OperationSuccessNotification>
+
+    expect(successEvent.detail).toMatchObject({
+      message: 'Board deleted',
+      variant: 'delete',
+    })
+
+    window.removeEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+  })
+
+  it('keeps the dialog open when board deletion fails', async () => {
+    const user = userEvent.setup()
+
+    mockedDeleteBoard.mockRejectedValue(
+      new Error('Board deletion failed'),
+    )
+
+    render(<BoardList currentUser={currentUser} />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete board ${board.name}`,
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Delete board',
+      }),
+    )
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent('Board deletion failed')
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Delete board?',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: board.name,
+      }),
+    ).toBeInTheDocument()
   })
 })

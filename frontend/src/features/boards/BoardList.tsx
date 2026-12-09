@@ -7,6 +7,7 @@ import {
 import type { FormEvent } from 'react'
 import { deleteBoard, getBoards, updateBoard } from '../../api/boards'
 import { subscribeToGlobalActivity } from '../../api/realtimeActivity'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
@@ -55,6 +56,8 @@ export function BoardList({
   const [editingBoardId, setEditingBoardId] = useState<number | null>(null)
   const [updatingBoardId, setUpdatingBoardId] = useState<number | null>(null)
   const [deletingBoardId, setDeletingBoardId] = useState<number | null>(null)
+  const [boardPendingDeletion, setBoardPendingDeletion] =
+    useState<Board | null>(null)
   const [editName, setEditName] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [boardEditWarning, setBoardEditWarning] = useState<string | null>(null)
@@ -321,14 +324,6 @@ export function BoardList({
   }
 
   async function handleDeleteBoard(board: Board) {
-    const shouldDelete = window.confirm(
-      `Delete board "${board.name}"? This also deletes its columns and tasks.`,
-    )
-
-    if (!shouldDelete) {
-      return
-    }
-
     setDeletingBoardId(board.id)
     clearBoardFeedback()
 
@@ -356,6 +351,7 @@ export function BoardList({
         cancelEditingBoard()
       }
 
+      setBoardPendingDeletion(null)
       showBoardSuccess('Board deleted', 'delete')
     } catch (error) {
       showBoardError(
@@ -577,7 +573,7 @@ export function BoardList({
                             }
                             variant="delete"
                             onClick={() =>
-                              void handleDeleteBoard(board)
+                              setBoardPendingDeletion(board)
                             }
                           />
                         </div>
@@ -694,6 +690,28 @@ export function BoardList({
           })}
         </div>
       )}
+
+      {boardPendingDeletion ? (
+        <ConfirmationDialog
+          confirmLabel="Delete board"
+          confirmingLabel="Deleting board..."
+          description={
+            <p>
+              <strong>{boardPendingDeletion.name}</strong> and all
+              of its columns and tasks will be permanently deleted
+            </p>
+          }
+          isConfirming={
+            deletingBoardId === boardPendingDeletion.id
+          }
+          onCancel={() => setBoardPendingDeletion(null)}
+          onConfirm={() =>
+            void handleDeleteBoard(boardPendingDeletion)
+          }
+          title="Delete board?"
+          warning="This action cannot be undone"
+        />
+      ) : null}
 
       {selectedBoard ? (
         <BoardDetail

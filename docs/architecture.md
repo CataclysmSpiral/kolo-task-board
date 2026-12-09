@@ -1407,8 +1407,8 @@ Coverage includes:
 The frontend suite contains:
 
 ```text
-22 test files
-242 tests
+23 test files
+261 tests
 0 lint warnings
 0 lint errors
 successful production build
@@ -1475,8 +1475,8 @@ The verified Kolo baseline is:
 
 ```text
 Backend tests:       165 passed
-Frontend test files: 22 passed
-Frontend tests:      242 passed
+Frontend test files: 23 passed
+Frontend tests:      261 passed
 Frontend lint:       0 warnings and 0 errors
 Production build:    successful
 ```

@@ -13,6 +13,7 @@ import {
   vi,
 } from 'vitest'
 import {
+  deleteTask,
   getColumnTasks,
   moveTask,
   updateTask,
@@ -36,6 +37,8 @@ vi.mock('./CreateTaskForm', () => ({
   CreateTaskForm: () => <div>Task creation form</div>,
 }))
 
+const mockedDeleteTask =
+  vi.mocked(deleteTask)
 const mockedGetColumnTasks =
   vi.mocked(getColumnTasks)
 const mockedMoveTask =
@@ -783,5 +786,164 @@ describe('ColumnTasks task editing', () => {
       OPERATION_SUCCESS_EVENT,
       successListener,
     )
+  })
+})
+
+describe('ColumnTasks task deletion confirmation', () => {
+  it('cancels task deletion without calling the API', async () => {
+    const user = userEvent.setup()
+
+    mockedGetColumnTasks.mockResolvedValue([task])
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete task ${task.title}`,
+      }),
+    )
+
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Delete task?',
+    })
+
+    expect(dialog).toHaveTextContent(task.title)
+    expect(dialog).toHaveTextContent(
+      'will be permanently deleted',
+    )
+    expect(dialog).toHaveTextContent(
+      'This action cannot be undone',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
+    expect(mockedDeleteTask).not.toHaveBeenCalled()
+    expect(
+      screen.getByText(task.title),
+    ).toBeInTheDocument()
+  })
+
+  it('confirms task deletion and removes the task', async () => {
+    const user = userEvent.setup()
+    const onActivityChanged = vi.fn()
+    const successListener = vi.fn()
+
+    mockedGetColumnTasks.mockResolvedValue([task])
+    mockedDeleteTask.mockResolvedValue()
+
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={onActivityChanged}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete task ${task.title}`,
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Delete task',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mockedDeleteTask).toHaveBeenCalledWith(
+        task.id,
+      )
+    })
+
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(task.title),
+    ).not.toBeInTheDocument()
+    expect(onActivityChanged).toHaveBeenCalledOnce()
+    expect(successListener).toHaveBeenCalledOnce()
+
+    const successEvent =
+      successListener.mock.calls[0][0] as CustomEvent<OperationSuccessNotification>
+
+    expect(successEvent.detail).toMatchObject({
+      message: 'Task deleted',
+      variant: 'delete',
+    })
+
+    window.removeEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+  })
+
+  it('keeps the dialog open when task deletion fails', async () => {
+    const user = userEvent.setup()
+
+    mockedGetColumnTasks.mockResolvedValue([task])
+    mockedDeleteTask.mockRejectedValue(
+      new Error('Task deletion failed'),
+    )
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete task ${task.title}`,
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Delete task',
+      }),
+    )
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent('Task deletion failed')
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Delete task?',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: task.title,
+      }),
+    ).toBeInTheDocument()
   })
 })

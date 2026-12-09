@@ -12,6 +12,7 @@ import {
   vi,
 } from 'vitest'
 import {
+  deleteBoardColumn,
   getBoardColumns,
   updateBoardColumn,
 } from '../../api/columns'
@@ -116,6 +117,8 @@ vi.mock('./ActivityFeed', () => ({
   ),
 }))
 
+const mockedDeleteBoardColumn =
+  vi.mocked(deleteBoardColumn)
 const mockedGetBoardColumns =
   vi.mocked(getBoardColumns)
 const mockedUpdateBoardColumn =
@@ -631,5 +634,153 @@ describe('BoardDetail column editing', () => {
       OPERATION_SUCCESS_EVENT,
       successListener,
     )
+  })
+})
+
+describe('BoardDetail column deletion confirmation', () => {
+  it('cancels column deletion without calling the API', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete column ${column.name}`,
+      }),
+    )
+
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Delete column?',
+    })
+
+    expect(dialog).toHaveTextContent(column.name)
+    expect(dialog).toHaveTextContent(
+      'every task inside it will be permanently deleted',
+    )
+    expect(dialog).toHaveTextContent(
+      'This action cannot be undone',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
+    expect(
+      mockedDeleteBoardColumn,
+    ).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('heading', {
+        name: column.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('confirms column deletion and removes the column', async () => {
+    const user = userEvent.setup()
+    const successListener = vi.fn()
+
+    mockedDeleteBoardColumn.mockResolvedValue()
+
+    window.addEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete column ${column.name}`,
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Delete column',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(
+        mockedDeleteBoardColumn,
+      ).toHaveBeenCalledWith(column.id)
+    })
+
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', {
+        name: column.name,
+      }),
+    ).not.toBeInTheDocument()
+    expect(successListener).toHaveBeenCalledOnce()
+    expect(
+      getSuccessNotification(successListener),
+    ).toMatchObject({
+      message: 'Column deleted',
+      variant: 'delete',
+    })
+
+    window.removeEventListener(
+      OPERATION_SUCCESS_EVENT,
+      successListener,
+    )
+  })
+
+  it('keeps the dialog open when column deletion fails', async () => {
+    const user = userEvent.setup()
+
+    mockedDeleteBoardColumn.mockRejectedValue(
+      new Error('Column deletion failed'),
+    )
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Delete column ${column.name}`,
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Delete column',
+      }),
+    )
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent('Column deletion failed')
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Delete column?',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: column.name,
+      }),
+    ).toBeInTheDocument()
   })
 })

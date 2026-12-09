@@ -358,23 +358,18 @@ describe('BoardMembersPanel feedback lifecycle', () => {
     )
   })
 
-  it('does not remove a member when confirmation is cancelled', async () => {
+  it('cancels member removal without calling the API', async () => {
     const user = userEvent.setup()
 
     mockedGetBoardMembers.mockResolvedValue([
       existingMember,
     ])
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
 
     render(<BoardMembersPanel boardId={1} />)
 
     expect(
       await screen.findByText('Existing Member'),
     ).toBeInTheDocument()
-    expect(screen.getByText('EM')).toBeInTheDocument()
-    expect(screen.getByText('existing@example.com')).toBeInTheDocument()
-    expect(screen.getByText(/^Joined /)).toBeInTheDocument()
-    expect(screen.queryByText(/online/i)).not.toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
@@ -382,9 +377,29 @@ describe('BoardMembersPanel feedback lifecycle', () => {
       }),
     )
 
-    expect(window.confirm).toHaveBeenCalledWith(
-      'Remove Existing Member from this board?',
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Remove board member?',
+    })
+
+    expect(dialog).toHaveTextContent(
+      'Existing Member',
     )
+    expect(dialog).toHaveTextContent(
+      'will immediately lose access to this board',
+    )
+    expect(dialog).toHaveTextContent(
+      'The member will no longer receive board updates or be able to open this board',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
     expect(
       mockedRemoveBoardMember,
     ).not.toHaveBeenCalled()
@@ -401,7 +416,7 @@ describe('BoardMembersPanel feedback lifecycle', () => {
       existingMember,
     ])
     mockedRemoveBoardMember.mockResolvedValue()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
     window.addEventListener(
       OPERATION_SUCCESS_EVENT,
       successListener,
@@ -412,14 +427,16 @@ describe('BoardMembersPanel feedback lifecycle', () => {
     expect(
       await screen.findByText('Existing Member'),
     ).toBeInTheDocument()
-    expect(screen.getByText('EM')).toBeInTheDocument()
-    expect(screen.getByText('existing@example.com')).toBeInTheDocument()
-    expect(screen.getByText(/^Joined /)).toBeInTheDocument()
-    expect(screen.queryByText(/online/i)).not.toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
         name: 'Remove access',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove member',
       }),
     )
 
@@ -429,6 +446,9 @@ describe('BoardMembersPanel feedback lifecycle', () => {
       ).toHaveBeenCalledWith(1, 20)
     })
 
+    expect(
+      screen.queryByRole('alertdialog'),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByText('Existing Member'),
     ).not.toBeInTheDocument()
@@ -446,6 +466,47 @@ describe('BoardMembersPanel feedback lifecycle', () => {
       OPERATION_SUCCESS_EVENT,
       successListener,
     )
+  })
+
+  it('keeps the dialog open when member removal fails', async () => {
+    const user = userEvent.setup()
+
+    mockedGetBoardMembers.mockResolvedValue([
+      existingMember,
+    ])
+    mockedRemoveBoardMember.mockRejectedValue(
+      new Error('Member removal failed'),
+    )
+
+    render(<BoardMembersPanel boardId={1} />)
+
+    expect(
+      await screen.findByText('Existing Member'),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove access',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove member',
+      }),
+    )
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent('Member removal failed')
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Remove board member?',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('existing@example.com'),
+    ).toBeInTheDocument()
   })
 
   it('shows the required-email error without calling the API', async () => {

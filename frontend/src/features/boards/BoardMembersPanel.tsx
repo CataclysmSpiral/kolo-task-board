@@ -5,6 +5,7 @@ import {
   getBoardMembers,
   removeBoardMember,
 } from '../../api/boardMembers'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import type { BoardMember } from '../../types/boardMember'
@@ -63,6 +64,8 @@ export function BoardMembersPanel({
   const [isAddingMember, setIsAddingMember] = useState(false)
   const [removingUserAccountId, setRemovingUserAccountId] =
     useState<number | null>(null)
+  const [memberPendingRemoval, setMemberPendingRemoval] =
+    useState<BoardMember | null>(null)
   const {
     feedback: memberFeedback,
     showSuccess: showMemberSuccess,
@@ -174,14 +177,6 @@ export function BoardMembersPanel({
   async function handleRemoveMember(
     member: BoardMember,
   ) {
-    const shouldRemove = window.confirm(
-      `Remove ${member.displayName} from this board?`,
-    )
-
-    if (!shouldRemove) {
-      return
-    }
-
     setRemovingUserAccountId(member.userAccountId)
     clearMemberFeedback()
 
@@ -206,6 +201,7 @@ export function BoardMembersPanel({
         }
       })
 
+      setMemberPendingRemoval(null)
       showMemberSuccess('Member removed', 'delete')
     } catch (error) {
       showMemberError(
@@ -381,7 +377,7 @@ export function BoardMembersPanel({
                       }
                       type="button"
                       onClick={() =>
-                        void handleRemoveMember(member)
+                        setMemberPendingRemoval(member)
                       }
                     >
                       <svg
@@ -406,6 +402,31 @@ export function BoardMembersPanel({
           ) : null}
         </div>
       </div>
+
+      {memberPendingRemoval ? (
+        <ConfirmationDialog
+          confirmLabel="Remove member"
+          confirmingLabel="Removing member..."
+          description={
+            <p>
+              <strong>{memberPendingRemoval.displayName}</strong> will
+              immediately lose access to this board
+            </p>
+          }
+          isConfirming={
+            removingUserAccountId ===
+            memberPendingRemoval.userAccountId
+          }
+          onCancel={() => setMemberPendingRemoval(null)}
+          onConfirm={() =>
+            void handleRemoveMember(memberPendingRemoval)
+          }
+          title="Remove board member?"
+          warning={
+            'The member will no longer receive board updates or be able to open this board'
+          }
+        />
+      ) : null}
     </section>
   )
 }
