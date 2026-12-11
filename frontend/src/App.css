@@ -1410,24 +1410,22 @@ h2 {
 }
 
 .edit-cancel-button {
-  border-color: rgba(248, 113, 113, 0.38);
-  color: #fecaca;
-  background: rgba(127, 29, 29, 0.18);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.117);
+  color: #c4c8cf;
+  background: rgba(26, 29, 34, 0.26);
+  box-shadow: none;
 }
 
 .edit-cancel-button:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(248, 113, 113, 0.66);
-  background: rgba(127, 29, 29, 0.29);
-  box-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.13),
-    0 0 0 1px rgba(248, 113, 113, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(38, 41, 47, 0.4);
+  box-shadow: none;
 }
 
 .edit-cancel-button:focus-visible {
-  border-color: #f87171;
-  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18);
+  border-color: rgba(196, 181, 253, 0.62);
+  box-shadow: 0 0 0 3px rgba(143, 126, 230, 0.22);
   outline: none;
 }
 
@@ -1554,6 +1552,7 @@ h2 {
 .create-task-actions {
   align-items: center;
   justify-content: flex-start;
+  gap: 10px;
 }
 
 .create-task-form {
@@ -2602,15 +2601,15 @@ h2 {
 }
 
 .ghost-button.edit-cancel-button {
-  border-color: rgba(248, 113, 113, 0.38);
-  color: #fecaca;
-  background: rgba(127, 29, 29, 0.18);
+  border-color: rgba(255, 255, 255, 0.117);
+  color: #c4c8cf;
+  background: rgba(26, 29, 34, 0.26);
 }
 
 .ghost-button.edit-cancel-button:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(248, 113, 113, 0.66);
-  background: rgba(127, 29, 29, 0.29);
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(38, 41, 47, 0.4);
 }
 
 /* Accessible task ordering controls */
@@ -3819,7 +3818,7 @@ h2 {
 }
 
 .board-metadata dt.access {
-  color: #86efac;
+  color: #a1a6af;
 }
 
 .shared-board .board-metadata dt.access {
@@ -8927,4 +8926,58 @@ body:has(.auth-section) {
   .create-column-cancel-button {
     transition: none;
   }
+}
+
+/* Desktop navigation: visible active destination */
+
+@media (min-width: 761px) {
+  .workspace-navigation-item.active {
+    color: #f2f3f5;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .workspace-navigation-item.active .workspace-navigation-icon {
+    color: #f2f3f5;
+  }
+}
+
+/* Form action buttons: consistent size, shape and spacing */
+
+.create-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+button.secondary-button.edit-save-button,
+button.ghost-button.edit-cancel-button,
+.create-task-actions .secondary-button,
+.create-task-actions .submit-button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+
+.create-task-actions .secondary-button {
+  border-color: rgba(255, 255, 255, 0.117);
+  color: #c4c8cf;
+  background: rgba(26, 29, 34, 0.26);
+}
+
+.create-task-actions .secondary-button:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f2f3f5;
+  background: rgba(38, 41, 47, 0.4);
+}
+
+/* Dark native controls and themed textarea scrollbars */
+
+html:root {
+  color-scheme: dark;
+}
+
+textarea {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
