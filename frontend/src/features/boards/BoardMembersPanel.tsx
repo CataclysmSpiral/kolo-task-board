@@ -13,6 +13,7 @@ import type { BoardMember } from '../../types/boardMember'
 type BoardMembersPanelProps = {
   boardId: number
   profileRefreshKey?: number
+  onMembersChange?: (members: BoardMember[]) => void
 }
 
 type MemberState =
@@ -56,6 +57,7 @@ function getMemberInitials(displayName: string): string | null {
 export function BoardMembersPanel({
   boardId,
   profileRefreshKey = 0,
+  onMembersChange,
 }: BoardMembersPanelProps) {
   const [state, setState] = useState<MemberState>({
     status: 'loading',
@@ -72,6 +74,12 @@ export function BoardMembersPanel({
     showError: showMemberError,
     clearFeedback: clearMemberFeedback,
   } = useOperationFeedback()
+
+  useEffect(() => {
+    if (state.status === 'success') {
+      onMembersChange?.(state.members)
+    }
+  }, [state, onMembersChange])
 
   useEffect(() => {
     let ignoreResult = false

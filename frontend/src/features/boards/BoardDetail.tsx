@@ -17,10 +17,27 @@ import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateColumnForm } from './CreateColumnForm'
 import { ActivityFeed } from './ActivityFeed'
 import { BoardMembersPanel } from './BoardMembersPanel'
+import type { BoardMember } from '../../types/boardMember'
 import { ColumnTasks } from './ColumnTasks'
 import type { ActivityEvent } from '../../types/activity'
 import type { Board } from '../../types/board'
 import type { BoardColumn } from '../../types/column'
+
+function getInitials(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean)
+
+  if (parts.length === 0) {
+    return '?'
+  }
+
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase()
+  }
+
+  return (
+    parts[0].charAt(0) + parts[parts.length - 1].charAt(0)
+  ).toUpperCase()
+}
 
 type BoardDetailProps = {
   board: Board
@@ -59,6 +76,8 @@ export function BoardDetail({
     useState<BoardColumn | null>(null)
   const [isCreateColumnOpen, setIsCreateColumnOpen] =
     useState(false)
+  const [isMembersOpen, setIsMembersOpen] = useState(false)
+  const [members, setMembers] = useState<BoardMember[] | null>(null)
   const addColumnButtonRef =
     useRef<HTMLButtonElement>(null)
   const shouldRestoreAddColumnFocusRef =
@@ -517,6 +536,51 @@ export function BoardDetail({
                   <dd>{taskCount}</dd>
                 </div>
               ) : null}
+
+              {isOwner && members !== null ? (
+                <div className="board-collaborators-stat">
+                  <dt>Collaborators</dt>
+                  <dd>
+                    {members.length === 0 ? (
+                      <span className="board-collaborators-empty">
+                        Only you
+                      </span>
+                    ) : (
+                      <span
+                        className="board-collaborator-avatars"
+                        role="list"
+                        aria-label={`${members.length} collaborators`}
+                      >
+                        {members.slice(0, 4).map((member) => (
+                          <span
+                            key={member.membershipId}
+                            className="board-collaborator-avatar"
+                            role="listitem"
+                            title={`${member.displayName} (${member.email})`}
+                            aria-label={member.displayName}
+                          >
+                            {getInitials(member.displayName)}
+                          </span>
+                        ))}
+
+                        {members.length > 4 ? (
+                          <span
+                            className="board-collaborator-avatar board-collaborator-more"
+                            role="listitem"
+                            title={members
+                              .slice(4)
+                              .map((member) => member.displayName)
+                              .join(', ')}
+                            aria-label={`${members.length - 4} more collaborators`}
+                          >
+                            +{members.length - 4}
+                          </span>
+                        ) : null}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
           ) : null}
         </div>
@@ -541,14 +605,45 @@ export function BoardDetail({
               Add column
             </button>
           ) : null}
+
+          {isOwner ? (
+            <button
+              className={
+                isMembersOpen
+                  ? 'add-column-button members-toggle-open'
+                  : 'add-column-button'
+              }
+              aria-expanded={isMembersOpen}
+              onClick={() => setIsMembersOpen((open) => !open)}
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                className="add-column-button-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                {isMembersOpen ? (
+                  <path d="m6 15 6-6 6 6" />
+                ) : (
+                  <path d="M12 5v14M5 12h14" />
+                )}
+              </svg>
+
+              {isMembersOpen ? 'Hide members' : 'Add member'}
+            </button>
+          ) : null}
         </div>
       </div>
 
       {isOwner ? (
-        <BoardMembersPanel
-          boardId={board.id}
-          profileRefreshKey={profileRefreshKey}
-        />
+        <div hidden={!isMembersOpen}>
+          <BoardMembersPanel
+            boardId={board.id}
+            profileRefreshKey={profileRefreshKey}
+            onMembersChange={setMembers}
+          />
+        </div>
       ) : null}
 
       {state.status === 'loading' ? (
