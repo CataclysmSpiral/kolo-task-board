@@ -35,7 +35,41 @@ vi.mock('../../api/realtimeActivity', () => ({
 }))
 
 vi.mock('./CreateBoardForm', () => ({
-  CreateBoardForm: () => <div>Board creation form</div>,
+  CreateBoardForm: ({
+    onBoardCreated,
+    onCancel,
+  }: {
+    onBoardCreated: (board: Board) => void
+    onCancel: () => void
+  }) => (
+    <div aria-label="Board creation form">
+      <label>
+        Board name
+        <input autoFocus />
+      </label>
+
+      <button
+        onClick={() =>
+          onBoardCreated({
+            id: 77,
+            ownerId: 10,
+            ownerDisplayName: 'Board Owner',
+            name: 'New Delivery Board',
+            description: 'Created from compact flow',
+            createdAt: '2026-12-09T00:00:00Z',
+            updatedAt: '2026-12-09T00:00:00Z',
+          })
+        }
+        type="button"
+      >
+        Complete board creation
+      </button>
+
+      <button onClick={onCancel} type="button">
+        Cancel
+      </button>
+    </div>
+  ),
 }))
 
 vi.mock('./BoardDetail', () => ({
@@ -138,12 +172,115 @@ describe('BoardList presentation', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Create your first board using the setup form above',
+        'Select New board to create your first workspace',
       ),
     ).toBeInTheDocument()
     expect(
       screen.queryByText(/backend API/i),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('BoardList board-creation disclosure', () => {
+  it('keeps the creation form closed by default', async () => {
+    render(<BoardList currentUser={currentUser} />)
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'New board',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('Board creation form'),
+    ).not.toBeInTheDocument()
+
+    expect(
+      await screen.findByText(board.name),
+    ).toBeInTheDocument()
+  })
+
+  it('opens the creation form and focuses Board name', async () => {
+    const user = userEvent.setup()
+
+    render(<BoardList currentUser={currentUser} />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'New board',
+      }),
+    )
+
+    expect(
+      screen.getByLabelText('Board creation form'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('Board name'),
+    ).toHaveFocus()
+    expect(
+      screen.queryByRole('button', {
+        name: 'New board',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('closes through Cancel and restores trigger focus', async () => {
+    const user = userEvent.setup()
+
+    render(<BoardList currentUser={currentUser} />)
+
+    const trigger = await screen.findByRole('button', {
+      name: 'New board',
+    })
+
+    await user.click(trigger)
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(
+      screen.queryByLabelText('Board creation form'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'New board',
+      }),
+    ).toHaveFocus()
+  })
+
+  it('collapses after creation and selects the new board', async () => {
+    const user = userEvent.setup()
+
+    render(<BoardList currentUser={currentUser} />)
+
+    const trigger = await screen.findByRole('button', {
+      name: 'New board',
+    })
+
+    await user.click(trigger)
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Complete board creation',
+      }),
+    )
+
+    expect(
+      screen.queryByLabelText('Board creation form'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'New board',
+      }),
+    ).toHaveFocus()
+    expect(
+      screen.getByText('New Delivery Board'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Selected board details for New Delivery Board',
+      ),
+    ).toBeInTheDocument()
   })
 })
 

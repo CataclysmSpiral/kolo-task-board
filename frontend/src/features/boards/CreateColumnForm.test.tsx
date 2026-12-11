@@ -43,6 +43,7 @@ describe('CreateColumnForm', () => {
         boardId={10}
         nextPosition={2}
         onColumnCreated={() => undefined}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -69,12 +70,53 @@ describe('CreateColumnForm', () => {
     ).toBeEnabled()
   })
 
+  it('focuses the column-name field when mounted', () => {
+    render(
+      <CreateColumnForm
+        boardId={10}
+        nextPosition={2}
+        onColumnCreated={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByLabelText('Column name'),
+    ).toHaveFocus()
+  })
+
+  it('cancels without creating a column', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+
+    render(
+      <CreateColumnForm
+        boardId={10}
+        nextPosition={2}
+        onColumnCreated={vi.fn()}
+        onCancel={onCancel}
+      />,
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(
+      mockedCreateBoardColumn,
+    ).not.toHaveBeenCalled()
+  })
+
   it('shows the required-name error after an empty submission', async () => {
     render(
       <CreateColumnForm
         boardId={10}
         nextPosition={2}
         onColumnCreated={() => undefined}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -98,6 +140,7 @@ describe('CreateColumnForm', () => {
         boardId={10}
         nextPosition={2}
         onColumnCreated={() => undefined}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -134,6 +177,7 @@ describe('CreateColumnForm', () => {
         boardId={10}
         nextPosition={2}
         onColumnCreated={onColumnCreated}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -186,6 +230,7 @@ describe('CreateColumnForm', () => {
         boardId={10}
         nextPosition={2}
         onColumnCreated={onColumnCreated}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -203,6 +248,11 @@ describe('CreateColumnForm', () => {
     expect(
       screen.getByRole('button', {
         name: 'Creating column...',
+      }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', {
+        name: 'Cancel',
       }),
     ).toBeDisabled()
     expect(onColumnCreated).not.toHaveBeenCalled()

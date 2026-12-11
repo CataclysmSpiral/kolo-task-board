@@ -57,6 +57,9 @@ export function ColumnTasks({
   const [state, setState] = useState<TaskState>({ status: 'loading' })
   const stateRef = useRef<TaskState>(state)
   stateRef.current = state
+  const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false)
+  const addTaskButtonRef = useRef<HTMLButtonElement>(null)
+  const shouldRestoreAddTaskFocusRef = useRef(false)
 
   const [movingTaskId, setMovingTaskId] = useState<number | null>(null)
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null)
@@ -75,6 +78,16 @@ export function ColumnTasks({
     showError: showTaskError,
     clearFeedback: clearTaskFeedback,
   } = useOperationFeedback()
+
+  useEffect(() => {
+    if (
+      !isCreateTaskOpen &&
+      shouldRestoreAddTaskFocusRef.current
+    ) {
+      shouldRestoreAddTaskFocusRef.current = false
+      addTaskButtonRef.current?.focus()
+    }
+  }, [isCreateTaskOpen])
 
   function stopAutoScroll() {
     autoScrollEnabledRef.current = false
@@ -264,7 +277,13 @@ export function ColumnTasks({
     return Math.max(...state.tasks.map((task) => task.position)) + 1
   }
 
+  function closeCreateTaskForm() {
+    shouldRestoreAddTaskFocusRef.current = true
+    setIsCreateTaskOpen(false)
+  }
+
   function handleTaskCreated(task: Task) {
+    closeCreateTaskForm()
     showTaskSuccess(
       `Task added to ${column.name}`,
       'create',
@@ -570,11 +589,34 @@ export function ColumnTasks({
 
   return (
     <>
-      <CreateTaskForm
-        columnId={column.id}
-        nextPosition={getNextTaskPosition()}
-        onTaskCreated={handleTaskCreated}
-      />
+      {!isCreateTaskOpen ? (
+        <button
+          ref={addTaskButtonRef}
+          className="add-task-button"
+          onClick={() => setIsCreateTaskOpen(true)}
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            className="add-task-button-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+
+          Add task
+        </button>
+      ) : null}
+
+      {isCreateTaskOpen ? (
+        <CreateTaskForm
+          columnId={column.id}
+          nextPosition={getNextTaskPosition()}
+          onTaskCreated={handleTaskCreated}
+          onCancel={closeCreateTaskForm}
+        />
+      ) : null}
 
       <OperationFeedbackMessage feedback={taskFeedback} />
 
@@ -591,8 +633,8 @@ export function ColumnTasks({
       >
         {state.tasks.length === 0 ? (
           <div className="task-placeholder">
-            No tasks in this column yet, use the form above to create the first
-            task or drag a task here
+            No tasks in this column yet. Select Add task to create the first
+          task, or drag a task here
           </div>
         ) : (
           <div className="task-list">

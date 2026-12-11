@@ -232,12 +232,7 @@ export function BoardMembersPanel({
           </svg>
         </div>
 
-        <div
-          className="board-members-accent"
-          aria-hidden="true"
-        />
-
-        <div className="board-members-content">
+<div className="board-members-content">
           <div className="section-heading board-members-heading">
             <p className="eyebrow">Board members</p>
             <h3>Collaborators</h3>

@@ -36,12 +36,48 @@ beforeEach(() => {
 })
 
 describe('CreateTaskForm', () => {
+  it('focuses the task title when mounted', () => {
+    render(
+      <CreateTaskForm
+        columnId={7}
+        nextPosition={0}
+        onTaskCreated={() => undefined}
+        onCancel={() => undefined}
+      />,
+    )
+
+    expect(
+      screen.getByRole('textbox', { name: 'Task title' }),
+    ).toHaveFocus()
+  })
+
+  it('calls onCancel when Cancel is selected', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+
+    render(
+      <CreateTaskForm
+        columnId={7}
+        nextPosition={0}
+        onTaskCreated={() => undefined}
+        onCancel={onCancel}
+      />,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Cancel' }),
+    )
+
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
   it('renders without an initial validation error', () => {
     render(
       <CreateTaskForm
         columnId={12}
         nextPosition={4}
         onTaskCreated={() => undefined}
+      onCancel={() => undefined}
       />,
     )
 
@@ -73,6 +109,7 @@ describe('CreateTaskForm', () => {
         columnId={12}
         nextPosition={4}
         onTaskCreated={() => undefined}
+      onCancel={() => undefined}
       />,
     )
 
@@ -101,6 +138,7 @@ describe('CreateTaskForm', () => {
         columnId={12}
         nextPosition={4}
         onTaskCreated={() => undefined}
+      onCancel={() => undefined}
       />,
     )
 
@@ -154,6 +192,7 @@ describe('CreateTaskForm', () => {
         columnId={12}
         nextPosition={4}
         onTaskCreated={onTaskCreated}
+      onCancel={() => undefined}
       />,
     )
 
@@ -217,6 +256,7 @@ describe('CreateTaskForm', () => {
         columnId={12}
         nextPosition={4}
         onTaskCreated={() => undefined}
+      onCancel={() => undefined}
       />,
     )
 
@@ -237,6 +277,9 @@ describe('CreateTaskForm', () => {
       })
 
     expect(submittingButton).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
     expect(submittingButton.querySelector('svg')).toBeNull()
 
     resolveCreation?.({

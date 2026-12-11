@@ -6,6 +6,7 @@ type CreateTaskFormProps = {
   columnId: number
   nextPosition: number
   onTaskCreated: (task: Task) => void
+  onCancel: () => void
 }
 
 type FormStatus =
@@ -17,6 +18,7 @@ export function CreateTaskForm({
   columnId,
   nextPosition,
   onTaskCreated,
+  onCancel,
 }: CreateTaskFormProps) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -84,7 +86,8 @@ export function CreateTaskForm({
       <label className="form-field">
         <span>Task title</span>
         <input
-          maxLength={160}
+          autoFocus
+        maxLength={160}
           name="title"
           placeholder="e.g. Build task form"
           type="text"
@@ -123,12 +126,13 @@ export function CreateTaskForm({
         </p>
       ) : null}
 
-      <button
-        className="submit-button compact create-task-submit"
-        disabled={isSubmitting}
-        type="submit"
-      >
-        {!isSubmitting ? (
+      <div className="form-actions create-task-actions">
+        <button
+          className="submit-button compact create-task-submit"
+          disabled={isSubmitting}
+          type="submit"
+        >
+          {!isSubmitting ? (
           <svg
             aria-hidden="true"
             className="create-task-submit-icon"
@@ -140,7 +144,17 @@ export function CreateTaskForm({
         ) : null}
 
         {isSubmitting ? 'Creating task...' : 'Create task'}
-      </button>
+        </button>
+
+        <button
+          className="secondary-button compact"
+          disabled={isSubmitting}
+          onClick={onCancel}
+          type="button"
+        >
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }

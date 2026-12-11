@@ -34,7 +34,40 @@ vi.mock('../../api/tasks', () => ({
 }))
 
 vi.mock('./CreateTaskForm', () => ({
-  CreateTaskForm: () => <div>Task creation form</div>,
+  CreateTaskForm: ({
+    columnId,
+    nextPosition,
+    onTaskCreated,
+    onCancel,
+  }: {
+    columnId: number
+    nextPosition: number
+    onTaskCreated: (task: Task) => void
+    onCancel: () => void
+  }) => (
+    <div>
+      <span>Task creation form</span>
+      <button onClick={onCancel} type="button">
+        Cancel task creation
+      </button>
+      <button
+        onClick={() =>
+          onTaskCreated({
+            id: 999,
+            columnId,
+            title: 'New mocked task',
+            description: null,
+            position: nextPosition,
+            createdAt: '2026-07-16T00:00:00Z',
+            updatedAt: '2026-07-16T00:00:00Z',
+          })
+        }
+        type="button"
+      >
+        Complete task creation
+      </button>
+    </div>
+  ),
 }))
 
 const mockedDeleteTask =
@@ -220,6 +253,114 @@ describe('ColumnTasks count reporting', () => {
   })
 })
 
+describe('ColumnTasks task creation disclosure', () => {
+  it('keeps task creation closed until Add task is selected', async () => {
+    const user = userEvent.setup()
+    mockedGetColumnTasks.mockResolvedValueOnce([])
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    const addTaskButton = await screen.findByRole('button', {
+      name: 'Add task',
+    })
+
+    expect(
+      screen.queryByText('Task creation form'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/Select Add task to create the first task/),
+    ).toBeInTheDocument()
+
+    await user.click(addTaskButton)
+
+    expect(
+      screen.getByText('Task creation form'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Add task' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('closes task creation on Cancel and restores Add task focus', async () => {
+    const user = userEvent.setup()
+    mockedGetColumnTasks.mockResolvedValueOnce([])
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={vi.fn()}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Add task' }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel task creation',
+      }),
+    )
+
+    const restoredAddTaskButton = screen.getByRole('button', {
+      name: 'Add task',
+    })
+
+    expect(
+      screen.queryByText('Task creation form'),
+    ).not.toBeInTheDocument()
+    expect(restoredAddTaskButton).toHaveFocus()
+  })
+
+  it('closes after successful creation, restores focus, and adds the task', async () => {
+    const user = userEvent.setup()
+    const onActivityChanged = vi.fn()
+    mockedGetColumnTasks.mockResolvedValueOnce([])
+
+    render(
+      <ColumnTasks
+        allColumns={allColumns}
+        column={toDoColumn}
+        refreshKey={0}
+        onActivityChanged={onActivityChanged}
+        onTaskMoved={vi.fn()}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Add task' }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Complete task creation',
+      }),
+    )
+
+    const restoredAddTaskButton = screen.getByRole('button', {
+      name: 'Add task',
+    })
+
+    expect(
+      screen.queryByText('Task creation form'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('New mocked task'),
+    ).toBeInTheDocument()
+    expect(restoredAddTaskButton).toHaveFocus()
+    expect(onActivityChanged).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('ColumnTasks background refresh', () => {
   it('keeps successful task content visible while refreshed tasks are loading', async () => {
     let resolveRefresh:
@@ -263,8 +404,11 @@ describe('ColumnTasks background refresh', () => {
       screen.getByText(task.title),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Task creation form'),
+      screen.getByRole('button', { name: 'Add task' }),
     ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Task creation form'),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByText('Loading tasks...'),
     ).not.toBeInTheDocument()

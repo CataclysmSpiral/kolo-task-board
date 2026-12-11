@@ -6,6 +6,7 @@ type CreateColumnFormProps = {
   boardId: number
   nextPosition: number
   onColumnCreated: (column: BoardColumn) => void
+  onCancel: () => void
 }
 
 type FormStatus =
@@ -17,6 +18,7 @@ export function CreateColumnForm({
   boardId,
   nextPosition,
   onColumnCreated,
+  onCancel,
 }: CreateColumnFormProps) {
   const [name, setName] = useState('')
   const [status, setStatus] = useState<FormStatus>({ type: 'idle' })
@@ -65,7 +67,6 @@ export function CreateColumnForm({
 
   return (
     <form
-      id="column-workflow-section"
       className="create-column-form"
       tabIndex={-1}
       onSubmit={handleSubmit}
@@ -81,12 +82,7 @@ export function CreateColumnForm({
           </svg>
         </div>
 
-        <div
-          className="create-column-accent"
-          aria-hidden="true"
-        />
-
-        <div className="create-column-content">
+<div className="create-column-content">
           <div className="form-header create-column-header">
             <p className="eyebrow">Board workflow</p>
             <h3>Add new column</h3>
@@ -109,6 +105,7 @@ export function CreateColumnForm({
             <label className="form-field create-column-name-field">
               <span>Column name</span>
               <input
+                autoFocus
                 disabled={isSubmitting}
                 maxLength={120}
                 name="name"
@@ -125,24 +122,35 @@ export function CreateColumnForm({
               />
             </label>
 
-            <button
-              className="submit-button create-column-submit-button"
-              disabled={isSubmitting}
-              type="submit"
-            >
-              <svg
-                aria-hidden="true"
-                className="create-column-button-icon"
-                fill="none"
-                viewBox="0 0 24 24"
+            <div className="create-column-actions">
+              <button
+                className="submit-button create-column-submit-button"
+                disabled={isSubmitting}
+                type="submit"
               >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
+                <svg
+                  aria-hidden="true"
+                  className="create-column-button-icon"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
 
-              {isSubmitting
-                ? 'Creating column...'
-                : 'Create column'}
-            </button>
+                {isSubmitting
+                  ? 'Creating column...'
+                  : 'Create column'}
+              </button>
+
+              <button
+                className="create-column-cancel-button"
+                disabled={isSubmitting}
+                onClick={onCancel}
+                type="button"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
 
           {status.type === 'error' ? (

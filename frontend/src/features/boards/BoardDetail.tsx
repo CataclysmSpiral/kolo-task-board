@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react'
 import type { FormEvent } from 'react'
@@ -56,6 +57,12 @@ export function BoardDetail({
   )
   const [columnPendingDeletion, setColumnPendingDeletion] =
     useState<BoardColumn | null>(null)
+  const [isCreateColumnOpen, setIsCreateColumnOpen] =
+    useState(false)
+  const addColumnButtonRef =
+    useRef<HTMLButtonElement>(null)
+  const shouldRestoreAddColumnFocusRef =
+    useRef(false)
   const [editColumnName, setEditColumnName] = useState('')
   const [editColumnPosition, setEditColumnPosition] = useState('')
   const [columnEditWarning, setColumnEditWarning] =
@@ -73,7 +80,19 @@ export function BoardDetail({
   useEffect(() => {
     setTaskCountsByColumn({})
     setState({ status: 'loading' })
+    setIsCreateColumnOpen(false)
+    shouldRestoreAddColumnFocusRef.current = false
   }, [board.id])
+
+  useEffect(() => {
+    if (
+      !isCreateColumnOpen &&
+      shouldRestoreAddColumnFocusRef.current
+    ) {
+      shouldRestoreAddColumnFocusRef.current = false
+      addColumnButtonRef.current?.focus()
+    }
+  }, [isCreateColumnOpen])
 
   useEffect(() => {
     let ignoreResult = false
@@ -125,8 +144,14 @@ export function BoardDetail({
     return Math.max(...state.columns.map((column) => column.position)) + 1
   }
 
+  function closeCreateColumnForm() {
+    shouldRestoreAddColumnFocusRef.current = true
+    setIsCreateColumnOpen(false)
+  }
+
   function handleColumnCreated(column: BoardColumn) {
     handleActivityChanged()
+    closeCreateColumnForm()
     showColumnSuccess('Column created', 'create')
 
     setState((currentState) => {
@@ -419,11 +444,17 @@ export function BoardDetail({
       tabIndex={-1}
     >
       <div className="section-heading selected-board-heading">
-        <div className="selected-board-accent" aria-hidden="true" />
+        <div
+          className="selected-board-identity"
+          aria-hidden="true"
+        >
+          <svg fill="none" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16M15 4v16" />
+          </svg>
+        </div>
 
         <div className="selected-board-copy">
-          <p className="eyebrow">Selected board</p>
-
           <div className="board-detail-title">
             <h2>{board.name}</h2>
 
@@ -489,20 +520,34 @@ export function BoardDetail({
             </dl>
           ) : null}
         </div>
+
+        <div className="selected-board-actions">
+          {state.status === 'success' && !isCreateColumnOpen ? (
+            <button
+              ref={addColumnButtonRef}
+              className="add-column-button"
+              onClick={() => setIsCreateColumnOpen(true)}
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                className="add-column-button-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+
+              Add column
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {isOwner ? (
         <BoardMembersPanel
           boardId={board.id}
           profileRefreshKey={profileRefreshKey}
-        />
-      ) : null}
-
-      {state.status === 'success' ? (
-        <CreateColumnForm
-          boardId={board.id}
-          nextPosition={getNextColumnPosition()}
-          onColumnCreated={handleColumnCreated}
         />
       ) : null}
 
@@ -517,16 +562,31 @@ export function BoardDetail({
         </div>
       ) : null}
 
-      {state.status === 'success' && state.columns.length === 0 ? (
-        <p className="state-message">
-          This board does not have columns yet. Use the form above to create the first workflow stage.
-        </p>
-      ) : null}
+      <section
+        id="column-workflow-section"
+        className="column-workflow-section"
+        aria-label="Board columns"
+        tabIndex={-1}
+      >
+        {state.status === 'success' && isCreateColumnOpen ? (
+          <CreateColumnForm
+            boardId={board.id}
+            nextPosition={getNextColumnPosition()}
+            onColumnCreated={handleColumnCreated}
+            onCancel={closeCreateColumnForm}
+          />
+        ) : null}
 
-      <OperationFeedbackMessage feedback={columnFeedback} />
+        {state.status === 'success' && state.columns.length === 0 ? (
+          <p className="state-message">
+            This board does not have columns yet. Select Add column to create the first workflow stage.
+          </p>
+        ) : null}
 
-      {state.status === 'success' && state.columns.length > 0 ? (
-        <div className="column-board">
+        <OperationFeedbackMessage feedback={columnFeedback} />
+
+        {state.status === 'success' && state.columns.length > 0 ? (
+          <div className="column-board">
           {state.columns.map((column) => {
             const isEditing = editingColumnId === column.id
             const isColumnBusy =
@@ -655,8 +715,10 @@ export function BoardDetail({
               </article>
             )
           })}
-        </div>
-      ) : null}
+          </div>
+        ) : null}
+      </section>
+
       {columnPendingDeletion ? (
         <ConfirmationDialog
           confirmLabel="Delete column"

@@ -41,6 +41,7 @@ describe('CreateBoardForm', () => {
     render(
       <CreateBoardForm
         onBoardCreated={() => undefined}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -76,10 +77,45 @@ describe('CreateBoardForm', () => {
     ).toBeEnabled()
   })
 
+  it('focuses the board-name field when mounted', () => {
+    render(
+      <CreateBoardForm
+        onBoardCreated={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByLabelText('Board name'),
+    ).toHaveFocus()
+  })
+
+  it('cancels without creating a board', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+
+    render(
+      <CreateBoardForm
+        onBoardCreated={vi.fn()}
+        onCancel={onCancel}
+      />,
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(mockedCreateBoard).not.toHaveBeenCalled()
+  })
+
   it('shows the required-name error after an empty submission', async () => {
     render(
       <CreateBoardForm
         onBoardCreated={() => undefined}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -101,6 +137,7 @@ describe('CreateBoardForm', () => {
     render(
       <CreateBoardForm
         onBoardCreated={() => undefined}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -152,6 +189,7 @@ describe('CreateBoardForm', () => {
     render(
       <CreateBoardForm
         onBoardCreated={onBoardCreated}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -200,6 +238,7 @@ describe('CreateBoardForm', () => {
     render(
       <CreateBoardForm
         onBoardCreated={() => undefined}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -239,6 +278,7 @@ describe('CreateBoardForm', () => {
     render(
       <CreateBoardForm
         onBoardCreated={onBoardCreated}
+        onCancel={vi.fn()}
       />,
     )
 
@@ -260,6 +300,11 @@ describe('CreateBoardForm', () => {
     expect(
       screen.getByRole('button', {
         name: 'Creating board...',
+      }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', {
+        name: 'Cancel',
       }),
     ).toBeDisabled()
     expect(onBoardCreated).not.toHaveBeenCalled()

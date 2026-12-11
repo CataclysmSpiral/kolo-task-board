@@ -4,6 +4,7 @@ import type { Board } from '../../types/board'
 
 type CreateBoardFormProps = {
   onBoardCreated: (board: Board) => void
+  onCancel: () => void
 }
 
 type FormStatus =
@@ -11,7 +12,10 @@ type FormStatus =
   | { type: 'submitting' }
   | { type: 'error'; message: string }
 
-export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
+export function CreateBoardForm({
+  onBoardCreated,
+  onCancel,
+}: CreateBoardFormProps) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<FormStatus>({ type: 'idle' })
@@ -85,12 +89,7 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
           </svg>
         </div>
 
-        <div
-          className="create-board-accent"
-          aria-hidden="true"
-        />
-
-        <div className="create-board-content">
+<div className="create-board-content">
           <div className="form-header create-board-header">
             <p className="eyebrow">Board setup</p>
             <h3>Create new board</h3>
@@ -114,6 +113,7 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
               <label className="form-field create-board-name-field">
                 <span>Board name</span>
                 <input
+                  autoFocus
                   disabled={isSubmitting}
                   maxLength={120}
                   name="name"
@@ -169,24 +169,35 @@ export function CreateBoardForm({ onBoardCreated }: CreateBoardFormProps) {
             </p>
           ) : null}
 
-          <button
-            className="submit-button create-board-submit-button"
-            disabled={isSubmitting}
-            type="submit"
-          >
-            <svg
-              aria-hidden="true"
-              className="create-board-button-icon"
-              fill="none"
-              viewBox="0 0 24 24"
+          <div className="create-board-actions">
+            <button
+              className="submit-button create-board-submit-button"
+              disabled={isSubmitting}
+              type="submit"
             >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+              <svg
+                aria-hidden="true"
+                className="create-board-button-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
 
-            {isSubmitting
-              ? 'Creating board...'
-              : 'Create board'}
-          </button>
+              {isSubmitting
+                ? 'Creating board...'
+                : 'Create board'}
+            </button>
+
+            <button
+              className="create-board-cancel-button"
+              disabled={isSubmitting}
+              onClick={onCancel}
+              type="button"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       </div>
     </form>

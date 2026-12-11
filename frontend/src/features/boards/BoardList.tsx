@@ -58,6 +58,12 @@ export function BoardList({
   const [deletingBoardId, setDeletingBoardId] = useState<number | null>(null)
   const [boardPendingDeletion, setBoardPendingDeletion] =
     useState<Board | null>(null)
+  const [isCreateBoardOpen, setIsCreateBoardOpen] =
+    useState(false)
+  const newBoardButtonRef =
+    useRef<HTMLButtonElement>(null)
+  const shouldRestoreNewBoardFocusRef =
+    useRef(false)
   const [editName, setEditName] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [boardEditWarning, setBoardEditWarning] = useState<string | null>(null)
@@ -67,6 +73,16 @@ export function BoardList({
   useEffect(() => {
     onSelectedBoardChange?.(selectedBoard !== null)
   }, [onSelectedBoardChange, selectedBoard])
+
+  useEffect(() => {
+    if (
+      !isCreateBoardOpen &&
+      shouldRestoreNewBoardFocusRef.current
+    ) {
+      shouldRestoreNewBoardFocusRef.current = false
+      newBoardButtonRef.current?.focus()
+    }
+  }, [isCreateBoardOpen])
 
   const {
     feedback: boardFeedback,
@@ -214,8 +230,14 @@ export function BoardList({
     return unsubscribe
   }, [refreshBoards])
 
+  function closeCreateBoardForm() {
+    shouldRestoreNewBoardFocusRef.current = true
+    setIsCreateBoardOpen(false)
+  }
+
   function handleBoardCreated(board: Board) {
     setSelectedBoard(board)
+    closeCreateBoardForm()
     showBoardSuccess('Board created', 'create')
 
     setState((currentState) => {
@@ -373,10 +395,19 @@ export function BoardList({
         tabIndex={-1}
       >
         <div className="section-heading boards-heading">
-          <h2>Boards</h2>
-          <p className="boards-heading-description">
-            Create and manage your collaborative workspaces
-          </p>
+          <div className="boards-heading-identity" aria-hidden="true">
+            <svg fill="none" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+              <path d="M6 8h1M6 12h1M6 16h1" />
+            </svg>
+          </div>
+          <div className="boards-heading-copy">
+            <h2>Boards</h2>
+            <p className="boards-heading-description">
+              Create and manage your collaborative workspaces
+            </p>
+          </div>
         </div>
 
         <p className="state-message">Loading your boards</p>
@@ -393,10 +424,19 @@ export function BoardList({
         tabIndex={-1}
       >
         <div className="section-heading boards-heading">
-          <h2>Boards</h2>
-          <p className="boards-heading-description">
-            Create and manage your collaborative workspaces
-          </p>
+          <div className="boards-heading-identity" aria-hidden="true">
+            <svg fill="none" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+              <path d="M6 8h1M6 12h1M6 16h1" />
+            </svg>
+          </div>
+          <div className="boards-heading-copy">
+            <h2>Boards</h2>
+            <p className="boards-heading-description">
+              Create and manage your collaborative workspaces
+            </p>
+          </div>
         </div>
 
         <div className="state-message error-message" role="alert">
@@ -415,20 +455,54 @@ export function BoardList({
       tabIndex={-1}
     >
       <div className="section-heading boards-heading">
-        <h2>Boards</h2>
-        <p className="boards-heading-description">
-          Create and manage your collaborative workspaces
-        </p>
+        <div className="boards-heading-identity" aria-hidden="true">
+          <svg fill="none" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            <path d="M6 8h1M6 12h1M6 16h1" />
+          </svg>
+        </div>
+        <div className="boards-heading-copy">
+          <h2>Boards</h2>
+          <p className="boards-heading-description">
+            Create and manage your collaborative workspaces
+          </p>
+        </div>
+
+        {!isCreateBoardOpen ? (
+          <button
+            ref={newBoardButtonRef}
+            className="new-board-button"
+            onClick={() => setIsCreateBoardOpen(true)}
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              className="new-board-button-icon"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+
+            New board
+          </button>
+        ) : null}
       </div>
 
-      <CreateBoardForm onBoardCreated={handleBoardCreated} />
+      {isCreateBoardOpen ? (
+        <CreateBoardForm
+          onBoardCreated={handleBoardCreated}
+          onCancel={closeCreateBoardForm}
+        />
+      ) : null}
 
       <OperationFeedbackMessage feedback={boardFeedback} />
 
       {state.boards.length === 0 ? (
         <div className="state-message boards-empty-state">
           <strong>No boards yet</strong>
-          <span>Create your first board using the setup form above</span>
+          <span>Select New board to create your first workspace</span>
         </div>
       ) : (
         <div className="board-grid">

@@ -43,7 +43,44 @@ vi.mock('./BoardMembersPanel', () => ({
 }))
 
 vi.mock('./CreateColumnForm', () => ({
-  CreateColumnForm: () => <div>Column creation form</div>,
+  CreateColumnForm: ({
+    boardId,
+    nextPosition,
+    onColumnCreated,
+    onCancel,
+  }: {
+    boardId: number
+    nextPosition: number
+    onColumnCreated: (column: BoardColumn) => void
+    onCancel: () => void
+  }) => (
+    <div aria-label="Column creation form">
+      <label>
+        Column name
+        <input autoFocus />
+      </label>
+
+      <button
+        onClick={() =>
+          onColumnCreated({
+            id: 77,
+            boardId,
+            name: 'Ready for release',
+            position: nextPosition,
+            createdAt: '2026-12-09T00:00:00Z',
+            updatedAt: '2026-12-09T00:00:00Z',
+          })
+        }
+        type="button"
+      >
+        Complete column creation
+      </button>
+
+      <button onClick={onCancel} type="button">
+        Cancel
+      </button>
+    </div>
+  ),
 }))
 
 vi.mock('./ColumnTasks', () => ({
@@ -780,6 +817,124 @@ describe('BoardDetail column deletion confirmation', () => {
     expect(
       screen.getByRole('heading', {
         name: column.name,
+      }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('BoardDetail column-creation disclosure', () => {
+  it('keeps the creation form closed by default', async () => {
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Add column',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('Column creation form'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('opens the creation form and focuses Column name', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Add column',
+      }),
+    )
+
+    expect(
+      screen.getByLabelText('Column creation form'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('Column name'),
+    ).toHaveFocus()
+    expect(
+      screen.queryByRole('button', {
+        name: 'Add column',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('closes through Cancel and restores trigger focus', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Add column',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    expect(
+      screen.queryByLabelText('Column creation form'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Add column',
+      }),
+    ).toHaveFocus()
+  })
+
+  it('collapses after creation and renders the new column', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <BoardDetail
+        board={board}
+        isOwner
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Add column',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Complete column creation',
+      }),
+    )
+
+    expect(
+      screen.queryByLabelText('Column creation form'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Add column',
+      }),
+    ).toHaveFocus()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ready for release',
       }),
     ).toBeInTheDocument()
   })
