@@ -8981,3 +8981,173 @@ textarea {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
+
+/* Workspace navigation: flush solid sidebar (desktop) */
+
+@media (min-width: 761px) {
+  .kolo-brand {
+    z-index: 1000;
+  }
+
+  .workspace-navigation {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    width: 64px;
+    padding: 72px 8px 12px;
+    border: 0;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0;
+    background: #0d0e10;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+
+  .workspace-navigation:hover,
+  .workspace-navigation:focus-within {
+    width: 208px;
+    border-color: rgba(255, 255, 255, 0.1);
+    background: #111316;
+    box-shadow: 12px 0 32px rgba(0, 0, 0, 0.4);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .workspace-navigation:hover .workspace-navigation-item,
+  .workspace-navigation:focus-within .workspace-navigation-item {
+    text-shadow: none;
+  }
+
+  .workspace-navigation-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+
+  .workspace-navigation-item {
+    border-radius: 8px;
+  }
+
+  .workspace-navigation-item.logout {
+    margin-top: auto;
+  }
+
+  .workspace-navigation-label {
+    font-size: 0.86rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-shadow: none;
+  }
+
+  .workspace-navigation-item:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .workspace-navigation-item.active {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  .workspace-navigation-item.active::before {
+    display: block;
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: #8b78e6;
+    box-shadow: none;
+  }
+}
+
+/* Workspace navigation: narrower expansion, no glow */
+
+@media (min-width: 761px) {
+  .workspace-navigation:hover,
+  .workspace-navigation:focus-within {
+    width: 160px;
+  }
+
+  .workspace-navigation * {
+    text-shadow: none !important;
+    filter: none !important;
+  }
+
+  .workspace-navigation-item.logout:hover:not(:disabled),
+  .workspace-navigation-item.logout:focus-visible {
+    background: rgba(229, 72, 77, 0.1);
+    box-shadow: none;
+  }
+
+  .workspace-navigation-item.logout:hover:not(:disabled) .workspace-navigation-icon,
+  .workspace-navigation-item.logout:focus-visible .workspace-navigation-icon,
+  .workspace-navigation-item.logout:hover:not(:disabled) .workspace-navigation-label,
+  .workspace-navigation-item.logout:focus-visible .workspace-navigation-label {
+    color: #f08a8d;
+  }
+}
+
+/* Kolo logo: monochrome mark, merged into the sidebar header */
+
+.kolo-brand-bar-secondary,
+.kolo-brand-bar-tertiary {
+  fill: #a1a4a9;
+}
+
+.kolo-brand-mark,
+.kolo-brand-bar,
+.kolo-brand-status {
+  filter: none;
+}
+
+@media (min-width: 761px) {
+  .kolo-brand:not(.kolo-brand-always-expanded) {
+    z-index: 1000;
+    grid-template-columns: 48px minmax(0, 1fr);
+    width: 64px;
+    height: 64px;
+    padding: 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    cursor: pointer;
+  }
+
+  body:has(.workspace-navigation:hover) .kolo-brand:not(.kolo-brand-always-expanded),
+  body:has(.workspace-navigation:focus-within) .kolo-brand:not(.kolo-brand-always-expanded),
+  .kolo-brand:not(.kolo-brand-always-expanded):hover,
+  .kolo-brand:not(.kolo-brand-always-expanded):focus-visible {
+    width: 160px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  body:has(.workspace-navigation:hover) .kolo-brand:not(.kolo-brand-always-expanded) .kolo-brand-wordmark,
+  body:has(.workspace-navigation:focus-within) .kolo-brand:not(.kolo-brand-always-expanded) .kolo-brand-wordmark {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  body:has(.kolo-brand:not(.kolo-brand-always-expanded):hover) .workspace-navigation,
+  body:has(.kolo-brand:not(.kolo-brand-always-expanded):focus-visible) .workspace-navigation {
+    width: 160px;
+    border-color: rgba(255, 255, 255, 0.1);
+    background: #111316;
+    box-shadow: 12px 0 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .kolo-brand:not(.kolo-brand-always-expanded):focus-visible {
+    outline: 2px solid rgba(143, 126, 230, 0.7);
+    outline-offset: -4px;
+    border-radius: 12px;
+  }
+}
