@@ -9386,3 +9386,11 @@ textarea {
     font-size: 0.78rem;
   }
 }
+
+/* Boards page: nudge the heading up slightly (desktop only) */
+
+@media (min-width: 761px) {
+  .authenticated-workspace .boards-heading {
+    margin-top: -16px;
+  }
+}
