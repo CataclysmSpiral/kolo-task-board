@@ -270,7 +270,9 @@ describe('WorkspaceSearchDialog', () => {
 
     expect(onSelectResult).toHaveBeenCalledWith({
       boardId: 10,
-      destination: 'columns',
+      destination: 'task',
+      columnId: 20,
+      taskId: 30,
     })
     expect(onClose).toHaveBeenCalledOnce()
   })
@@ -310,7 +312,9 @@ describe('WorkspaceSearchDialog', () => {
 
     expect(onSelectResult).toHaveBeenCalledWith({
       boardId: 10,
-      destination: 'columns',
+      destination: 'task',
+      columnId: 20,
+      taskId: 30,
     })
     expect(onClose).toHaveBeenCalledOnce()
   })

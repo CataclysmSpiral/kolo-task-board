@@ -260,6 +260,7 @@ export function WorkspaceSearchDialog({
             target: {
               boardId: column.boardId,
               destination: 'columns' as const,
+              columnId: column.columnId,
             },
           }),
         ),
@@ -276,7 +277,9 @@ export function WorkspaceSearchDialog({
             key: `task-${task.taskId}`,
             target: {
               boardId: task.boardId,
-              destination: 'columns' as const,
+              destination: 'task' as const,
+              columnId: task.columnId,
+              taskId: task.taskId,
             },
           }),
         ),
@@ -662,6 +665,7 @@ export function WorkspaceSearchDialog({
                             selectResult({
                               boardId: column.boardId,
                               destination: 'columns',
+              columnId: column.columnId,
                             })
                           }
                         >
@@ -711,7 +715,9 @@ export function WorkspaceSearchDialog({
                           onClick={() =>
                             selectResult({
                               boardId: task.boardId,
-                              destination: 'columns',
+                              destination: 'task',
+              columnId: task.columnId,
+              taskId: task.taskId,
                             })
                           }
                         >

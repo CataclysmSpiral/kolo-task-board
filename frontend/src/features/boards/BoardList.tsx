@@ -71,6 +71,8 @@ export function BoardList({
   const [boardEditWarning, setBoardEditWarning] = useState<string | null>(null)
   const processedSearchRequestIdRef =
     useRef<number | null>(null)
+  const highlightedDestinationRef = useRef<HTMLElement | null>(null)
+  const highlightTimersRef = useRef<number[]>([])
 
   useEffect(() => {
     onSelectedBoardChange?.(selectedBoard !== null)
@@ -107,6 +109,16 @@ export function BoardList({
     })
   }, [])
 
+  useEffect(() => {
+    return () => {
+      highlightTimersRef.current.forEach(window.clearTimeout)
+      highlightedDestinationRef.current?.classList.remove(
+        'workspace-search-highlight',
+        'is-fading',
+      )
+    }
+  }, [])
+
   const refreshBoards = useCallback(async () => {
     const boards = await getBoards()
     applyLoadedBoards(boards)
@@ -116,53 +128,154 @@ export function BoardList({
     if (
       !searchRequest ||
       state.status !== 'success' ||
-      processedSearchRequestIdRef.current ===
-        searchRequest.requestId
+      processedSearchRequestIdRef.current === searchRequest.requestId
     ) {
       return
     }
 
     const requestedBoard = state.boards.find(
-      (board) =>
-        board.id === searchRequest.boardId,
+      (board) => board.id === searchRequest.boardId,
     )
 
     if (!requestedBoard) {
       return
     }
 
-    processedSearchRequestIdRef.current =
-      searchRequest.requestId
     setSelectedBoard(requestedBoard)
 
     const destinationId =
-      searchRequest.destination === 'columns'
-        ? 'column-workflow-section'
-        : 'board-detail-section'
+      searchRequest.destination === 'task' && searchRequest.taskId != null
+        ? `workspace-task-${searchRequest.taskId}`
+        : searchRequest.destination === 'columns' &&
+            searchRequest.columnId != null
+          ? `workspace-column-${searchRequest.columnId}`
+          : searchRequest.destination === 'board'
+            ? 'board-detail-section'
+            : 'column-workflow-section'
 
-    window.requestAnimationFrame(() => {
-      const destination =
-        document.getElementById(destinationId)
+    let observer: MutationObserver | null = null
+    let timeoutId: number | null = null
+    let cancelled = false
+
+    function navigateWhenReady(): boolean {
+      if (cancelled) {
+        return false
+      }
+
+      const destination = document.getElementById(destinationId)
 
       if (!destination) {
+        return false
+      }
+
+      processedSearchRequestIdRef.current = searchRequest!.requestId
+
+      const prefersReducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches
+
+      destination.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      })
+
+      destination.focus({ preventScroll: true })
+
+      highlightTimersRef.current.forEach(window.clearTimeout)
+      highlightTimersRef.current = []
+
+      highlightedDestinationRef.current?.classList.remove(
+        'workspace-search-highlight',
+        'is-fading',
+      )
+
+      highlightedDestinationRef.current = destination
+      destination.classList.remove('is-fading')
+      destination.classList.add('workspace-search-highlight')
+
+      const fadeTimer = window.setTimeout(() => {
+        destination.classList.add('is-fading')
+      }, 2000)
+
+      const removeTimer = window.setTimeout(() => {
+        destination.classList.remove(
+          'workspace-search-highlight',
+          'is-fading',
+        )
+
+        if (highlightedDestinationRef.current === destination) {
+          highlightedDestinationRef.current = null
+        }
+      }, 2300)
+
+      highlightTimersRef.current = [fadeTimer, removeTimer]
+
+      observer?.disconnect()
+
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId)
+      }
+
+      return true
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      if (navigateWhenReady() || cancelled) {
         return
       }
 
-      const prefersReducedMotion =
-        window.matchMedia(
-          '(prefers-reduced-motion: reduce)',
-        ).matches
+      observer = new MutationObserver(() => {
+        navigateWhenReady()
+      })
 
-      destination.scrollIntoView({
-        behavior: prefersReducedMotion
-          ? 'auto'
-          : 'smooth',
-        block: 'start',
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
       })
-      destination.focus({
-        preventScroll: true,
-      })
+
+      // Check again in case the destination mounted before observation.
+      if (navigateWhenReady()) {
+        return
+      }
+
+      timeoutId = window.setTimeout(() => {
+        observer?.disconnect()
+
+        if (cancelled) {
+          return
+        }
+
+        processedSearchRequestIdRef.current = searchRequest.requestId
+
+        // Fall back to the board workflow without highlighting
+        // an unrelated column or task.
+        const fallback = document.getElementById(
+          searchRequest.destination === 'board'
+            ? 'board-detail-section'
+            : 'column-workflow-section',
+        )
+
+        if (!fallback) {
+          return
+        }
+
+        fallback.scrollIntoView({
+          behavior: 'auto',
+          block: 'start',
+        })
+        fallback.focus({ preventScroll: true })
+      }, 10000)
     })
+
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frameId)
+      observer?.disconnect()
+
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId)
+      }
+    }
   }, [searchRequest, state])
 
   useEffect(() => {

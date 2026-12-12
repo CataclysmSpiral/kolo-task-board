@@ -1,16 +1,11 @@
 import {
+  act,
   render,
   screen,
   waitFor,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest'
 import {
   deleteBoard,
   getBoards,
@@ -150,6 +145,14 @@ function getEditBoardNameInput() {
 
   return input
 }
+
+afterEach(() => {
+  Array.from(document.body.children).forEach((element) => {
+    if (element.tagName === 'SECTION' || element.tagName === 'ARTICLE') {
+      element.remove()
+    }
+  })
+})
 
 describe('BoardList presentation', () => {
   it('renders the product-focused Boards heading', async () => {
@@ -455,6 +458,310 @@ describe('BoardList Search selection', () => {
     expect(focus).toHaveBeenCalledWith({
       preventScroll: true,
     })
+  })
+})
+
+describe('BoardList precise search highlighting', () => {
+  it('highlights and focuses the exact column instead of the workflow section', async () => {
+    const column = document.createElement('article')
+    column.id = 'workspace-column-42'
+    column.tabIndex = -1
+    column.scrollIntoView = vi.fn()
+
+    const workflow = document.createElement('section')
+    workflow.id = 'column-workflow-section'
+    workflow.tabIndex = -1
+    workflow.scrollIntoView = vi.fn()
+
+    document.body.append(workflow, column)
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+      (callback) => {
+        callback(0)
+        return 1
+      },
+    )
+
+    render(
+      <BoardList
+        currentUser={currentUser}
+        searchRequest={{
+          boardId: board.id,
+          destination: 'columns',
+          columnId: 42,
+          requestId: 101,
+        }}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(column).toHaveClass('workspace-search-highlight')
+    })
+
+    expect(column.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    })
+    expect(column).toHaveFocus()
+    expect(workflow).not.toHaveClass('workspace-search-highlight')
+    expect(workflow.scrollIntoView).not.toHaveBeenCalled()
+  })
+})
+
+describe('BoardList asynchronous task search', () => {
+  it('waits for the exact task before scrolling and highlighting', async () => {
+    const scrollIntoView = vi.fn()
+    const workflow = document.createElement('section')
+    workflow.id = 'column-workflow-section'
+    workflow.scrollIntoView = vi.fn()
+    document.body.append(workflow)
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+      (callback) => {
+        callback(0)
+        return 1
+      },
+    )
+
+    render(
+      <BoardList
+        currentUser={currentUser}
+        searchRequest={{
+          boardId: board.id,
+          destination: 'task',
+          columnId: 42,
+          taskId: 105,
+          requestId: 102,
+        }}
+      />,
+    )
+
+    await screen.findByText(
+      `Selected board details for ${board.name}`,
+    )
+
+    expect(workflow.scrollIntoView).not.toHaveBeenCalled()
+
+    const taskElement = document.createElement('article')
+    taskElement.id = 'workspace-task-105'
+    taskElement.tabIndex = -1
+    taskElement.scrollIntoView = scrollIntoView
+
+    document.body.append(taskElement)
+
+    await waitFor(() => {
+      expect(taskElement).toHaveClass('workspace-search-highlight')
+    })
+
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    })
+    expect(taskElement).toHaveFocus()
+    expect(workflow).not.toHaveClass('workspace-search-highlight')
+  })
+})
+
+describe('BoardList search highlight lifecycle', () => {
+  it('holds the highlight for 2 seconds and removes it after the fade', async () => {
+    const destination = document.createElement('article')
+    destination.id = 'workspace-column-4201'
+    destination.tabIndex = -1
+    destination.scrollIntoView = vi.fn()
+    document.body.append(destination)
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+      (callback) => {
+        callback(0)
+        return 1
+      },
+    )
+
+    const { rerender, unmount } = render(
+      <BoardList currentUser={currentUser} />,
+    )
+
+    await screen.findByRole('heading', {
+      name: board.name,
+    })
+
+    // Preserve the requestAnimationFrame mock while controlling
+    // only the highlight's timeout-based lifecycle.
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+    })
+
+    try {
+      await act(async () => {
+        rerender(
+          <BoardList
+            currentUser={currentUser}
+            searchRequest={{
+              boardId: board.id,
+              destination: 'columns',
+              columnId: 4201,
+              requestId: 201,
+            }}
+          />,
+        )
+      })
+
+      expect(destination).toHaveClass('workspace-search-highlight')
+      expect(destination).not.toHaveClass('is-fading')
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1999)
+      })
+
+      expect(destination).toHaveClass('workspace-search-highlight')
+      expect(destination).not.toHaveClass('is-fading')
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+
+      expect(destination).toHaveClass('workspace-search-highlight')
+      expect(destination).toHaveClass('is-fading')
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300)
+      })
+
+      expect(destination).not.toHaveClass('workspace-search-highlight')
+      expect(destination).not.toHaveClass('is-fading')
+    } finally {
+      unmount()
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('BoardList repeated search highlighting', () => {
+  it('removes the previous highlight when another result is selected', async () => {
+    const firstColumn = document.createElement('article')
+    firstColumn.id = 'workspace-column-4301'
+    firstColumn.tabIndex = -1
+    firstColumn.scrollIntoView = vi.fn()
+
+    const secondColumn = document.createElement('article')
+    secondColumn.id = 'workspace-column-4302'
+    secondColumn.tabIndex = -1
+    secondColumn.scrollIntoView = vi.fn()
+
+    document.body.append(firstColumn, secondColumn)
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+      (callback) => {
+        callback(0)
+        return 1
+      },
+    )
+
+    const { rerender } = render(
+      <BoardList
+        currentUser={currentUser}
+        searchRequest={{
+          boardId: board.id,
+          destination: 'columns',
+          columnId: 4301,
+          requestId: 301,
+        }}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(firstColumn).toHaveClass('workspace-search-highlight')
+    })
+
+    rerender(
+      <BoardList
+        currentUser={currentUser}
+        searchRequest={{
+          boardId: board.id,
+          destination: 'columns',
+          columnId: 4302,
+          requestId: 302,
+        }}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(secondColumn).toHaveClass('workspace-search-highlight')
+    })
+
+    expect(firstColumn).not.toHaveClass('workspace-search-highlight')
+    expect(firstColumn).not.toHaveClass('is-fading')
+    expect(secondColumn).toHaveFocus()
+    expect(firstColumn.scrollIntoView).toHaveBeenCalledOnce()
+    expect(secondColumn.scrollIntoView).toHaveBeenCalledOnce()
+  })
+})
+
+describe('BoardList missing search destination', () => {
+  it('falls back to the workflow after 10 seconds without highlighting it', async () => {
+    const workflow = document.createElement('section')
+    workflow.id = 'column-workflow-section'
+    workflow.tabIndex = -1
+    workflow.scrollIntoView = vi.fn()
+    document.body.append(workflow)
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+      (callback) => {
+        callback(0)
+        return 1
+      },
+    )
+
+    const { rerender, unmount } = render(
+      <BoardList currentUser={currentUser} />,
+    )
+
+    await screen.findByRole('heading', {
+      name: board.name,
+    })
+
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+    })
+
+    try {
+      await act(async () => {
+        rerender(
+          <BoardList
+            currentUser={currentUser}
+            searchRequest={{
+              boardId: board.id,
+              destination: 'task',
+              columnId: 42,
+              taskId: 9999,
+              requestId: 401,
+            }}
+          />,
+        )
+      })
+
+      expect(workflow.scrollIntoView).not.toHaveBeenCalled()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9999)
+      })
+
+      expect(workflow.scrollIntoView).not.toHaveBeenCalled()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+
+      expect(workflow.scrollIntoView).toHaveBeenCalledWith({
+        behavior: 'auto',
+        block: 'start',
+      })
+      expect(workflow).toHaveFocus()
+      expect(workflow).not.toHaveClass('workspace-search-highlight')
+    } finally {
+      unmount()
+      vi.useRealTimers()
+    }
   })
 })
 

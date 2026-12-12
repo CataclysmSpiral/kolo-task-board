@@ -662,6 +662,8 @@ export function ColumnTasks({
                     draggingTaskId === task.id ? 'dragging' : ''
                   }`}
                   draggable={!isTaskBusy && !isEditing}
+id={`workspace-task-${task.id}`}
+tabIndex={-1}
                   key={task.id}
                   onDragStart={(event) => handleTaskDragStart(task, event)}
                   onDragEnd={handleTaskDragEnd}

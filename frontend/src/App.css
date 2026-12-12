@@ -9299,3 +9299,25 @@ textarea {
   background: #e5484d;
   box-shadow: none;
 }
+
+
+/* Temporary workspace search destination highlight */
+.workspace-search-highlight {
+  outline: 2px solid rgba(148, 163, 184, 0.65);
+  outline-offset: 2px;
+  background-color: rgba(148, 163, 184, 0.08);
+  transition:
+    outline-color 300ms ease,
+    background-color 300ms ease;
+}
+
+.workspace-search-highlight.is-fading {
+  outline-color: transparent;
+  background-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-search-highlight {
+    transition: none;
+  }
+}

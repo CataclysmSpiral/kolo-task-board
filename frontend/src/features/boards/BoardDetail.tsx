@@ -705,7 +705,12 @@ export function BoardDetail({
               deletingColumnId === column.id
 
             return (
-              <article className="column-card" key={column.id}>
+              <article
+  className="column-card"
+  id={`workspace-column-${column.id}`}
+  key={column.id}
+  tabIndex={-1}
+>
                 {isEditing ? (
                   <form
                     className="column-edit-form"

@@ -37,9 +37,9 @@ export type WorkspaceSearchFilter =
 
 export type WorkspaceSearchTarget = {
   boardId: number
-  destination:
-    | 'board'
-    | 'columns'
+  destination: 'board' | 'columns' | 'task'
+  columnId?: number
+  taskId?: number
 }
 
 export type WorkspaceSearchRequest =
