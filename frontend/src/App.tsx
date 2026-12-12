@@ -22,6 +22,7 @@ import { BoardWorkspaceNavigation } from './components/BoardWorkspaceNavigation'
 import { KoloBrand } from './components/KoloBrand'
 import { OperationSuccessToast } from './components/OperationSuccessToast'
 import { WorkspaceSearchDialog } from './components/WorkspaceSearchDialog'
+import { Presence } from './components/Presence'
 import { AuthPanel } from './features/auth/AuthPanel'
 import { BoardList } from './features/boards/BoardList'
 import type { AuthSession } from './types/auth'
@@ -443,34 +444,38 @@ function App() {
             onOpenSearch={handleOpenSearch}
           />
 
-          {isAccountProfileOpen ? (
-            <AccountProfileDialog
-              user={authSession.user}
-              isUpdatingDisplayName={
-                isUpdatingDisplayName
-              }
-              displayNameUpdateError={
-                displayNameUpdateError
-              }
-              onClose={handleCloseAccount}
-              onLogout={handleLogout}
-              onDisplayNameDraftChange={() =>
-                setDisplayNameUpdateError(null)
-              }
-              onUpdateDisplayName={
-                handleUpdateDisplayName
-              }
-            />
-          ) : null}
+          <Presence>
+            {isAccountProfileOpen ? (
+              <AccountProfileDialog
+                user={authSession.user}
+                isUpdatingDisplayName={
+                  isUpdatingDisplayName
+                }
+                displayNameUpdateError={
+                  displayNameUpdateError
+                }
+                onClose={handleCloseAccount}
+                onLogout={handleLogout}
+                onDisplayNameDraftChange={() =>
+                  setDisplayNameUpdateError(null)
+                }
+                onUpdateDisplayName={
+                  handleUpdateDisplayName
+                }
+              />
+            ) : null}
+          </Presence>
 
-          {isWorkspaceSearchOpen ? (
-            <WorkspaceSearchDialog
-              onClose={handleCloseSearch}
-              onSelectResult={
-                handleSearchResultSelected
-              }
-            />
-          ) : null}
+          <Presence>
+            {isWorkspaceSearchOpen ? (
+              <WorkspaceSearchDialog
+                onClose={handleCloseSearch}
+                onSelectResult={
+                  handleSearchResultSelected
+                }
+              />
+            ) : null}
+          </Presence>
 
           <BoardList
             currentUser={authSession.user}

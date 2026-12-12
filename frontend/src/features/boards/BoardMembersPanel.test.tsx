@@ -397,9 +397,11 @@ describe('BoardMembersPanel feedback lifecycle', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       mockedRemoveBoardMember,
     ).not.toHaveBeenCalled()
@@ -446,9 +448,11 @@ describe('BoardMembersPanel feedback lifecycle', () => {
       ).toHaveBeenCalledWith(1, 20)
     })
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.queryByText('Existing Member'),
     ).not.toBeInTheDocument()

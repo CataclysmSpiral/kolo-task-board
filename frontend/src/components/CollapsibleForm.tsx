@@ -35,6 +35,7 @@ export function CollapsibleForm({
   return (
     <div
       ref={containerRef}
+      className="collapsible-form"
       style={{ display: isOpen ? 'contents' : 'none' }}
     >
       {children}

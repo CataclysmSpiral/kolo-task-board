@@ -973,9 +973,11 @@ describe('ColumnTasks task deletion confirmation', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(mockedDeleteTask).not.toHaveBeenCalled()
     expect(
       screen.getByText(task.title),
@@ -1023,9 +1025,11 @@ describe('ColumnTasks task deletion confirmation', () => {
       )
     })
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.queryByText(task.title),
     ).not.toBeInTheDocument()

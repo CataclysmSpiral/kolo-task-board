@@ -11,6 +11,7 @@ import {
   updateTask,
 } from '../../api/tasks'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { Presence } from '../../components/Presence'
 import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
@@ -850,27 +851,29 @@ tabIndex={-1}
         )}
       </div>
 
-      {taskPendingDeletion ? (
-        <ConfirmationDialog
-          confirmLabel="Delete task"
-          confirmingLabel="Deleting task..."
-          description={
-            <p>
-              <strong>{taskPendingDeletion.title}</strong> will be
-              permanently deleted
-            </p>
-          }
-          isConfirming={
-            deletingTaskId === taskPendingDeletion.id
-          }
-          onCancel={() => setTaskPendingDeletion(null)}
-          onConfirm={() =>
-            void handleDeleteTask(taskPendingDeletion)
-          }
-          title="Delete task?"
-          warning="This action cannot be undone"
-        />
-      ) : null}
+      <Presence>
+        {taskPendingDeletion ? (
+          <ConfirmationDialog
+            confirmLabel="Delete task"
+            confirmingLabel="Deleting task..."
+            description={
+              <p>
+                <strong>{taskPendingDeletion.title}</strong> will be
+                permanently deleted
+              </p>
+            }
+            isConfirming={
+              deletingTaskId === taskPendingDeletion.id
+            }
+            onCancel={() => setTaskPendingDeletion(null)}
+            onConfirm={() =>
+              void handleDeleteTask(taskPendingDeletion)
+            }
+            title="Delete task?"
+            warning="This action cannot be undone"
+          />
+        ) : null}
+      </Presence>
     </>
   )
 }

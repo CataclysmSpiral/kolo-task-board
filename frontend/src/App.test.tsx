@@ -424,11 +424,13 @@ describe('App workspace navigation integration', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Find your work',
-      }),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Find your work',
+        }),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.getByText('Board list'),
     ).toBeInTheDocument()
@@ -451,11 +453,13 @@ describe('App workspace navigation integration', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Find your work',
-      }),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Find your work',
+        }),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.getByText(
         'Search request 42 columns',
@@ -487,11 +491,13 @@ describe('App workspace navigation integration', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Find your work',
-      }),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Find your work',
+        }),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.getByRole('dialog', {
         name: 'Portfolio Student',
@@ -533,11 +539,13 @@ describe('App workspace navigation integration', () => {
       backdrop as HTMLElement,
     )
 
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Portfolio Student',
-      }),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Portfolio Student',
+        }),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.getByRole('button', {
         name: 'Account',
@@ -822,11 +830,13 @@ describe('App workspace navigation integration', () => {
       key: 'Escape',
     })
 
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Portfolio Student',
-      }),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Portfolio Student',
+        }),
+      ).not.toBeInTheDocument(),
+    )
     expect(accountButton).not.toHaveFocus()
     expect(
       screen.getByText('Board list'),

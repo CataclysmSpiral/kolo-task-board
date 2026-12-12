@@ -1076,9 +1076,11 @@ describe('BoardList board deletion confirmation', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(mockedDeleteBoard).not.toHaveBeenCalled()
     expect(
       screen.getByRole('heading', {
@@ -1118,9 +1120,11 @@ describe('BoardList board deletion confirmation', () => {
       )
     })
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.queryByRole('heading', {
         name: board.name,

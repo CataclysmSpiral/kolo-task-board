@@ -6,6 +6,7 @@ import {
   removeBoardMember,
 } from '../../api/boardMembers'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { Presence } from '../../components/Presence'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import type { BoardMember } from '../../types/boardMember'
@@ -406,30 +407,32 @@ export function BoardMembersPanel({
         </div>
       </div>
 
-      {memberPendingRemoval ? (
-        <ConfirmationDialog
-          confirmLabel="Remove member"
-          confirmingLabel="Removing member..."
-          description={
-            <p>
-              <strong>{memberPendingRemoval.displayName}</strong> will
-              immediately lose access to this board
-            </p>
-          }
-          isConfirming={
-            removingUserAccountId ===
-            memberPendingRemoval.userAccountId
-          }
-          onCancel={() => setMemberPendingRemoval(null)}
-          onConfirm={() =>
-            void handleRemoveMember(memberPendingRemoval)
-          }
-          title="Remove board member?"
-          warning={
-            'The member will no longer receive board updates or be able to open this board'
-          }
-        />
-      ) : null}
+      <Presence>
+        {memberPendingRemoval ? (
+          <ConfirmationDialog
+            confirmLabel="Remove member"
+            confirmingLabel="Removing member..."
+            description={
+              <p>
+                <strong>{memberPendingRemoval.displayName}</strong> will
+                immediately lose access to this board
+              </p>
+            }
+            isConfirming={
+              removingUserAccountId ===
+              memberPendingRemoval.userAccountId
+            }
+            onCancel={() => setMemberPendingRemoval(null)}
+            onConfirm={() =>
+              void handleRemoveMember(memberPendingRemoval)
+            }
+            title="Remove board member?"
+            warning={
+              'The member will no longer receive board updates or be able to open this board'
+            }
+          />
+        ) : null}
+      </Presence>
     </section>
   )
 }

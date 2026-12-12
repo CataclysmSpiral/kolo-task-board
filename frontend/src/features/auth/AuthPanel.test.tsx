@@ -391,11 +391,13 @@ describe('AuthPanel demo access integration', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Explore the Kolo demo',
-      }),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Explore the Kolo demo',
+        }),
+      ).not.toBeInTheDocument(),
+    )
 
     expect(trigger).toHaveFocus()
   })

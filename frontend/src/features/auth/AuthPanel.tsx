@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { loginUser, registerUser } from '../../api/auth'
 import { DemoAccessDialog } from '../../components/DemoAccessDialog'
+import { Presence } from '../../components/Presence'
 import { KoloBrand } from '../../components/KoloBrand'
 import type { AuthSession } from '../../types/auth'
 
@@ -749,11 +750,13 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         </button>
       </p>
 
-      {isDemoAccessOpen ? (
-        <DemoAccessDialog
-          onClose={() => setIsDemoAccessOpen(false)}
-        />
-      ) : null}
+      <Presence>
+        {isDemoAccessOpen ? (
+          <DemoAccessDialog
+            onClose={() => setIsDemoAccessOpen(false)}
+          />
+        ) : null}
+      </Presence>
     </section>
   )
 }

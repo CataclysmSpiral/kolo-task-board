@@ -721,9 +721,11 @@ describe('BoardDetail column deletion confirmation', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       mockedDeleteBoardColumn,
     ).not.toHaveBeenCalled()
@@ -770,9 +772,11 @@ describe('BoardDetail column deletion confirmation', () => {
       ).toHaveBeenCalledWith(column.id)
     })
 
-    expect(
-      screen.queryByRole('alertdialog'),
-    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('alertdialog'),
+      ).not.toBeInTheDocument(),
+    )
     expect(
       screen.queryByRole('heading', {
         name: column.name,

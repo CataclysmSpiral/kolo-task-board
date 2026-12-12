@@ -11,6 +11,7 @@ import {
   updateBoardColumn,
 } from '../../api/columns'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { Presence } from '../../components/Presence'
 import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
@@ -835,27 +836,29 @@ export function BoardDetail({
         ) : null}
       </section>
 
-      {columnPendingDeletion ? (
-        <ConfirmationDialog
-          confirmLabel="Delete column"
-          confirmingLabel="Deleting column..."
-          description={
-            <p>
-              <strong>{columnPendingDeletion.name}</strong> and every
-              task inside it will be permanently deleted
-            </p>
-          }
-          isConfirming={
-            deletingColumnId === columnPendingDeletion.id
-          }
-          onCancel={() => setColumnPendingDeletion(null)}
-          onConfirm={() =>
-            void handleDeleteColumn(columnPendingDeletion)
-          }
-          title="Delete column?"
-          warning="This action cannot be undone"
-        />
-      ) : null}
+      <Presence>
+        {columnPendingDeletion ? (
+          <ConfirmationDialog
+            confirmLabel="Delete column"
+            confirmingLabel="Deleting column..."
+            description={
+              <p>
+                <strong>{columnPendingDeletion.name}</strong> and every
+                task inside it will be permanently deleted
+              </p>
+            }
+            isConfirming={
+              deletingColumnId === columnPendingDeletion.id
+            }
+            onCancel={() => setColumnPendingDeletion(null)}
+            onConfirm={() =>
+              void handleDeleteColumn(columnPendingDeletion)
+            }
+            title="Delete column?"
+            warning="This action cannot be undone"
+          />
+        ) : null}
+      </Presence>
 
       <ActivityFeed
         boardId={board.id}

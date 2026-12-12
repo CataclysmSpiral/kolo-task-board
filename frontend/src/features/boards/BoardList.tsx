@@ -8,6 +8,7 @@ import type { FormEvent } from 'react'
 import { deleteBoard, getBoards, updateBoard } from '../../api/boards'
 import { subscribeToGlobalActivity } from '../../api/realtimeActivity'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { Presence } from '../../components/Presence'
 import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
@@ -928,27 +929,29 @@ export function BoardList({
         </div>
       )}
 
-      {boardPendingDeletion ? (
-        <ConfirmationDialog
-          confirmLabel="Delete board"
-          confirmingLabel="Deleting board..."
-          description={
-            <p>
-              <strong>{boardPendingDeletion.name}</strong> and all
-              of its columns and tasks will be permanently deleted
-            </p>
-          }
-          isConfirming={
-            deletingBoardId === boardPendingDeletion.id
-          }
-          onCancel={() => setBoardPendingDeletion(null)}
-          onConfirm={() =>
-            void handleDeleteBoard(boardPendingDeletion)
-          }
-          title="Delete board?"
-          warning="This action cannot be undone"
-        />
-      ) : null}
+      <Presence>
+        {boardPendingDeletion ? (
+          <ConfirmationDialog
+            confirmLabel="Delete board"
+            confirmingLabel="Deleting board..."
+            description={
+              <p>
+                <strong>{boardPendingDeletion.name}</strong> and all
+                of its columns and tasks will be permanently deleted
+              </p>
+            }
+            isConfirming={
+              deletingBoardId === boardPendingDeletion.id
+            }
+            onCancel={() => setBoardPendingDeletion(null)}
+            onConfirm={() =>
+              void handleDeleteBoard(boardPendingDeletion)
+            }
+            title="Delete board?"
+            warning="This action cannot be undone"
+          />
+        ) : null}
+      </Presence>
 
       {selectedBoard ? (
         <BoardDetail

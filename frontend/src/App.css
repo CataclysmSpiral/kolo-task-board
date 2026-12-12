@@ -9404,3 +9404,142 @@ textarea {
 .auth-mode-link:hover:not(:disabled) {
   color: #a99cf0;
 }
+
+/* Motion: workspace entrance after sign-in */
+
+@keyframes workspace-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.app-shell.authenticated-workspace {
+  animation: workspace-enter 240ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.authenticated-workspace {
+    animation: none;
+  }
+}
+
+/* Motion: signed-out entrance (a different name restarts it on logout) */
+
+@keyframes signed-out-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.app-shell:not(.authenticated-workspace) {
+  animation: signed-out-enter 200ms ease-out;
+}
+
+/* Motion: forms fade in when they open */
+
+@keyframes form-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.collapsible-form > * {
+  animation: form-enter 160ms ease-out;
+}
+
+/* Motion: cards fade in when they appear */
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.board-card,
+.column-card,
+.task-card {
+  animation: card-enter 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell:not(.authenticated-workspace),
+  .collapsible-form > *,
+  .board-card,
+  .column-card,
+  .task-card {
+    animation: none;
+  }
+}
+
+/* Motion: dialogs fade out after they close (see Presence) */
+
+@keyframes dialog-backdrop-exit {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+.presence-exiting {
+  display: contents;
+  pointer-events: none;
+}
+
+.presence-exiting
+  :is(
+    .account-profile-backdrop,
+    .workspace-search-backdrop,
+    .demo-access-backdrop,
+    .confirmation-dialog-backdrop
+  ) {
+  animation: dialog-backdrop-exit 140ms ease-in forwards;
+}
+
+.presence-exiting
+  :is(
+    .account-profile-dialog,
+    .workspace-search-dialog,
+    .demo-access-dialog,
+    .confirmation-dialog
+  ) {
+  animation: dialog-exit 140ms ease-in forwards;
+}
+
+.presence {
+  display: contents;
+}
