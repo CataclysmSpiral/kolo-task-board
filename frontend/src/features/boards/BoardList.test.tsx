@@ -1178,3 +1178,51 @@ describe('BoardList board deletion confirmation', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('BoardList hide board details', () => {
+  it('closes the selected board from the same button', async () => {
+    const user = userEvent.setup()
+    const onSelectedBoardChange = vi.fn()
+
+    render(
+      <BoardList
+        currentUser={currentUser}
+        onSelectedBoardChange={onSelectedBoardChange}
+      />,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View board details',
+      }),
+    )
+
+    expect(
+      await screen.findByText(/Selected board details for/),
+    ).toBeInTheDocument()
+
+    const hideButton = screen.getByRole('button', {
+      name: 'Hide board details',
+    })
+
+    expect(hideButton).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(hideButton)
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/Selected board details for/),
+      ).not.toBeInTheDocument()
+    })
+
+    expect(
+      screen.getByRole('button', {
+        name: 'View board details',
+      }),
+    ).toHaveAttribute('aria-expanded', 'false')
+
+    expect(
+      onSelectedBoardChange,
+    ).toHaveBeenLastCalledWith(false)
+  })
+})

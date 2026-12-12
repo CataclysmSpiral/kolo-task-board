@@ -890,11 +890,20 @@ export function BoardList({
                     </dl>
 
                     <button
+                      aria-expanded={selectedBoard?.id === board.id}
                       className="select-board-button"
                       type="button"
-                      onClick={() => setSelectedBoard(board)}
+                      onClick={() =>
+                        setSelectedBoard(
+                          selectedBoard?.id === board.id ? null : board,
+                        )
+                      }
                     >
-                      <span>View board details</span>
+                      <span>
+                        {selectedBoard?.id === board.id
+                          ? 'Hide board details'
+                          : 'View board details'}
+                      </span>
 
                       <svg
                         aria-hidden="true"
@@ -902,7 +911,13 @@ export function BoardList({
                         fill="none"
                         viewBox="0 0 24 24"
                       >
-                        <path d="M5 12h14M13 6l6 6-6 6" />
+                        <path
+                          d={
+                            selectedBoard?.id === board.id
+                              ? 'M12 19V5M6 11l6-6 6 6'
+                              : 'M5 12h14M13 6l6 6-6 6'
+                          }
+                        />
                       </svg>
                     </button>
                   </>
