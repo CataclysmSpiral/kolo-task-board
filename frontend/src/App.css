@@ -9151,3 +9151,151 @@ textarea {
     border-radius: 12px;
   }
 }
+
+/* Dialogs: flat overlay, calmer surfaces */
+
+.account-profile-backdrop,
+.workspace-search-backdrop,
+.demo-access-backdrop,
+.confirmation-dialog-backdrop {
+  background: rgba(0, 0, 0, 0.62);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.account-profile-dialog,
+.workspace-search-dialog,
+.demo-access-dialog,
+.confirmation-dialog {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: #111316;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+.account-profile-eyebrow,
+.workspace-search-eyebrow {
+  display: none;
+}
+
+.account-profile-close,
+.workspace-search-close {
+  border: 0;
+  border-radius: 8px;
+  color: #8d939c;
+  background: transparent;
+  box-shadow: none;
+}
+
+.account-profile-close:hover,
+.workspace-search-close:hover {
+  border: 0;
+  color: #f2f3f5;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.account-profile-detail-label {
+  color: #a1a6af;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.account-profile-logout {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f08a8d;
+  background: transparent;
+  box-shadow: none;
+}
+
+.account-profile-logout:hover {
+  border-color: rgba(229, 72, 77, 0.35);
+  background: rgba(229, 72, 77, 0.1);
+  box-shadow: none;
+}
+
+.account-profile-logout:focus-visible {
+  box-shadow: 0 0 0 3px rgba(143, 126, 230, 0.22);
+}
+
+.workspace-search-header p {
+  display: none;
+}
+
+.workspace-search-field:focus-within {
+  border-color: rgba(143, 126, 230, 0.6);
+  box-shadow: none;
+}
+
+.workspace-search-empty {
+  border: 0;
+  background: transparent;
+}
+
+/* Demo access and confirmation dialogs */
+
+.demo-access-eyebrow {
+  display: none;
+}
+
+.demo-access-close-button {
+  border: 0;
+  border-radius: 8px;
+  color: #8d939c;
+  background: transparent;
+  box-shadow: none;
+}
+
+.demo-access-close-button:hover {
+  border: 0;
+  color: #f2f3f5;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.demo-access-credentials dt {
+  color: #a1a6af;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.confirmation-dialog-icon {
+  border: 0;
+  border-radius: 0;
+  color: #f08a8d;
+  background: transparent;
+  box-shadow: none;
+}
+
+.confirmation-dialog-warning {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.confirmation-dialog-cancel {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #c4c8cf;
+  background: transparent;
+  box-shadow: none;
+}
+
+.confirmation-dialog-cancel:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f2f3f5;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.confirmation-dialog-confirm {
+  border: 1px solid transparent;
+  color: #ffffff;
+  background: #d9363e;
+  box-shadow: none;
+}
+
+.confirmation-dialog-confirm:hover:not(:disabled) {
+  background: #e5484d;
+  box-shadow: none;
+}
