@@ -220,6 +220,18 @@ function getSuccessNotification(
   return successEvent.detail
 }
 
+function getEditColumnNameInput() {
+  const input = screen
+    .getAllByLabelText('Column name')
+    .find((element) => element.closest('.column-edit-form'))
+
+  if (!input) {
+    throw new Error('Column edit name field not found')
+  }
+
+  return input
+}
+
 describe('BoardDetail profile refresh routing', () => {
   it('passes the profile refresh key to membership and activity', async () => {
     render(
@@ -439,7 +451,7 @@ describe('BoardDetail column editing', () => {
     )
 
     expect(
-      screen.getByLabelText('Column name'),
+      getEditColumnNameInput(),
     ).toBeInTheDocument()
     expect(mockedUpdateBoardColumn).not.toHaveBeenCalled()
     expect(successListener).not.toHaveBeenCalled()
@@ -453,7 +465,7 @@ describe('BoardDetail column editing', () => {
   it('clears the unchanged-save warning when either field changes', async () => {
     const user = await openColumnEditor()
     const nameInput =
-      screen.getByLabelText('Column name')
+      getEditColumnNameInput()
     const positionInput =
       screen.getByLabelText('Position')
 
@@ -518,7 +530,7 @@ describe('BoardDetail column editing', () => {
 
     const user = await openColumnEditor()
     const nameInput =
-      screen.getByLabelText('Column name')
+      getEditColumnNameInput()
 
     await user.clear(nameInput)
     await user.type(nameInput, 'Ready for review')
@@ -631,7 +643,7 @@ describe('BoardDetail column editing', () => {
 
     const user = await openColumnEditor()
     const nameInput =
-      screen.getByLabelText('Column name')
+      getEditColumnNameInput()
     const positionInput =
       screen.getByLabelText('Position')
 
@@ -837,8 +849,8 @@ describe('BoardDetail column-creation disclosure', () => {
       }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByLabelText('Column creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByLabelText('Column creation form'),
+    ).not.toBeVisible()
   })
 
   it('opens the creation form and focuses Column name', async () => {
@@ -893,8 +905,8 @@ describe('BoardDetail column-creation disclosure', () => {
     )
 
     expect(
-      screen.queryByLabelText('Column creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByLabelText('Column creation form'),
+    ).not.toBeVisible()
     expect(
       screen.getByRole('button', {
         name: 'Add column',
@@ -925,8 +937,8 @@ describe('BoardDetail column-creation disclosure', () => {
     )
 
     expect(
-      screen.queryByLabelText('Column creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByLabelText('Column creation form'),
+    ).not.toBeVisible()
     expect(
       screen.getByRole('button', {
         name: 'Add column',

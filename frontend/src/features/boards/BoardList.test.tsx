@@ -139,6 +139,18 @@ beforeEach(() => {
   mockedGetBoards.mockResolvedValue([board])
 })
 
+function getEditBoardNameInput() {
+  const input = screen
+    .getAllByLabelText('Board name')
+    .find((element) => element.closest('.board-edit-form'))
+
+  if (!input) {
+    throw new Error('Board edit name field not found')
+  }
+
+  return input
+}
+
 describe('BoardList presentation', () => {
   it('renders the product-focused Boards heading', async () => {
     render(<BoardList currentUser={currentUser} />)
@@ -191,8 +203,8 @@ describe('BoardList board-creation disclosure', () => {
       }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByLabelText('Board creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByLabelText('Board creation form'),
+    ).not.toBeVisible()
 
     expect(
       await screen.findByText(board.name),
@@ -240,8 +252,8 @@ describe('BoardList board-creation disclosure', () => {
     )
 
     expect(
-      screen.queryByLabelText('Board creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByLabelText('Board creation form'),
+    ).not.toBeVisible()
     expect(
       screen.getByRole('button', {
         name: 'New board',
@@ -266,8 +278,8 @@ describe('BoardList board-creation disclosure', () => {
     )
 
     expect(
-      screen.queryByLabelText('Board creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByLabelText('Board creation form'),
+    ).not.toBeVisible()
     expect(
       screen.getByRole('button', {
         name: 'New board',
@@ -581,7 +593,7 @@ describe('BoardList board editing', () => {
     )
 
     expect(
-      screen.getByLabelText('Board name'),
+      getEditBoardNameInput(),
     ).toBeInTheDocument()
     expect(mockedUpdateBoard).not.toHaveBeenCalled()
     expect(successListener).not.toHaveBeenCalled()
@@ -604,7 +616,7 @@ describe('BoardList board editing', () => {
     )
 
     const nameInput =
-      screen.getByLabelText('Board name')
+      getEditBoardNameInput()
     const descriptionInput =
       screen.getByLabelText('Description')
 
@@ -678,7 +690,7 @@ describe('BoardList board editing', () => {
     )
 
     const nameInput =
-      screen.getByLabelText('Board name')
+      getEditBoardNameInput()
 
     await user.clear(nameInput)
     await user.type(
@@ -707,7 +719,7 @@ describe('BoardList board editing', () => {
     ).toBeInTheDocument()
 
     expect(
-      screen.queryByLabelText('Board name'),
+      document.querySelector('.board-edit-form'),
     ).not.toBeInTheDocument()
 
     expect(successListener).toHaveBeenCalledOnce()

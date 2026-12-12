@@ -233,7 +233,7 @@ h2 {
 
 .form-field input::placeholder,
 .form-field textarea::placeholder {
-  color: rgba(161, 166, 175, 0.62);
+  color: #80858f;
 }
 
 .form-field input:focus,
@@ -1610,7 +1610,7 @@ h2 {
 
 .create-task-form .form-field input::placeholder,
 .create-task-form .form-field textarea::placeholder {
-  color: rgba(255, 255, 255, 0.292);
+  color: #80858f;
 }
 
 .create-task-form .form-error {
@@ -1667,7 +1667,7 @@ h2 {
 
 .task-drag-hint {
   margin: 16px 2px 0;
-  color: rgba(161, 166, 175, 0.72);
+  color: #8d939c;
   font-size: 0.78rem;
   line-height: 1.5;
 }
@@ -1683,7 +1683,7 @@ h2 {
   padding: 22px 18px;
   border-color: rgba(255, 255, 255, 0.124);
   border-radius: 16px;
-  color: rgba(161, 166, 175, 0.72);
+  color: #8d939c;
   background: rgba(17, 19, 22, 0.34);
 }
 
@@ -2054,7 +2054,7 @@ h2 {
 }
 
 .auth-field-label {
-  color: rgba(161, 166, 175, 0.68);
+  color: #a1a6af;
   font-size: 0.78rem;
   font-weight: 600;
 }
@@ -2102,7 +2102,7 @@ h2 {
   right: 13px;
   width: 17px;
   height: 17px;
-  color: rgba(161, 166, 175, 0.35);
+  color: rgba(161, 166, 175, 0.6);
   pointer-events: none;
   transform: translateY(-50%);
   transition: color 180ms ease;
@@ -2162,7 +2162,7 @@ h2 {
 
 .auth-mode-link-copy {
   margin: 0;
-  color: rgba(161, 166, 175, 0.52);
+  color: #a1a6af;
   font-size: 0.76rem;
   line-height: 1.5;
   text-align: center;
@@ -2225,7 +2225,7 @@ h2 {
 .auth-info-description {
   max-width: 230px;
   margin: 0;
-  color: rgba(161, 166, 175, 0.52);
+  color: #a1a6af;
   font-size: 0.8rem;
   font-weight: 400;
   line-height: 1.7;
@@ -2942,7 +2942,7 @@ h2 {
 
 .board-member-email-field input::placeholder,
 .create-column-name-field input::placeholder {
-  color: #6b7079;
+  color: #80858f;
 }
 
 .board-member-email-field input:focus,
@@ -3103,7 +3103,7 @@ h2 {
   gap: 6px;
   align-items: center;
   width: fit-content;
-  color: #6b7079;
+  color: #8d939c;
   font-size: 0.76rem;
   line-height: 1.35;
 }
@@ -3564,7 +3564,7 @@ h2 {
 
 .create-board-name-field input::placeholder,
 .create-board-description-field textarea::placeholder {
-  color: #6b7079;
+  color: #80858f;
 }
 
 .create-board-name-field input:focus,
@@ -3785,7 +3785,7 @@ h2 {
 }
 
 .board-card-description.muted-text {
-  color: #6b7079;
+  color: #a1a6af;
 }
 
 .board-metadata {
@@ -6680,7 +6680,7 @@ h2 {
 }
 
 .workspace-search-field input::placeholder {
-  color: #6b7079;
+  color: #80858f;
 }
 
 .workspace-search-field input:hover {
@@ -6799,7 +6799,7 @@ h2 {
 }
 
 .workspace-search-group-heading > span {
-  color: #6b7079;
+  color: #8d939c;
   font-size: 0.68rem;
   font-weight: 720;
 }
@@ -6866,7 +6866,7 @@ h2 {
 
 .workspace-search-result-arrow {
   flex: 0 0 auto;
-  color: #718096;
+  color: #8d939c;
   transition:
     color 120ms ease,
     transform 120ms ease;
@@ -7283,7 +7283,7 @@ body:has(.auth-section) {
 }
 
 .auth-field-label {
-  color: rgba(161, 166, 175, 0.7);
+  color: #a1a6af;
   font-size: 0.75rem;
 }
 
@@ -7336,7 +7336,7 @@ body:has(.auth-section) {
 
 .auth-info-description {
   max-width: 300px;
-  color: rgba(161, 166, 175, 0.57);
+  color: #a1a6af;
   font-size: 0.79rem;
   line-height: 1.65;
 }
@@ -7769,7 +7769,7 @@ body:has(.auth-section) {
   position: relative;
   z-index: 2;
   margin: 18px 0 0;
-  color: rgba(161, 166, 175, 0.7);
+  color: #a1a6af;
   font-size: 0.83rem;
   line-height: 1.5;
   text-align: center;
@@ -7849,7 +7849,7 @@ body:has(.auth-section) {
   border: 1px solid rgba(255, 255, 255, 0.081);
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.035);
-  color: rgba(161, 166, 175, 0.72);
+  color: #a1a6af;
   font-size: 1.55rem;
   line-height: 1;
   cursor: pointer;
@@ -7898,7 +7898,7 @@ body:has(.auth-section) {
 
 .demo-access-header > p {
   margin: 13px 0 0;
-  color: rgba(161, 166, 175, 0.72);
+  color: #a1a6af;
   font-size: 0.9rem;
   line-height: 1.65;
 }
@@ -7954,7 +7954,7 @@ body:has(.auth-section) {
 .demo-access-account-heading p {
   min-height: 44px;
   margin: 7px 0 0;
-  color: rgba(161, 166, 175, 0.65);
+  color: #a1a6af;
   font-size: 0.76rem;
   line-height: 1.5;
 }
@@ -8065,7 +8065,7 @@ body:has(.auth-section) {
   border: 1px solid rgba(255, 255, 255, 0.075);
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.025);
-  color: rgba(161, 166, 175, 0.66);
+  color: #a1a6af;
   font-size: 0.72rem;
   line-height: 1.55;
 }

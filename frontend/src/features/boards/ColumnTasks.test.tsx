@@ -273,8 +273,8 @@ describe('ColumnTasks task creation disclosure', () => {
     })
 
     expect(
-      screen.queryByText('Task creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByText('Task creation form'),
+    ).not.toBeVisible()
     expect(
       screen.getByText(/Select Add task to create the first task/),
     ).toBeInTheDocument()
@@ -317,8 +317,8 @@ describe('ColumnTasks task creation disclosure', () => {
     })
 
     expect(
-      screen.queryByText('Task creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByText('Task creation form'),
+    ).not.toBeVisible()
     expect(restoredAddTaskButton).toHaveFocus()
   })
 
@@ -351,8 +351,8 @@ describe('ColumnTasks task creation disclosure', () => {
     })
 
     expect(
-      screen.queryByText('Task creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByText('Task creation form'),
+    ).not.toBeVisible()
     expect(
       screen.getByText('New mocked task'),
     ).toBeInTheDocument()
@@ -407,8 +407,8 @@ describe('ColumnTasks background refresh', () => {
       screen.getByRole('button', { name: 'Add task' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText('Task creation form'),
-    ).not.toBeInTheDocument()
+      screen.getByText('Task creation form'),
+    ).not.toBeVisible()
     expect(
       screen.queryByText('Loading tasks...'),
     ).not.toBeInTheDocument()

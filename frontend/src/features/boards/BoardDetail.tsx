@@ -15,6 +15,7 @@ import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateColumnForm } from './CreateColumnForm'
+import { CollapsibleForm } from '../../components/CollapsibleForm'
 import { ActivityFeed } from './ActivityFeed'
 import { BoardMembersPanel } from './BoardMembersPanel'
 import type { BoardMember } from '../../types/boardMember'
@@ -76,6 +77,7 @@ export function BoardDetail({
     useState<BoardColumn | null>(null)
   const [isCreateColumnOpen, setIsCreateColumnOpen] =
     useState(false)
+  const [createColumnFormKey, setCreateColumnFormKey] = useState(0)
   const [isMembersOpen, setIsMembersOpen] = useState(false)
   const [members, setMembers] = useState<BoardMember[] | null>(null)
   const addColumnButtonRef =
@@ -165,6 +167,11 @@ export function BoardDetail({
 
   function closeCreateColumnForm() {
     shouldRestoreAddColumnFocusRef.current = true
+    setIsCreateColumnOpen(false)
+    setCreateColumnFormKey((key) => key + 1)
+  }
+
+  function collapseCreateColumnForm() {
     setIsCreateColumnOpen(false)
   }
 
@@ -637,13 +644,16 @@ export function BoardDetail({
       </div>
 
       {isOwner ? (
-        <div hidden={!isMembersOpen}>
+        <CollapsibleForm
+          isOpen={isMembersOpen}
+          onCollapse={() => setIsMembersOpen(false)}
+        >
           <BoardMembersPanel
             boardId={board.id}
             profileRefreshKey={profileRefreshKey}
             onMembersChange={setMembers}
           />
-        </div>
+        </CollapsibleForm>
       ) : null}
 
       {state.status === 'loading' ? (
@@ -663,13 +673,19 @@ export function BoardDetail({
         aria-label="Board columns"
         tabIndex={-1}
       >
-        {state.status === 'success' && isCreateColumnOpen ? (
-          <CreateColumnForm
-            boardId={board.id}
-            nextPosition={getNextColumnPosition()}
-            onColumnCreated={handleColumnCreated}
-            onCancel={closeCreateColumnForm}
-          />
+        {state.status === 'success' ? (
+          <CollapsibleForm
+            isOpen={isCreateColumnOpen}
+            onCollapse={collapseCreateColumnForm}
+          >
+            <CreateColumnForm
+              key={createColumnFormKey}
+              boardId={board.id}
+              nextPosition={getNextColumnPosition()}
+              onColumnCreated={handleColumnCreated}
+              onCancel={closeCreateColumnForm}
+            />
+          </CollapsibleForm>
         ) : null}
 
         {state.status === 'success' && state.columns.length === 0 ? (

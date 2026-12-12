@@ -15,6 +15,7 @@ import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateTaskForm } from './CreateTaskForm'
+import { CollapsibleForm } from '../../components/CollapsibleForm'
 import type { BoardColumn } from '../../types/column'
 import type { Task } from '../../types/task'
 
@@ -58,6 +59,7 @@ export function ColumnTasks({
   const stateRef = useRef<TaskState>(state)
   stateRef.current = state
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false)
+  const [createTaskFormKey, setCreateTaskFormKey] = useState(0)
   const addTaskButtonRef = useRef<HTMLButtonElement>(null)
   const shouldRestoreAddTaskFocusRef = useRef(false)
 
@@ -279,6 +281,11 @@ export function ColumnTasks({
 
   function closeCreateTaskForm() {
     shouldRestoreAddTaskFocusRef.current = true
+    setIsCreateTaskOpen(false)
+    setCreateTaskFormKey((key) => key + 1)
+  }
+
+  function collapseCreateTaskForm() {
     setIsCreateTaskOpen(false)
   }
 
@@ -609,14 +616,18 @@ export function ColumnTasks({
         </button>
       ) : null}
 
-      {isCreateTaskOpen ? (
+      <CollapsibleForm
+        isOpen={isCreateTaskOpen}
+        onCollapse={collapseCreateTaskForm}
+      >
         <CreateTaskForm
+          key={createTaskFormKey}
           columnId={column.id}
           nextPosition={getNextTaskPosition()}
           onTaskCreated={handleTaskCreated}
           onCancel={closeCreateTaskForm}
         />
-      ) : null}
+      </CollapsibleForm>
 
       <OperationFeedbackMessage feedback={taskFeedback} />
 

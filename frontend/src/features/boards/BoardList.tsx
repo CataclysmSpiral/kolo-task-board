@@ -12,6 +12,7 @@ import { IconActionButton } from '../../components/IconActionButton'
 import { OperationFeedbackMessage } from '../../components/OperationFeedbackMessage'
 import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateBoardForm } from './CreateBoardForm'
+import { CollapsibleForm } from '../../components/CollapsibleForm'
 import { BoardDetail } from './BoardDetail'
 import type { ActivityEvent } from '../../types/activity'
 import type { UserAccount } from '../../types/auth'
@@ -60,6 +61,7 @@ export function BoardList({
     useState<Board | null>(null)
   const [isCreateBoardOpen, setIsCreateBoardOpen] =
     useState(false)
+  const [createBoardFormKey, setCreateBoardFormKey] = useState(0)
   const newBoardButtonRef =
     useRef<HTMLButtonElement>(null)
   const shouldRestoreNewBoardFocusRef =
@@ -232,6 +234,11 @@ export function BoardList({
 
   function closeCreateBoardForm() {
     shouldRestoreNewBoardFocusRef.current = true
+    setIsCreateBoardOpen(false)
+    setCreateBoardFormKey((key) => key + 1)
+  }
+
+  function collapseCreateBoardForm() {
     setIsCreateBoardOpen(false)
   }
 
@@ -490,12 +497,16 @@ export function BoardList({
         ) : null}
       </div>
 
-      {isCreateBoardOpen ? (
+      <CollapsibleForm
+        isOpen={isCreateBoardOpen}
+        onCollapse={collapseCreateBoardForm}
+      >
         <CreateBoardForm
+          key={createBoardFormKey}
           onBoardCreated={handleBoardCreated}
           onCancel={closeCreateBoardForm}
         />
-      ) : null}
+      </CollapsibleForm>
 
       <OperationFeedbackMessage feedback={boardFeedback} />
 
