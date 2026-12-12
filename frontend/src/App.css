@@ -9321,3 +9321,68 @@ textarea {
     transition: none;
   }
 }
+
+/* Workspace totals on the Boards page */
+
+.workspace-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 4px 0 26px;
+  padding: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  list-style: none;
+}
+
+.workspace-summary li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 20px 24px;
+}
+
+.workspace-summary li + li {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.workspace-summary-icon {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 6px;
+  stroke: #8d939c;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.workspace-summary-value {
+  color: #f2f3f5;
+  font-size: 1.9rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-summary-label {
+  color: #a1a6af;
+  font-size: 0.86rem;
+  line-height: 1.3;
+}
+
+@media (max-width: 520px) {
+  .workspace-summary li {
+    padding: 16px 12px;
+  }
+
+  .workspace-summary-value {
+    font-size: 1.45rem;
+  }
+
+  .workspace-summary-label {
+    font-size: 0.78rem;
+  }
+}

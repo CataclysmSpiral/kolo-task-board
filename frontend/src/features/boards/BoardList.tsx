@@ -14,6 +14,8 @@ import { useOperationFeedback } from '../../hooks/useOperationFeedback'
 import { CreateBoardForm } from './CreateBoardForm'
 import { CollapsibleForm } from '../../components/CollapsibleForm'
 import { BoardDetail } from './BoardDetail'
+import { WorkspaceSummary } from './WorkspaceSummary'
+import { useWorkspaceSummary } from '../../hooks/useWorkspaceSummary'
 import type { ActivityEvent } from '../../types/activity'
 import type { UserAccount } from '../../types/auth'
 import type { Board } from '../../types/board'
@@ -30,6 +32,18 @@ const BOARD_LIST_REFRESH_EVENTS = new Set([
   'BOARD_DELETED',
   'MEMBER_ADDED',
   'MEMBER_REMOVED',
+])
+
+// Events that change how many boards, columns or tasks the user can access.
+const SUMMARY_REFRESH_EVENTS = new Set([
+  'BOARD_CREATED',
+  'BOARD_DELETED',
+  'MEMBER_ADDED',
+  'MEMBER_REMOVED',
+  'COLUMN_CREATED',
+  'COLUMN_DELETED',
+  'TASK_CREATED',
+  'TASK_DELETED',
 ])
 
 function formatDateTime(value: string): string {
@@ -53,6 +67,8 @@ export function BoardList({
   onSelectedBoardChange,
 }: BoardListProps) {
   const [state, setState] = useState<BoardListState>({ status: 'loading' })
+  const [summaryRefreshKey, setSummaryRefreshKey] = useState(0)
+  const workspaceSummary = useWorkspaceSummary(summaryRefreshKey)
   const [selectedBoard, setSelectedBoard] = useState<Board | null>(null)
   const [editingBoardId, setEditingBoardId] = useState<number | null>(null)
   const [updatingBoardId, setUpdatingBoardId] = useState<number | null>(null)
@@ -311,6 +327,10 @@ export function BoardList({
   useEffect(() => {
     const unsubscribe = subscribeToGlobalActivity({
       onActivityEvent: (event: ActivityEvent) => {
+        if (SUMMARY_REFRESH_EVENTS.has(event.eventType)) {
+          setSummaryRefreshKey((key) => key + 1)
+        }
+
         if (!BOARD_LIST_REFRESH_EVENTS.has(event.eventType)) {
           return
         }
@@ -609,6 +629,10 @@ export function BoardList({
           </button>
         ) : null}
       </div>
+
+      {workspaceSummary && workspaceSummary.boards > 0 ? (
+        <WorkspaceSummary summary={workspaceSummary} />
+      ) : null}
 
       <CollapsibleForm
         isOpen={isCreateBoardOpen}
