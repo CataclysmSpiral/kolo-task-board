@@ -9394,3 +9394,13 @@ textarea {
     margin-top: -16px;
   }
 }
+
+/* Auth pages: make the Sign in / Create one links easier to notice */
+
+.auth-mode-link:not(:disabled) {
+  color: #8f7ee6;
+}
+
+.auth-mode-link:hover:not(:disabled) {
+  color: #a99cf0;
+}
