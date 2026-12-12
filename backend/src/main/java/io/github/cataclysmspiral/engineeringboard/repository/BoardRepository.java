@@ -120,4 +120,27 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             @Param("query") String query,
             Pageable pageable
     );
+
+    /**
+     * Counts boards the user owns or is a member of.
+     *
+     * @param userAccountId authenticated user-account ID
+     * @return number of accessible boards
+     */
+    @Query("""
+            SELECT COUNT(board)
+            FROM Board board
+            WHERE (
+                    board.owner.id = :userAccountId
+                    OR EXISTS (
+                        SELECT boardMember.id
+                        FROM BoardMember boardMember
+                        WHERE boardMember.board = board
+                          AND boardMember.userAccount.id = :userAccountId
+                    )
+                  )
+            """)
+    long countAccessibleBoards(
+            @Param("userAccountId") Long userAccountId
+    );
 }

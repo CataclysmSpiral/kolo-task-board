@@ -102,4 +102,29 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
             @Param("query") String query,
             Pageable pageable
     );
+
+    /**
+     * Counts tasks on boards the user owns or is a member of.
+     *
+     * @param userAccountId authenticated user-account ID
+     * @return number of accessible tasks
+     */
+    @Query("""
+            SELECT COUNT(task)
+            FROM Task task
+            JOIN task.column boardColumn
+            JOIN boardColumn.board board
+            WHERE (
+                    board.owner.id = :userAccountId
+                    OR EXISTS (
+                        SELECT boardMember.id
+                        FROM BoardMember boardMember
+                        WHERE boardMember.board = board
+                          AND boardMember.userAccount.id = :userAccountId
+                    )
+                  )
+            """)
+    long countAccessibleTasks(
+            @Param("userAccountId") Long userAccountId
+    );
 }

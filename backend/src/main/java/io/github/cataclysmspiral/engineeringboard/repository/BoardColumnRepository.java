@@ -97,4 +97,28 @@ public interface BoardColumnRepository extends JpaRepository<BoardColumn, Long> 
             @Param("query") String query,
             Pageable pageable
     );
+
+    /**
+     * Counts columns on boards the user owns or is a member of.
+     *
+     * @param userAccountId authenticated user-account ID
+     * @return number of accessible columns
+     */
+    @Query("""
+            SELECT COUNT(boardColumn)
+            FROM BoardColumn boardColumn
+            JOIN boardColumn.board board
+            WHERE (
+                    board.owner.id = :userAccountId
+                    OR EXISTS (
+                        SELECT boardMember.id
+                        FROM BoardMember boardMember
+                        WHERE boardMember.board = board
+                          AND boardMember.userAccount.id = :userAccountId
+                    )
+                  )
+            """)
+    long countAccessibleColumns(
+            @Param("userAccountId") Long userAccountId
+    );
 }
