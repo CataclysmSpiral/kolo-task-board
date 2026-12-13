@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 type BoardWorkspaceNavigationProps = {
   hasSelectedBoard: boolean
@@ -150,6 +150,14 @@ export function BoardWorkspaceNavigation({
   const [activeDestination, setActiveDestination] =
     useState<NavigationDestination | null>(null)
 
+  // After a click, the smooth scroll takes a moment to arrive. Until it does,
+  // the scroll watcher would report the section the page is still leaving,
+  // which makes the active indicator jump back and forth.
+  const pendingNavigationRef = useRef<{
+    destinationId: NavigationDestination
+    expiresAt: number
+  } | null>(null)
+
   const boardRequiredTitle =
     'Select a board first'
 
@@ -222,6 +230,23 @@ export function BoardWorkspaceNavigation({
           null,
         )
 
+      const pendingNavigation =
+        pendingNavigationRef.current
+
+      if (pendingNavigation !== null) {
+        const hasArrived =
+          currentDestination ===
+          pendingNavigation.destinationId
+        const hasExpired =
+          Date.now() > pendingNavigation.expiresAt
+
+        if (!hasArrived && !hasExpired) {
+          return
+        }
+
+        pendingNavigationRef.current = null
+      }
+
       setActiveDestination(
         (previousDestination) =>
           previousDestination === currentDestination
@@ -277,6 +302,10 @@ export function BoardWorkspaceNavigation({
   function handleNavigation(
     destinationId: NavigationDestination,
   ) {
+    pendingNavigationRef.current = {
+      destinationId,
+      expiresAt: Date.now() + 1500,
+    }
     setActiveDestination(destinationId)
     navigateToSection(destinationId)
   }

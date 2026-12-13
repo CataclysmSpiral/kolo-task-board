@@ -565,3 +565,137 @@ describe('BoardWorkspaceNavigation', () => {
   })
 
 })
+
+describe('BoardWorkspaceNavigation click then scroll', () => {
+  function mountSections(getScrollOffset: () => number) {
+    for (const { id, top } of [
+      { id: 'boards-section', top: 100 },
+      { id: 'column-workflow-section', top: 600 },
+    ]) {
+      const section = document.createElement('section')
+
+      section.id = id
+
+      Object.defineProperties(section, {
+        getBoundingClientRect: {
+          configurable: true,
+          value: () => ({
+            top: top - getScrollOffset(),
+            right: 0,
+            bottom: 0,
+            left: 0,
+            width: 0,
+            height: 0,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+          }),
+        },
+        scrollIntoView: {
+          configurable: true,
+          value: vi.fn(),
+        },
+        focus: {
+          configurable: true,
+          value: vi.fn(),
+        },
+      })
+
+      document.body.append(section)
+    }
+  }
+
+  it('keeps the clicked destination active while the smooth scroll is still arriving', () => {
+    let simulatedScrollOffset = 0
+
+    vi.spyOn(
+      window,
+      'requestAnimationFrame',
+    ).mockImplementation((callback) => {
+      callback(0)
+      return 1
+    })
+
+    mountSections(() => simulatedScrollOffset)
+
+    render(
+      <BoardWorkspaceNavigation
+        hasSelectedBoard
+        onLogout={() => undefined}
+      />,
+    )
+
+    const boardsButton = screen.getByRole('button', {
+      name: 'Boards',
+    })
+    const columnsButton = screen.getByRole('button', {
+      name: 'Columns',
+    })
+
+    expect(boardsButton).toHaveClass('active')
+
+    fireEvent.click(columnsButton)
+
+    // The page has not moved yet, so the scroll watcher still reports Boards.
+    fireEvent.scroll(window)
+
+    expect(columnsButton).toHaveClass('active')
+    expect(boardsButton).not.toHaveClass('active')
+
+    // The smooth scroll arrives at Columns.
+    simulatedScrollOffset = 650
+    fireEvent.scroll(window)
+
+    expect(columnsButton).toHaveClass('active')
+    expect(boardsButton).not.toHaveClass('active')
+
+    // After arriving, manual scrolling is followed again.
+    simulatedScrollOffset = 0
+    fireEvent.scroll(window)
+
+    expect(boardsButton).toHaveClass('active')
+    expect(columnsButton).not.toHaveClass('active')
+  })
+
+  it('follows the page again once the safety timeout has passed', () => {
+    const now = vi
+      .spyOn(Date, 'now')
+      .mockReturnValue(10_000)
+
+    vi.spyOn(
+      window,
+      'requestAnimationFrame',
+    ).mockImplementation((callback) => {
+      callback(0)
+      return 1
+    })
+
+    // The page never moves, so the click target is never reached.
+    mountSections(() => 0)
+
+    render(
+      <BoardWorkspaceNavigation
+        hasSelectedBoard
+        onLogout={() => undefined}
+      />,
+    )
+
+    const boardsButton = screen.getByRole('button', {
+      name: 'Boards',
+    })
+    const columnsButton = screen.getByRole('button', {
+      name: 'Columns',
+    })
+
+    fireEvent.click(columnsButton)
+    fireEvent.scroll(window)
+
+    expect(columnsButton).toHaveClass('active')
+
+    now.mockReturnValue(10_000 + 1_501)
+    fireEvent.scroll(window)
+
+    expect(boardsButton).toHaveClass('active')
+    expect(columnsButton).not.toHaveClass('active')
+  })
+})
