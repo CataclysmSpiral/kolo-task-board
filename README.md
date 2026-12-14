@@ -68,7 +68,7 @@ The demo data contains `Kolo Release Workspace`, shared between both accounts, a
 ```bash
 docker compose down        # stop, keep the database
 docker compose up --build  # start again
-docker compose down -v     # stop and DELETE the database, recreating the demo data on next start
+docker compose down -v     # stop and DELETE all data
 ```
 
 ## Screenshots
@@ -206,10 +206,10 @@ Notes:
 
 ```text
 kolo-task-board/
-├── backend/               Spring Boot API: controllers, services, repositories, Flyway migrations, tests
-├── frontend/              React + TypeScript app (Vite, Vitest) and the Nginx production image
-├── docs/                  API, architecture, database, Docker and WebSocket documentation, screenshots
-├── research/              Real-time synchronization experiment: plan, results, report, evidence
+├── backend/               Spring Boot API, migrations, tests
+├── frontend/              React + TypeScript app, Nginx image
+├── docs/                  Documentation and screenshots
+├── research/              Real-time sync experiment and report
 ├── .github/workflows/     Backend and frontend CI
 ├── DESIGN_DECISIONS.md    Architecture decision log
 └── docker-compose.yml     PostgreSQL, backend and frontend
