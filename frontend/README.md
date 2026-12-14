@@ -61,7 +61,7 @@ The exact installed versions remain locked through `package-lock.json`.
 
 Install:
 
-- Node.js compatible with the repository lock file and Vite 8;
+- Node.js 22 or newer (the Docker image uses Node 22 and GitHub Actions uses Node 24), compatible with the repository lock file and Vite 8;
 - npm;
 - the Kolo Spring Boot backend;
 - PostgreSQL through the repository Docker Compose environment or another compatible local setup.
@@ -230,6 +230,7 @@ columns.ts
 tasks.ts
 userAccount.ts
 workspaceSearch.ts
+workspaceSummary.ts
 authenticatedFetch.ts
 realtimeActivity.ts
 operationSuccess.ts
@@ -246,6 +247,7 @@ Responsibilities include:
 - columns and tasks;
 - account profile updates;
 - workspace search;
+- workspace totals;
 - Activity retrieval;
 - STOMP/SockJS communication;
 - semantic success-message generation.
@@ -261,6 +263,9 @@ WorkspaceSearchDialog
 DemoAccessDialog
 BoardWorkspaceNavigation
 IconActionButton
+ConfirmationDialog
+CollapsibleForm
+Presence
 OperationFeedbackMessage
 OperationSuccessToast
 ```
@@ -286,6 +291,7 @@ ColumnTasks
 CreateBoardForm
 CreateColumnForm
 CreateTaskForm
+WorkspaceSummary
 ActivityFeed
 activityPresentation
 ```
@@ -296,6 +302,8 @@ Shared React behavior currently includes:
 
 ```text
 useOperationFeedback
+useAutoCollapse
+useWorkspaceSummary
 ```
 
 ## `types/`
@@ -310,6 +318,7 @@ boardMember
 column
 search
 task
+workspaceSummary
 ```
 
 ---
@@ -351,7 +360,7 @@ The final product experience includes:
 - browser title and favicon;
 - responsive authentication layout;
 - focused authenticated workspace;
-- consistent dark violet visual language;
+- consistent neutral graphite visual language with a violet accent;
 - semantic success and error presentation;
 - styled scroll containers;
 - reduced-motion behavior;
@@ -1218,7 +1227,7 @@ At narrow mobile widths, demo credential values and copy controls stack vertical
 The demo dialog uses:
 
 - internal scrolling;
-- a restrained dark violet scrollbar;
+- a restrained dark scrollbar;
 - a sticky close control;
 - no horizontal overflow.
 
@@ -1429,8 +1438,8 @@ npm run build
 Automated verification:
 
 ```text
-Test files:       23 passed
-Tests:            261 passed
+Test files:       25 passed
+Tests:            291 passed
 Lint warnings:    0
 Lint errors:      0
 Production build: successful

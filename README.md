@@ -1,399 +1,292 @@
-# Kolo
+<p align="center">
+  <img src="frontend/public/favicon.svg" width="72" height="72" alt="Kolo logo">
+</p>
 
-Kolo is a full-stack real-time collaborative task board built with React, TypeScript, Spring Boot, PostgreSQL, WebSocket/STOMP, and Docker. It combines authenticated board collaboration, participant-targeted real-time synchronization, ordered task workflows, workspace search, actor-attributed activity history, and a deterministic reviewer demo.
+<h1 align="center">Kolo</h1>
 
-## Project Goal
+<p align="center">
+  A real-time collaborative task board with shared workspaces, role-based access and live synchronization.
+</p>
 
-Kolo demonstrates professional full-stack software engineering through a browser-based collaboration system with a clear ownership model, secure shared access, persistent data, real-time communication, automated verification, and reproducible containerized startup.
+<p align="center">
+  <a href="https://github.com/CataclysmSpiral/kolo-task-board/actions/workflows/backend-ci.yml"><img src="https://github.com/CataclysmSpiral/kolo-task-board/actions/workflows/backend-ci.yml/badge.svg" alt="Backend CI"></a>
+  <a href="https://github.com/CataclysmSpiral/kolo-task-board/actions/workflows/frontend-ci.yml"><img src="https://github.com/CataclysmSpiral/kolo-task-board/actions/workflows/frontend-ci.yml/badge.svg" alt="Frontend CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Java-21-orange" alt="Java 21">
+  <img src="https://img.shields.io/badge/React-19-61dafb" alt="React 19">
+  <img src="https://img.shields.io/badge/PostgreSQL-17-336791" alt="PostgreSQL 17">
+</p>
 
-Registered accounts can create private boards, share selected boards with other registered accounts, organize columns and tasks, search accessible workspace content, update profile display names, and collaborate across browser sessions in real time. Board owners retain administrative control over board settings and membership, approved members can collaborate on shared workflow content, and unrelated accounts remain isolated from protected data and real-time events.
+<p align="center">
+  <img src="docs/screenshots/board-detail.png" alt="A Kolo board with four workflow columns" width="900">
+</p>
 
-## Current Features
+Kolo lets registered users create boards, organize work in ordered columns and tasks, share a board with teammates, and watch every change appear in all open sessions without refreshing. Board owners control settings and membership, members collaborate on the content, and everyone else is locked out, both in the REST API and on the WebSocket.
 
-### Product Experience
+It is a full-stack project built with **React, TypeScript, Spring Boot, PostgreSQL, WebSocket/STOMP and Docker**, with automated tests, CI, and a one-command demo environment.
 
-- Kolo product identity across authentication and authenticated workspace views
-- Responsive Login and Registration interface
-- Public account registration and login through the Spring Boot authentication API
-- BCrypt password hashing and JWT bearer-token authentication
-- Valid-session restoration from `localStorage`
-- Automatic cleanup of malformed, expired, and backend-rejected sessions
-- Scheduled logout when an active JWT reaches expiration
-- Cross-tab login and logout synchronization
-- Focused account profile dialog
-- Authenticated display-name updates through `PATCH /api/users/me`
-- Current display names in historical Activity presentation after profile changes
-- Inline validation and request errors near the initiating controls
-- Application-level success notifications with create, update, move, and delete variants
-- Five-second success-notification dismissal and replacement by newer notifications
-- Account-level workspace statistics showing totals for accessible boards, columns, and tasks
-- Responsive desktop, tablet, and mobile layouts
-- Accessible focus handling, keyboard interaction, reduced-motion support, and styled scroll containers
+## Quick start
 
-### Workspace Search
-
-- Authenticated workspace search through `GET /api/search`
-- Case-insensitive matching across accessible workspace content
-- Searchable board names and descriptions
-- Searchable column names
-- Searchable task titles and descriptions
-- Collaborator context included in board search results
-- Grouped Boards, Columns, and Tasks result sections
-- All, Boards, Columns, and Tasks filters
-- Debounced search requests
-- Keyboard navigation with arrow keys and Enter
-- Escape dismissal and focus restoration
-- `Command + K` or `Control + K` search access
-- Search-result navigation to the exact matching board, column, or task
-- Temporary silver destination highlighting with keyboard focus, asynchronous loading support, and reduced-motion accessibility
-- Search results restricted to boards owned by or shared with the authenticated account
-
-### Boards and Membership
-
-- Creation and listing of authenticated user-owned boards
-- Owned and shared board presentation
-- Board lookup for authorized owners and members
-- Owner-only board editing and deletion
-- Owner-managed membership through registered-account email addresses
-- Owner-only member listing, addition, and removal
-- Owner-or-member collaboration on shared board content
-- Automatic board-list synchronization after membership changes
-- Automatic removal of revoked boards from the affected account's board list
-- Automatic clearing of selected-board state when access is revoked
-- Immediate backend access revocation after membership removal
-- Unrelated-account isolation with identical not-found behavior for missing and inaccessible resources
-- Persisted `MEMBER_ADDED` and `MEMBER_REMOVED` Activity events
-- Membership success notifications and actor-first Activity presentation
-
-### Columns and Tasks
-
-- Column creation, listing, editing, positioning, and deletion
-- Detailed column Activity messages for name changes, position changes, or both
-- Explicit deletion of tasks contained in a deleted column
-- Task creation, listing, editing, movement, ordering, and deletion
-- Cross-column drag-and-drop movement
-- Move-to-column dropdown fallback
-- Viewport auto-scroll during drag operations
-- Same-column task ordering through Move up and Move down controls
-- Contiguous zero-based task positions after creation, movement, reordering, and deletion
-- Position clamping for task movement requests
-- A shared backend movement contract for drag-and-drop, dropdown movement, and same-column ordering
-- Consistent task-movement success feedback
-- Owner-or-member authorization for all collaborative column and task operations
-
-### Activity and Real-Time Collaboration
-
-- Persisted actor-attributed Activity history
-- Global Activity restricted to boards accessible to the authenticated account
-- Board-specific Activity for authorized owners and members
-- Activity filtering for task, column, and membership events
-- Actor-first human-readable Activity presentation
-- Current actor display-name resolution for historical Activity
-- Persisted board, column, task, and membership event types
-- Authenticated WebSocket/STOMP connections
-- JWT validation for STOMP `CONNECT` frames
-- Participant-targeted private user destinations
-- Account-specific `/user/queue/activity` subscription
-- Board-specific `/user/queue/boards/{boardId}/activity` subscription
-- Same-account cross-tab synchronization
-- Shared-member real-time synchronization
-- Unrelated-account WebSocket isolation
-- Real-time board-list, board-state, task-order, and Activity updates
-- Connection states for Live, Connecting, Offline, and Connection issue
-- Reconnect handling and duplicate-subscription prevention
-- Optional HTTP polling and manual-refresh modes preserved for synchronization research comparison
-
-### Persistence, Docker, and Verification
-
-- PostgreSQL 17 persistence
-- Flyway-managed schema migrations
-- Hibernate schema validation
-- Environment-based database configuration
-- Three-service Docker Compose architecture
-- PostgreSQL database container
-- Java 21 Spring Boot backend container
-- React production bundle served through Nginx
-- Same-origin Nginx proxying for `/api` and `/ws`
-- Health-gated service startup
-- Persistent named PostgreSQL volume
-- Non-root backend runtime
-- Maven BuildKit dependency caching and download retries
-- Docker-only `demo` Spring profile
-- Deterministic transactional demo seeding
-- Idempotent demo restart behavior
-- BCrypt-hashed demo-account credentials
-- Prepared shared and private demo workspaces
-- Automated backend, frontend, security, repository, service, controller, and component tests
-- Separate backend and frontend GitHub Actions workflow configurations
-
-## Quick Start With Docker
-
-Requirements:
-
-- Docker Desktop or another Docker Compose-compatible environment
-- Git
-
-From the repository root:
+Requirements: Docker Desktop (or Docker Engine with Compose v2) and Git.
 
 ```bash
+git clone https://github.com/CataclysmSpiral/kolo-task-board.git
+cd kolo-task-board
 docker compose up --build
 ```
 
-After all three services become healthy, open:
+When all three services are healthy, open **http://localhost:5173**.
 
-```text
-http://localhost:5173
-```
+| Service | Address | Notes |
+| --- | --- | --- |
+| Frontend (Nginx) | http://localhost:5173 | Serves the production bundle and proxies `/api` and `/ws` |
+| Backend (Spring Boot) | http://localhost:8080 | Health check at `/api/health` |
+| PostgreSQL 17 | localhost:5433 | Database `taskboard_db`, user `taskboard_user` |
 
-The Docker environment starts:
+### Demo accounts
 
-```text
-Frontend:    http://localhost:5173
-Backend:     http://localhost:8080
-PostgreSQL:  localhost:5433
-```
+On the sign-in screen, select **View demo access**, or use these accounts directly:
 
-The frontend uses Nginx to serve the production bundle and proxy same-origin `/api` and `/ws` traffic to the backend.
+| Role | Email | Password |
+| --- | --- | --- |
+| Demo Owner | `owner@kolo.local` | `KoloDemo123!` |
+| Demo Collaborator | `collaborator@kolo.local` | `KoloDemo123!` |
 
-## Prepared Demo Access
+The demo data contains `Kolo Release Workspace`, shared between both accounts, and `Owner Planning Notes`, visible only to the owner. Both have ordered columns, tasks and Activity history. The demo accounts use the normal registration and login path. There is no authentication bypass.
 
-On the signed-out Kolo screen, select:
+### Two-minute tour
 
-```text
-Want to explore first? View demo access
-```
+1. Sign in as **Demo Owner** in one browser window.
+2. Sign in as **Demo Collaborator** in a private window.
+3. Open `Kolo Release Workspace` in both windows.
+4. Move or reorder a task in one window. The task order and the Activity feed update in the other window without a refresh.
+5. As the collaborator, notice that `Owner Planning Notes` and the owner-only controls (Add member, edit, delete) are not available.
+6. Press `Cmd + K` or `Ctrl + K` to search boards, columns and tasks. Selecting a result takes you to the exact item and highlights it.
 
-The dialog presents these Docker-only accounts:
-
-```text
-Demo Owner
-Email:     owner@kolo.local
-Password:  KoloDemo123!
-
-Demo Collaborator
-Email:     collaborator@kolo.local
-Password:  KoloDemo123!
-```
-
-The prepared data includes:
-
-- `Kolo Release Workspace`, shared between Demo Owner and Demo Collaborator
-- `Owner Planning Notes`, visible only to Demo Owner
-- ordered Backlog, In Progress, Review, and Done columns
-- prepared tasks and actor-attributed Activity history
-- a persisted shared-board membership
-
-The credentials use the normal registration and login security path. The demo does not bypass JWT authentication or authorization.
-
-For a real-time walkthrough:
-
-1. Sign in as Demo Owner in one browser window.
-2. Sign in as Demo Collaborator in a private window.
-3. Open `Kolo Release Workspace` in both sessions.
-4. Move or reorder a task in one session.
-5. Observe the task order and Activity update in the other session without refreshing.
-6. Confirm that Demo Collaborator cannot access `Owner Planning Notes` or owner-only membership controls.
-
-The demo seeder runs only under the Docker `demo` profile. It initializes the complete prepared dataset transactionally when the demo accounts are absent and does not duplicate the dataset during normal restarts.
-
-## Docker Lifecycle
-
-Stop the stack while preserving PostgreSQL data:
+### Stopping and resetting
 
 ```bash
-docker compose down
+docker compose down        # stop, keep the database
+docker compose up --build  # start again
+docker compose down -v     # stop and DELETE the database, recreating the demo data on next start
 ```
 
-Start the existing environment again:
+## Screenshots
+
+| Sign in | Create account |
+| --- | --- |
+| ![Sign in](docs/screenshots/signin.png) | ![Create account](docs/screenshots/register.png) |
+
+| Demo access | Workspace search |
+| --- | --- |
+| ![Demo access dialog](docs/screenshots/demo-access.png) | ![Workspace search](docs/screenshots/search.png) |
+
+| Boards and workspace totals | Board activity |
+| --- | --- |
+| ![Boards page](docs/screenshots/boards.png) | ![Board activity feed](docs/screenshots/activity.png) |
+
+**Owner and collaborator at the same time.** The collaborator (right) sees the same board marked as shared, without the owner-only controls:
+
+![Owner and collaborator views](docs/screenshots/collaboration.png)
+
+## Highlights
+
+- **Authentication:** registration and login with BCrypt-hashed passwords and JWT bearer tokens. Sessions are restored on reload, expire after six hours, and are cleaned up on expiry or rejection.
+- **Ownership and sharing:** the owner edits or deletes a board and manages its members. Members collaborate on columns and tasks. Unrelated accounts get the same "not found" response for missing and for inaccessible resources.
+- **Columns and tasks:** drag and drop between columns, a Move to dropdown, and Move up and Move down controls. The backend keeps positions contiguous after every change.
+- **Real-time collaboration:** authenticated STOMP over WebSocket with private per-user queues, so only authorized participants receive events. Reconnects do not create duplicate subscriptions.
+- **Activity history:** persisted, actor-attributed events with filters and current display names.
+- **Workspace search:** debounced search across boards, columns and tasks, keyboard navigable, with exact-destination highlighting.
+- **Workspace totals:** accessible boards, columns and tasks at a glance, refreshed live.
+- **Interface:** responsive across desktop, tablet and mobile, with keyboard support, focus management and reduced-motion support.
+- **Quality:** 168 backend tests, 291 frontend tests, lint, and two GitHub Actions workflows.
+
+The complete list is in [docs/features.md](docs/features.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["React + TypeScript app<br/>(browser)"]
+    Nginx["Nginx<br/>serves the bundle, proxies /api and /ws"]
+
+    subgraph Backend["Spring Boot backend"]
+        Security["Spring Security<br/>JWT filter + STOMP authentication"]
+        Controllers["REST controllers"]
+        Services["Services<br/>ownership and membership rules"]
+        Broker["STOMP broker<br/>private user queues"]
+    end
+
+    DB[("PostgreSQL 17<br/>Flyway migrations")]
+
+    Browser -->|"REST + JWT"| Nginx
+    Browser <-->|"WebSocket / STOMP"| Nginx
+    Nginx --> Security
+    Security --> Controllers --> Services --> DB
+    Services -->|"activity events"| Broker
+    Broker -->|"/user/queue/..."| Nginx
+```
+
+**How a change reaches other users.** REST stays the source of truth. WebSocket events only tell clients that something changed, and clients then reload the protected REST resources:
+
+```mermaid
+sequenceDiagram
+    participant A as Owner's browser
+    participant API as Spring Boot API
+    participant DB as PostgreSQL
+    participant B as Collaborator's browser
+
+    A->>API: PATCH /api/tasks/{id}/move (JWT)
+    API->>DB: Save task positions and Activity event
+    API-->>B: STOMP event on /user/queue/boards/{boardId}/activity
+    API-->>A: STOMP event (other tabs of the same account)
+    B->>API: GET columns and tasks (JWT)
+    API-->>B: Authoritative board state
+```
+
+**Access rule.** An account can see a board if it owns it or is a member of it. The board list, workspace search and workspace totals all use this one rule, and events are delivered only to accounts that pass it.
+
+Design decisions and their reasoning are recorded in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
+
+## Technology
+
+| Area | Technologies |
+| --- | --- |
+| Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA, JJWT, WebSocket/STOMP, Maven |
+| Database | PostgreSQL 17, Flyway migrations, Hibernate schema validation |
+| Frontend | React 19, TypeScript, Vite, SockJS, STOMP.js |
+| Testing | JUnit and Spring Boot Test, Vitest, React Testing Library, user-event, jsdom |
+| Tooling | Docker, Docker Compose, Nginx, GitHub Actions, Oxlint |
+
+## Development
+
+### Run the tests
+
+Backend. This uses an isolated `taskboard_test` database inside the Compose PostgreSQL, so tests never touch your demo data:
 
 ```bash
-docker compose up --build
+docker compose up -d postgres
+./backend/run-tests-local.sh
 ```
 
-Delete the PostgreSQL volume and recreate the deterministic demo from an empty database:
+Frontend (Node.js 22 or newer):
 
 ```bash
-docker compose down -v
-docker compose up --build
+cd frontend
+npm ci
+npm test
+npm run lint
+npm run build
 ```
 
-`docker compose down -v` is destructive. It deletes all PostgreSQL data stored in the Compose volume.
+GitHub Actions runs the same checks on every push and pull request to `main`.
 
-## Main Technologies
+### Run without Docker
 
-### Backend
+```bash
+docker compose up -d postgres
+cd backend
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db ./mvnw spring-boot:run
+```
 
-- Java 21
-- Spring Boot
-- Spring Security
-- Spring Data JPA
-- Maven
-- JJWT
-- WebSocket/STOMP
-- BCrypt
-- PostgreSQL 17
-- Flyway
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-### Frontend
+The frontend calls `http://localhost:8080` unless `VITE_API_BASE_URL` is set. See [frontend/README.md](frontend/README.md) for details.
 
-- React
-- TypeScript
-- Vite
-- SockJS
-- STOMP.js
-- Vitest
-- React Testing Library
-- user-event
-- jest-dom
-- jsdom
-- Oxlint
+### Project structure
 
-### Infrastructure and Workflow
+```text
+kolo-task-board/
+├── backend/               Spring Boot API: controllers, services, repositories, Flyway migrations, tests
+├── frontend/              React + TypeScript app (Vite, Vitest) and the Nginx production image
+├── docs/                  API, architecture, database, Docker and WebSocket documentation, screenshots
+├── research/              Real-time synchronization experiment: plan, results, report, evidence
+├── .github/workflows/     Backend and frontend CI
+├── DESIGN_DECISIONS.md    Architecture decision log
+└── docker-compose.yml     PostgreSQL, backend and frontend
+```
 
-- Docker
-- Docker Compose
-- Nginx
-- Git
-- GitHub Actions
+## API overview
 
-## Software Engineering Concepts Demonstrated
+| Area | Routes |
+| --- | --- |
+| Health | `GET /api/health` |
+| Authentication | `POST /api/auth/register`, `POST /api/auth/login` |
+| Account | `PATCH /api/users/me` |
+| Search | `GET /api/search?q=` |
+| Workspace totals | `GET /api/workspace/summary` |
+| Boards and members | `/api/boards`, including members, columns and board Activity |
+| Columns | `/api/columns` for column-level task creation and listing |
+| Tasks | `/api/tasks`, including `PATCH /api/tasks/{id}/move` |
+| Activity | `GET /api/activity` |
 
-This project is designed to demonstrate knowledge in:
-
-1. Object-oriented programming
-2. Parallel and concurrent computing concepts
-3. Computer networks
-4. Databases
-5. Algorithms and data structures
-6. Software development processes and tools
-7. Research methodology
-
-## Current Backend API Areas
-
-The backend exposes APIs for:
-
-- public health checking
-- public account registration and login
-- authenticated display-name updates
-- authenticated workspace search
-- listing boards owned by or shared with the authenticated account
-- creating boards owned by the authenticated account
-- board lookup for authorized owners and members
-- owner-only board editing and deletion
-- owner-only membership listing, addition, and removal
-- owner-or-member column creation, listing, editing, positioning, and deletion
-- owner-or-member task creation, listing, editing, movement, ordering, and deletion
-- authenticated global Activity history
-- owner-or-member board-specific Activity history
-
-The current API is organized into these route areas:
-
-- `/api/health` for public service health
-- `/api/auth` for public registration and login
-- `/api/users/me` for authenticated profile updates
-- `/api/search` for authenticated workspace search
-- `/api/boards` for boards, membership, columns, and board-specific Activity
-- `/api/columns` for column-level task creation and retrieval
-- `/api/tasks` for task editing, movement, ordering, and deletion
-- `/api/activity` for authenticated global Activity history
-
-The complete method-by-method contract, request bodies, response examples, validation rules, and authorization requirements are documented in `docs/api.md`.
-
-The task-movement endpoint supports cross-column movement and same-column ordering while preserving contiguous task positions.
-
-Missing resources and resources inaccessible to the authenticated account use the same not-found behavior. This prevents unrelated accounts from discovering whether another account's numeric resource ID exists.
+Every route except health, registration and login requires a JWT. The full contract, with request bodies, responses and validation rules, is in [docs/api.md](docs/api.md).
 
 ## Documentation
 
-The project includes detailed engineering documentation:
+- [API reference](docs/api.md)
+- [Architecture](docs/architecture.md)
+- [Database schema](docs/database-schema.md)
+- [Docker setup](docs/docker.md)
+- [WebSocket design](docs/websocket-design.md)
+- [Feature list](docs/features.md)
+- [Design decisions](DESIGN_DECISIONS.md)
+- [Frontend guide](frontend/README.md)
+- Research: [plan](research/RESEARCH_PLAN.md), [experiment plan](research/EXPERIMENT_PLAN.md), [results](research/EXPERIMENT_RESULTS.md), [report](research/RESEARCH_REPORT.md), [screenshot evidence](research/evidence/README.md)
 
-- API documentation: `docs/api.md`
-- Architecture documentation: `docs/architecture.md`
-- Database schema documentation: `docs/database-schema.md`
-- Docker setup documentation: `docs/docker.md`
-- WebSocket design documentation: `docs/websocket-design.md`
-- Design decisions: `DESIGN_DECISIONS.md`
-- Research plan: `research/RESEARCH_PLAN.md`
-- Experiment plan: `research/EXPERIMENT_PLAN.md`
-- Experiment results: `research/EXPERIMENT_RESULTS.md`
-- Final research report: `research/RESEARCH_REPORT.md`
-- Research screenshot evidence: `research/evidence/README.md`
+## Verification
 
-## Project Status
-
-Kolo is complete for its current portfolio scope.
-
-The Spring Boot backend provides JWT-protected REST APIs, registered user accounts, mutable display names, authenticated workspace search, authoritative board ownership, owner-managed membership, owner-or-member collaboration access, normalized task ordering, actor-attributed Activity history, and participant-targeted WebSocket notifications.
-
-The React TypeScript frontend provides the final Kolo authentication experience, persisted session handling, account profile management, workspace search, owned and shared boards, membership controls, board and column management, complete task workflows, Activity filtering and presentation, operation feedback, and responsive real-time collaboration.
-
-The Docker environment provides one-command startup for PostgreSQL, the backend, and the production Nginx frontend. The Docker-only demonstration profile creates two authenticated accounts, a shared release workspace, a private owner board, ordered workflow content, and seeded Activity history. Normal restarts preserve the dataset without duplication.
-
-### Verification
-
-Current automated verification:
+Last verified on 14 December 2026:
 
 ```text
-Backend tests:       168 passed
-Backend failures:    0
-Backend errors:      0
-Backend skipped:     0
-
-Frontend test files: 25 passed
-Frontend tests:      291 passed
-Frontend lint:       0 warnings and 0 errors
-Production build:    successful
+Backend tests:        168 passed, 0 failures, 0 errors
+Frontend test files:  25 passed
+Frontend tests:       291 passed
+Frontend lint:        0 warnings, 0 errors
+Production build:     successful
 ```
 
-Current authenticated collaboration flow:
-
-```text
-React browser client
-    |
-    | JWT bearer token
-    v
-Nginx same-origin proxy
-    |
-    v
-Spring Security and JWT authentication
-    |
-    v
-Owner-only or owner-or-member authorization
-    |
-    v
-Flyway-managed PostgreSQL state
-
-Authenticated STOMP client
-    |
-    | JWT bearer token in STOMP CONNECT
-    v
-WebSocketAuthenticationInterceptor
-    |
-    v
-Participant-targeted private user destinations
-    |
-    v
-Authorized sessions receive real-time notifications
-    |
-    v
-Protected REST requests refresh authoritative state
-```
-
-Manual and automated acceptance testing has verified:
+<details>
+<summary>What has been verified manually and automatically</summary>
 
 - real JWT login for Demo Owner and Demo Collaborator
-- owned, shared, and private-board authorization boundaries
+- owned, shared and private board authorization boundaries
 - owner-only board and membership administration
 - owner-or-member column and task collaboration
 - persisted membership addition and removal Activity
-- automatic revoked-board cleanup
+- automatic cleanup of revoked boards
 - contiguous same-column task ordering
 - current display names in historical Activity
-- authenticated workspace-search isolation
+- workspace search isolation between accounts
 - same-account and shared-member real-time synchronization
-- unrelated-account REST and WebSocket isolation
-- healthy PostgreSQL, backend, and frontend containers
+- REST and WebSocket isolation for unrelated accounts
+- healthy PostgreSQL, backend and frontend containers
 - deterministic demo restart behavior
-- desktop, tablet, and mobile presentation
+- desktop, tablet and mobile presentation
 
-The synchronization research remains complete for its original scope. The research documents and screenshots preserve the historical comparison of manual refresh, HTTP polling, WebSocket live updates, and WebSocket reconnect behavior. Authentication, membership, participant-targeted delivery, workspace search, profile updates, normalized ordering, and the Docker demo were implemented and verified after the original experiment.
+</details>
+
+## Security notes
+
+Kolo is verified in a local Docker Compose environment. Treat that setup as a demonstration, not a production deployment.
+
+- The demo accounts and demo data exist only because `docker-compose.yml` starts the backend with the `demo` profile.
+- `APP_JWT_SECRET` in `docker-compose.yml`, the fallback secret in `JwtService` and the database credentials are development values that are public in this repository. For any real deployment, set your own long random secret (for example `openssl rand -base64 48`), use your own database credentials, and remove the demo profile.
+- Passwords are stored as BCrypt hashes, and all protected routes and WebSocket connections require a valid JWT.
+- `docker compose down -v` deletes all database data.
+
+## Engineering concepts demonstrated
+
+Object-oriented design, concurrent and real-time communication, computer networks, relational databases, algorithms and data structures (normalized task ordering), software development processes and tooling, and research methodology.
+
+## Research
+
+The project began as a comparison of manual refresh, HTTP polling and WebSocket updates. The Activity feed still offers all three modes. The research documents preserve the original measurements. Authentication, membership, private queues, search, profile updates and the Docker demo were added and verified after the experiment.
+
+## License
+
+Released under the [MIT License](LICENSE).

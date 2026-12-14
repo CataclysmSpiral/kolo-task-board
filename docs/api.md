@@ -642,6 +642,42 @@ Possible responses:
 
 # Board API
 
+
+## GET /api/workspace/summary
+
+Returns the total number of boards, columns, and tasks accessible to the authenticated account.
+
+Authentication is required.
+
+Request:
+
+```http
+GET /api/workspace/summary
+Authorization: Bearer <token>
+```
+
+This endpoint takes no parameters.
+
+Summary behavior:
+
+- the totals include boards owned by the authenticated account and boards shared with it
+- the access rule is the same one used by the board list and workspace search
+- content from boards the account cannot access is never counted
+- columns are counted across every accessible board, and tasks across every accessible column
+- an account without boards receives zero for every total
+
+Successful response:
+
+```json
+{
+  "boards": 5,
+  "columns": 13,
+  "tasks": 50
+}
+```
+
+The frontend shows these totals above the board list and reloads them when real-time activity changes the workspace.
+
 ## GET /api/boards
 
 Returns boards owned by or shared with the authenticated account, ordered according to the backend board-list query.
