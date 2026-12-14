@@ -1433,6 +1433,28 @@ npm run build
 
 ---
 
+# Workspace Totals, Auto-Collapsing Forms and Dialog Motion
+
+## Workspace totals
+
+`WorkspaceSummary` shows the number of accessible boards, columns, and tasks above the board list. It is hidden until the account has at least one board.
+
+`useWorkspaceSummary` loads the totals from `GET /api/workspace/summary` through `api/workspaceSummary.ts`. The totals use the same owner-or-member access rule as the board list and workspace search, and they reload when real-time activity changes the workspace.
+
+## Auto-collapsing forms
+
+`CollapsibleForm` wraps the board, column, and task creation forms. The form stays mounted while collapsed, so text that was already typed is preserved when it is opened again.
+
+`useAutoCollapse` collapses an open form after about 30 seconds without activity inside it, or when the form has been scrolled far out of view.
+
+## Dialog motion
+
+`Presence` keeps a dialog mounted for about 150 ms after it closes, so the exit animation can finish before the dialog is removed. The same wrapper element is rendered while open and while closing, which prevents a remount flash. The closing dialog is `inert`, so it cannot receive focus or clicks while it fades out.
+
+All of these animations are disabled when the user prefers reduced motion.
+
+---
+
 # Verified Frontend Baseline
 
 Automated verification:
