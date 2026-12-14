@@ -9543,3 +9543,14 @@ textarea {
 .presence {
   display: contents;
 }
+
+/* Board cards: the access badge sits under the title on every card,
+   so all card headers have the same height and rows line up */
+
+@media (min-width: 621px) {
+  .board-card-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
