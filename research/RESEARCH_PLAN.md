@@ -297,13 +297,13 @@ The product has evolved into Kolo and now includes:
 Current automated verification includes:
 
 ```text
-Backend tests:       165 passed
+Backend tests:       168 passed
 Backend failures:    0
 Backend errors:      0
 Backend skipped:     0
 
-Frontend test files: 23 passed
-Frontend tests:      261 passed
+Frontend test files: 25 passed
+Frontend tests:      291 passed
 Frontend lint:       0 warnings and 0 errors
 Production build:    successful
 ```

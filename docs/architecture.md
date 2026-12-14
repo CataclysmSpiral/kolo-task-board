@@ -1376,7 +1376,7 @@ Repository-based seeding is used because startup does not represent an authentic
 The backend suite contains:
 
 ```text
-165 tests
+168 tests
 0 failures
 0 errors
 0 skipped
@@ -1407,8 +1407,8 @@ Coverage includes:
 The frontend suite contains:
 
 ```text
-23 test files
-261 tests
+25 test files
+291 tests
 0 lint warnings
 0 lint errors
 successful production build
@@ -1474,9 +1474,9 @@ The historical experiment must not be rewritten as though those later capabiliti
 The verified Kolo baseline is:
 
 ```text
-Backend tests:       165 passed
-Frontend test files: 23 passed
-Frontend tests:      261 passed
+Backend tests: 168 passed
+Frontend test files: 25 passed
+Frontend tests: 291 passed
 Frontend lint:       0 warnings and 0 errors
 Production build:    successful
 ```

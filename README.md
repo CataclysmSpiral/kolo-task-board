@@ -26,6 +26,7 @@ Registered accounts can create private boards, share selected boards with other 
 - Inline validation and request errors near the initiating controls
 - Application-level success notifications with create, update, move, and delete variants
 - Five-second success-notification dismissal and replacement by newer notifications
+- Account-level workspace statistics showing totals for accessible boards, columns, and tasks
 - Responsive desktop, tablet, and mobile layouts
 - Accessible focus handling, keyboard interaction, reduced-motion support, and styled scroll containers
 
@@ -43,7 +44,8 @@ Registered accounts can create private boards, share selected boards with other 
 - Keyboard navigation with arrow keys and Enter
 - Escape dismissal and focus restoration
 - `Command + K` or `Control + K` search access
-- Search-result navigation to the relevant board or workflow section
+- Search-result navigation to the exact matching board, column, or task
+- Temporary silver destination highlighting with keyboard focus, asynchronous loading support, and reduced-motion accessibility
 - Search results restricted to boards owned by or shared with the authenticated account
 
 ### Boards and Membership
@@ -332,13 +334,13 @@ The Docker environment provides one-command startup for PostgreSQL, the backend,
 Current automated verification:
 
 ```text
-Backend tests:       165 passed
+Backend tests:       168 passed
 Backend failures:    0
 Backend errors:      0
 Backend skipped:     0
 
-Frontend test files: 23 passed
-Frontend tests:      261 passed
+Frontend test files: 25 passed
+Frontend tests:      291 passed
 Frontend lint:       0 warnings and 0 errors
 Production build:    successful
 ```

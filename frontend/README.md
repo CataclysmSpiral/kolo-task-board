@@ -10,6 +10,7 @@ The frontend provides:
 - JWT-backed session handling;
 - account profile and display-name editing;
 - authenticated workspace search;
+- account-level workspace totals for accessible boards, columns, and tasks;
 - owned and shared board navigation;
 - owner-only membership controls;
 - column and task workflows;
@@ -560,11 +561,25 @@ The dialog supports:
 
 ## Search Navigation
 
-Board results navigate to the matched board.
+Search results navigate to the exact accessible destination:
 
-Column and task results include board and column context so the application can open the relevant workflow area.
+- Board results open the matching board.
+- Column results scroll to and focus the matching column.
+- Task results scroll to and focus the matching task card.
 
-Unrelated-account resources never enter the result set.
+Navigation waits for asynchronously loaded columns and tasks.
+
+The matching destination receives a temporary neutral-silver highlight
+for two seconds, followed by a 300 ms fade. Selecting another search
+result removes the previous highlight.
+
+If the exact destination does not appear within ten seconds, navigation
+falls back to the board workflow without highlighting an unrelated item.
+
+Keyboard focus is preserved. Scrolling and highlight transitions respect
+reduced-motion preferences.
+
+Unrelated-account resources never enter the search result set.
 
 ---
 
@@ -1332,8 +1347,8 @@ http://localhost:5173
 The current verified frontend suite contains:
 
 ```text
-23 test files
-261 tests
+25 test files
+291 tests
 0 lint warnings
 0 lint errors
 successful production build

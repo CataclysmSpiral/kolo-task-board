@@ -196,7 +196,7 @@ The backend test suite covers application startup, Spring Security, JWT filterin
 The complete backend suite currently passes:
 
 ```text
-Tests run: 165
+Tests run: 168
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -929,7 +929,7 @@ No browser console errors occur during tested workflows
 The complete backend suite currently passes:
 
 ```text
-Tests run: 165
+Tests run: 168
 Failures: 0
 Errors: 0
 Skipped: 0

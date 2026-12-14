@@ -1311,7 +1311,7 @@ The current frontend reloads accessible boards after `MEMBER_REMOVED` and clears
 The verified backend suite contains:
 
 ```text
-165 tests
+168 tests
 0 failures
 0 errors
 0 skipped

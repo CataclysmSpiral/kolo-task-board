@@ -1253,7 +1253,7 @@ Others are service-layer invariants because they involve authorization, ordering
 The verified backend suite contains:
 
 ```text
-165 tests
+168 tests
 0 failures
 0 errors
 0 skipped

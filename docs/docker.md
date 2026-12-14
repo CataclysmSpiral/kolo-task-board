@@ -1550,22 +1550,31 @@ Kolo Release Workspace | collaborator@kolo.local
 
 The Dockerfile skips tests while packaging because verification is a separate stage.
 
-Run the complete backend suite against the Docker PostgreSQL service:
+Run the complete backend suite using the isolated local test database:
 
 ```bash
 cd backend
-
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/taskboard_db \
-SPRING_DATASOURCE_USERNAME=taskboard_user \
-SPRING_DATASOURCE_PASSWORD=taskboard_password \
-SPRING_FLYWAY_BASELINE_ON_MIGRATE=false \
-./mvnw test
+./run-tests-local.sh
 ```
+
+The tracked `backend/run-tests-local.sh` script uses the running
+`kolo-postgres` container and creates the `taskboard_test` database
+on first use. Tests connect through host port `5433`, keeping them
+separate from the application's `taskboard_db` database.
+
+Start PostgreSQL from the repository root before running the script:
+
+```bash
+docker compose up -d postgres
+```
+
+GitHub Actions uses its own test configuration and does not depend
+on this local helper script.
 
 Verified result:
 
 ```text
-Tests run: 165
+Tests run: 168
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -1601,8 +1610,8 @@ npm test -- --run
 Verified result:
 
 ```text
-23 test files passed
-261 tests passed
+25 test files passed
+291 tests passed
 ```
 
 Run the production build:
@@ -1989,9 +1998,9 @@ desktop, tablet, and mobile presentation approved
 Current automated verification:
 
 ```text
-Backend tests:       165 passed
-Frontend test files: 23 passed
-Frontend tests:      261 passed
+Backend tests:       168 passed
+Frontend test files: 25 passed
+Frontend tests:      291 passed
 Frontend lint:       0 warnings and 0 errors
 Production build:    successful
 ```
