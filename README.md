@@ -197,6 +197,11 @@ npm run dev
 
 The frontend calls `http://localhost:8080` unless `VITE_API_BASE_URL` is set. See [frontend/README.md](frontend/README.md) for details.
 
+Notes:
+
+- If the Docker stack is running, stop its app containers first with `docker compose stop backend frontend`. They use the same ports (8080 and 5173).
+- The demo accounts are only created when the backend runs with the `demo` profile. Put `SPRING_PROFILES_ACTIVE=demo` in front of the backend command to create them, or register your own account in the app.
+
 ### Project structure
 
 ```text
