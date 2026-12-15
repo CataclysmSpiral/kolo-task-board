@@ -21,6 +21,12 @@
   <img src="docs/screenshots/board-detail.png" alt="A Kolo board with four workflow columns" width="900">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/realtime-sync.gif" alt="The owner reorders a task and the collaborator's board updates instantly" width="900">
+  <br>
+  <sub>The owner (left) reorders a task and the collaborator (right) sees it instantly, with no refresh.</sub>
+</p>
+
 Kolo lets registered users create boards, organize work in ordered columns and tasks, share a board with teammates, and watch every change appear in all open sessions without refreshing. Board owners control settings and membership, members collaborate on the content, and everyone else is locked out, both in the REST API and on the WebSocket.
 
 It is a full-stack project built with **React, TypeScript, Spring Boot, PostgreSQL, WebSocket/STOMP and Docker**, with automated tests, CI, and a one-command demo environment.
