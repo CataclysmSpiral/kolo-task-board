@@ -3,9 +3,12 @@ package io.github.cataclysmspiral.engineeringboard.service;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Set;
 
 import javax.crypto.SecretKey;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +27,18 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JwtService {
 
+    private static final Logger LOGGER =
+            LoggerFactory.getLogger(JwtService.class);
+
+    /**
+     * Secrets that are published in the repository for local development
+     * and the Docker demo. They must never protect real data.
+     */
+    private static final Set<String> PUBLIC_DEMO_SECRETS = Set.of(
+            "development-secret-key-for-engineering-board-jwt-please-change",
+            "local-docker-demo-secret-key-for-kolo-jwt-change-before-production"
+    );
+
     private final SecretKey signingKey;
     private final long expirationMillis;
 
@@ -33,6 +48,14 @@ public class JwtService {
     ) {
         this.signingKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         this.expirationMillis = expirationMillis;
+
+        if (PUBLIC_DEMO_SECRETS.contains(jwtSecret)) {
+            LOGGER.warn(
+                    "JWT signing uses a publicly documented demo secret. "
+                            + "Set APP_JWT_SECRET to a long random value "
+                            + "before any real deployment."
+            );
+        }
     }
 
     /**
