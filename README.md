@@ -288,6 +288,9 @@ Kolo is verified in a local Docker Compose environment. Treat that setup as a de
 - The demo accounts and demo data exist only because `docker-compose.yml` starts the backend with the `demo` profile.
 - `APP_JWT_SECRET` in `docker-compose.yml`, the fallback secret in `JwtService` and the database credentials are development values that are public in this repository. For any real deployment, set your own long random secret (for example `openssl rand -base64 48`), use your own database credentials, and remove the demo profile.
 - Passwords are stored as BCrypt hashes, and all protected routes and WebSocket connections require a valid JWT.
+- The backend logs a startup warning when it runs on one of the public demo secrets.
+- Known limitations for a production setting: there is no rate limiting on login or API requests, no Content-Security-Policy header, and the login token is kept in browser storage. The backend uses Spring Boot 3.5.16, so plan an upgrade to a currently supported Spring Boot release before any real deployment.
+- `npm audit` reported no known vulnerabilities in the frontend dependencies on 19 December 2026, and Dependabot alerts are enabled on the repository.
 - `docker compose down -v` deletes all database data.
 
 ## Engineering concepts demonstrated
